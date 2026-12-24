@@ -1,0 +1,133 @@
+class_name RunState
+extends RefCounted
+## Всё, что есть у игрока в походе: оружие, заговоры, обереги, дары, гроши. Живёт только у своего хозяина.
+var cls := "smith"
+var c: Dictionary
+var weapons: Array = []       ## {id, r, aff}
+var ammo: Array = []
+var cur := 0
+var spells: Array = []        ## {id, lvl}
+var scd: Array = [0.0, 0.0]
+var items := {}
+var boons := {}
+var gold := 0
+var xp := 0
+var level := 1
+var gifts := 0                ## сколько даров ещё не выбрано
+var rerolls := 0
+var potions := 1
+var lives := 0
+var hp := 100.0
+var barrier := 0.0
+var kills := 0
+var damage := 0.0
+var taken := 0.0
+var revives := 0
+var found: Array = []         ## порядок находок для сводки
+var m := {}                   ## итог всех прибавок
+var trig := {}                ## особые свойства: имя -> числа
+var tree := {}
+var rng := RandomNumberGenerator.new()
+
+func setup(class_id: String) -> void:
+	cls = class_id; c = Data.CLASSES[cls]; rng.randomize(); tree = Save.tree_mods()
+	weapons = [{"id": Save.cls_weapon(cls), "r": 0, "aff": []}]; ammo = [0]
+	spells = [{"id": Save.cls_spell(cls), "lvl": 0}]
+	if Save.has_node_t("m7"):
+		var s2: String = Save.p.spell2
+		if s2 == spells[0].id: s2 = "storm" if spells[0].id != "storm" else "rooster"
+		spells.append({"id": s2, "lvl": 0})
+	recompute(); hp = max_hp(); ammo[0] = mag(0); gold = int(s("start_gold")) + 20; potions = 1 + int(s("potions")); lives = int(s("lives")) + (1 if Net.mode == "solo" else 0);
+	rerolls = int(s("reroll"))
+	for i in int(s("start_item")): add_item(Data.roll_item(0.0, rng))
+
+var cur_offer: Array = [] ## уже показанные дары: закрыть окно и открыть заново — те же карты
+func recompute() -> void:
+	m = {}; trig = {}; var full := max_hp() if hp > 0.0 else 0.0
+	for src: Dictionary in [c.mods, tree]: for k: String in src: m[k] = float(m.get(k, 0.0)) + float(src[k])
+	for id: String in items:
+		var it: Dictionary = Data.ITEMS[id]; var n: int = items[id]
+		for k: String in it.mods: m[k] = float(m.get(k, 0.0)) + float(it.mods[k]) * n
+		if it.has("t"):
+			var v := []
+			for i in (it.p as Array).size(): v.append(Data.trig_val(id, i, n))
+			trig[it.t] = v
+	for id: String in boons:
+		var b: Dictionary = Data.BOONS[id]
+		if b.has("mods"): for k: String in b.mods: m[k] = float(m.get(k, 0.0)) + float(b.mods[k]) * int(boons[id])
+	if full > 0.0 and max_hp() > full and hp > 0.0: hp += max_hp() - full
+	hp = minf(hp, max_hp())
+
+func s(k: String) -> float: return m.get(k, 0.0)
+func t(k: String) -> bool: return trig.has(k)
+func tv(k: String, i: int = 0) -> float: return trig[k][i] if trig.has(k) else 0.0
+func max_hp() -> float: return maxf(float(c.hp) + s("max_hp"), 10.0)
+func speed() -> float: return float(c.speed) * (1.0 + minf(s("speed"), 0.8))
+func max_barrier() -> float: return s("barrier")
+var omen := {}                ## примета нынешней земли
+func luck() -> float: return s("luck") + float(omen.get("luck", 0.0))
+## Добыча за n земель, которые игрок не проходил: столько в среднем и выносят из них.
+func grow(n: int) -> void:
+	for i in n * 5: add_item(Data.roll_item(0.5, rng, 0))
+	level += n * 4; gifts += n * 4; gold += 60 * n; potions = mini(potions + 1 + n / 4, 5)
+## Снаряжение для похода, который начинается не с первой земли.
+func prep(depth: int, extra: int) -> void:
+	var n := depth + extra
+	if n <= 0: return
+	grow(n); weapons[0].r = clampi(n / 3, 0, 3)
+	if n >= 3: set_weapon(1, Data.roll_weapon(1.0, depth, rng, [weapons[0].id]))
+	hp = max_hp(); ammo[0] = mag(0)
+func gold_of(n: int) -> int: return maxi(roundi(n * (1.0 + s("gold")) * float(omen.get("gold", 1.0))), 1)
+func price(base: float) -> int: return maxi(roundi(base * (1.0 - minf(s("shop"), 0.6))), 1)
+
+# ---------- Оружие ----------
+func w() -> Dictionary: return Data.WEAPONS[weapons[cur].id]
+func wmod(k: String, i: int = -1) -> float:
+	var v := 0.0
+	for a: String in weapons[cur if i < 0 else i].aff: v += float(Data.AFFIXES[a].mods.get(k, 0.0))
+	return v
+func mag(i: int) -> int:
+	var d: Dictionary = Data.WEAPONS[weapons[i].id]
+	return maxi(1, roundi(float(d.mag) * (1.0 + s("mag") + wmod("w_mag", i)))) if int(d.mag) > 0 else 0
+func rate(haste: float = 0.0) -> float: return float(w().rate) * (1.0 + s("rate") + wmod("w_rate") + haste)
+func reload_time() -> float: return float(w().reload) / (1.0 + s("reload") + wmod("w_reload"))
+func mastery(i: int = -1) -> int: return int((Save.p.mastery as Dictionary).get(weapons[cur if i < 0 else i].id, 0))
+func w_mult(i: int = -1) -> float:
+	var q := cur if i < 0 else i
+	return Data.RARITY_MULT[int(weapons[q].r)] * (1.0 + wmod("w_dmg", q) + 0.06 * mastery(q))
+func crit() -> float: return 0.05 + s("crit") + wmod("w_crit")
+func crit_mult() -> float: return 1.75 + s("crit_dmg") + wmod("w_critd")
+func steal() -> float: return s("steal") + wmod("w_steal")
+func set_weapon(slot: int, wp: Dictionary) -> void:
+	if slot >= weapons.size(): weapons.append(wp); ammo.append(0); slot = weapons.size() - 1
+	else: weapons[slot] = wp
+	ammo[slot] = mag(slot)
+
+# ---------- Заговоры ----------
+func spell_cd(i: int) -> float: return float(Data.SPELLS[spells[i].id].cd) * pow(0.9, int(spells[i].lvl)) / (1.0 + s("cdr"))
+func spell_power(i: int) -> float: return (1.0 + s("spell")) * (1.0 + 0.3 * int(spells[i].lvl)) * (1.0 + (s("dmg") * 0.4))
+func area() -> float: return 1.0 + s("area")
+func ability_cd() -> float: return float(c.ability_cd) / (1.0 + s("cdr"))
+func ability_power() -> float: return 0.78 * (1.0 + s("abil") + 0.09 * (level - 1))
+
+# ---------- Рост ----------
+func add_item(id: String) -> void:
+	items[id] = int(items.get(id, 0)) + 1; found.append(id)
+	if id == "phoenix": lives += 1
+	recompute()
+func add_xp(n: int) -> int:
+	xp += roundi(n * (1.0 + s("xp")) * float(omen.get("xp", 1.0))); var up := 0
+	while xp >= Data.xp_need(level): xp -= Data.xp_need(level); level += 1; gifts += 1; up += 1
+	return up
+func offer(n: int = 0) -> Array:
+	var pool := []
+	for id: String in Data.BOONS:
+		var b: Dictionary = Data.BOONS[id]
+		if int(boons.get(id, 0)) >= int(b.max): continue
+		if b.has("spell") and int(b.spell) >= spells.size(): continue
+		pool.append(id)
+	pool.shuffle(); return pool.slice(0, (3 + int(s("choices"))) if n == 0 else n)
+func take_boon(id: String) -> void:
+	boons[id] = int(boons.get(id, 0)) + 1; gifts = maxi(gifts - 1, 0); var b: Dictionary = Data.BOONS[id]
+	if b.has("spell") and int(b.spell) < spells.size(): spells[int(b.spell)].lvl += 1
+	recompute()

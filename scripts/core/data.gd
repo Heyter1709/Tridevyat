@@ -1,0 +1,428 @@
+extends Node
+## Всё содержимое игры: герои, оружие, заговоры, обереги, дары, враги, земли, Древо рода.
+
+const RARITY := ["Простое", "Доброе", "Редкое", "Дивное", "Сказочное"]
+const RARITY_COL := [Color("c9c2b2"), Color("7fc36a"), Color("5aa7ee"), Color("c07bf0"), Color("ffb13d")]
+const RARITY_MULT := [1.0, 1.18, 1.38, 1.62, 1.95]
+const ELEM := {"fire": Color("ff7a26"), "frost": Color("7fdcff"), "storm": Color("a58bff"), "rot": Color("9be24a"), "": Color("ffe9c0")}
+const ELEM_NAME := {"fire": "огонь", "frost": "мороз", "storm": "гроза", "rot": "гниль"}
+
+# ---------- Герои ----------
+const CLASSES := {
+	"smith": {"name": "Кремень", "role": "Кузнец", "model": "hero_smith", "hp": 140.0, "speed": 6.9, "weapon": "pishal", "spell": "chur",
+		"text": "Стоит насмерть. Каждый враг в пяти шагах прибавляет ему 4 брони.", "mods": {"armor": 20.0, "melee": 0.25},
+		"ability": "Наковальня", "ability_text": "Удар о землю: урон 90, оглушение на 2 с вокруг. Вы получаете заслон в 45 здоровья.", "ability_cd": 16.0,
+		"a": Color("b5392c"), "b": Color("d9a441")},
+	"witch": {"name": "Полынь", "role": "Ведунья", "model": "hero_witch", "hp": 95.0, "speed": 7.2, "weapon": "zharpero", "spell": "rooster",
+		"text": "Сильна словом. Третий заговор подряд бьёт вдвое сильнее.", "mods": {"spell": 0.25, "cdr": 0.15},
+		"ability": "Живая вода", "ability_text": "Круг исцеления на 6 с: 9 здоровья в секунду артели. Поднимает павших рядом.", "ability_cd": 24.0,
+		"a": Color("3f7f4c"), "b": Color("e2cf9a")},
+	"ranger": {"name": "Сокол", "role": "Следопыт", "model": "hero_ranger", "hp": 100.0, "speed": 7.7, "weapon": "samostrel", "spell": "storm",
+		"text": "Бьёт в голову. Урон в голову выше на треть, есть второй прыжок.", "mods": {"head": 0.35, "crit": 0.08, "jumps": 1.0},
+		"ability": "Соколиный глаз", "ability_text": "На 7 с видны все враги, шанс точного удара выше на 50%.", "ability_cd": 20.0,
+		"a": Color("2f6d8a"), "b": Color("d8b24a")},
+	"jester": {"name": "Бубен", "role": "Скоморох", "model": "hero_jester", "hp": 105.0, "speed": 7.4, "weapon": "samopal", "spell": "whirl",
+		"text": "Любимец удачи. Больше грошей, лучше находки, лишний рывок.", "mods": {"luck": 1.0, "gold": 0.25, "dash": 1.0},
+		"ability": "Петрушка", "ability_text": "Бросает куклу: 5 с враги бегут к ней и пляшут, затем взрыв на 160 урона.", "ability_cd": 18.0,
+		"a": Color("8a3f9c"), "b": Color("e8b53c")},
+	"bogatyr": {"name": "Святогор", "role": "Богатырь", "model": "hero_bogatyr", "hp": 170.0, "speed": 6.6, "weapon": "sekira", "spell": "chur", "price": 150,
+		"text": "Стена артели. Чем меньше здоровья, тем крепче броня: до 60 сверху.", "mods": {"armor": 25.0, "melee": 0.2},
+		"ability": "Ни шагу назад", "ability_text": "Купол на 6 с: вражеские снаряды гаснут, урон внутри вдвое ниже. Удар щитом: 70 урона вокруг.", "ability_cd": 22.0,
+		"a": Color("8c2f2a"), "b": Color("d9a441")},
+	"pushkar": {"name": "Фитиль", "role": "Пушкарь", "model": "hero_pushkar", "hp": 110.0, "speed": 7.1, "weapon": "gromoboy", "spell": "rooster", "price": 220,
+		"text": "Порох любит счёт. Взрывы шире на 20%, запас больше на четверть.", "mods": {"area": 0.2, "mag": 0.25},
+		"ability": "Пушка-хлопушка", "ability_text": "Ставит на землю пушку: 14 с сама бьёт ближних врагов ядрами по 34 урона.", "ability_cd": 24.0,
+		"a": Color("3f5a3a"), "b": Color("c9713c")},
+	"guslar": {"name": "Боян", "role": "Сказитель", "model": "hero_guslar", "hp": 100.0, "speed": 7.2, "weapon": "gusli", "spell": "bees", "price": 260,
+		"text": "Голос артели. Опыт идёт на 15% быстрее, стихии бьют на 20% злее.", "mods": {"xp": 0.15, "elem": 0.2},
+		"ability": "Былина", "ability_text": "Песня идёт за вами 9 с: артель рядом стреляет на 25% чаще, бежит быстрее и лечится по 3 в секунду.", "ability_cd": 25.0,
+		"a": Color("6a3f8c"), "b": Color("e2cf9a")},
+	"moroz": {"name": "Студенец", "role": "Воевода зимы", "model": "hero_moroz", "hp": 130.0, "speed": 6.9, "weapon": "stuzhemet", "spell": "frost", "price": 320,
+		"text": "Стынь в крови. По скованным стужей врагам бьёт на 25% больнее.", "mods": {"frost": 0.06, "max_hp": 10.0},
+		"ability": "Трескун", "ability_text": "Стужа на 9 шагов: 85 урона, лёд сковывает врагов, а земля 5 с держит их за ноги.", "ability_cd": 20.0,
+		"a": Color("2f6fc0"), "b": Color("e6eaf0")},
+	"volhv": {"name": "Бурый", "role": "Волхв", "model": "hero_volhv", "hp": 120.0, "speed": 7.3, "weapon": "posoh", "spell": "bog", "price": 400,
+		"text": "Лес за него. Каждое убийство возвращает 2 здоровья, гниль ложится чаще.", "mods": {"rot": 0.08, "spell": 0.1},
+		"ability": "Медвежий дух", "ability_text": "Зовёт духа-медведя на 13 с: он рвёт врагов по 55 урона и уводит их на себя.", "ability_cd": 26.0,
+		"a": Color("4a5a2e"), "b": Color("b98a4a")},
+}
+
+# ---------- Оружие ----------
+# mode: hitscan, pellet, bolt (снаряд), lob (граната), stream, chain, melee, disc
+const WEAPONS := {
+	"pishal": {"name": "Пищаль", "model": "w_pishal", "mode": "pellet", "dmg": 7.4, "pellets": 9, "rate": 1.3, "mag": 6, "reload": 2.1, "spread": 4.6, "range": 40.0, "fall": Vector2(9, 24), "auto": false, "kick": 5.0, "knock": 6.0, "sfx": "shotgun", "text": "Сноп дроби. Вблизи сметает с ног.", "ads_fov": 62.0, "elem": "", "echance": 0.0},
+	"samopal": {"name": "Самопал", "model": "w_samopal", "mode": "hitscan", "dmg": 29.0, "pellets": 1, "rate": 3.4, "mag": 6, "reload": 1.45, "spread": 0.7, "range": 90.0, "fall": Vector2(30, 70), "auto": false, "kick": 3.0, "knock": 3.0, "sfx": "revolver", "text": "Точный и злой. Последняя пуля барабана всегда бьёт в самое больное.", "ads_fov": 55.0, "elem": "", "echance": 0.0},
+	"samostrel": {"name": "Самострел", "model": "w_samostrel", "mode": "bolt", "dmg": 13.5, "pellets": 1, "rate": 8.0, "mag": 32, "reload": 1.9, "spread": 1.3, "range": 90.0, "fall": Vector2(60, 90), "auto": true, "kick": 1.0, "knock": 1.0, "speed": 85.0, "pierce": 1, "sfx": "crossbow", "text": "Скорострельные болты. Прошивают одного врага насквозь.", "ads_fov": 58.0, "elem": "", "echance": 0.0},
+	"gromoboy": {"name": "Громобой", "model": "w_gromoboy", "mode": "lob", "dmg": 63.0, "pellets": 1, "rate": 1.25, "mag": 5, "reload": 2.5, "spread": 0.8, "range": 80.0, "fall": Vector2(80, 80), "auto": false, "kick": 6.0, "knock": 9.0, "speed": 30.0, "blast": 3.9, "sfx": "mortar", "text": "Ручная мортира. Бочонок отскакивает и рвётся.", "ads_fov": 66.0, "elem": "", "echance": 0.0},
+	"zharpero": {"name": "Жар-перо", "model": "w_zharpero", "mode": "bolt", "dmg": 15.5, "pellets": 1, "rate": 5.6, "mag": 26, "reload": 1.7, "spread": 1.6, "range": 70.0, "fall": Vector2(70, 70), "auto": true, "kick": 1.2, "knock": 1.0, "speed": 38.0, "homing": 4.5, "sfx": "feather", "text": "Перо Жар-птицы. Искры сами доворачивают на врага и жгут.", "ads_fov": 62.0, "elem": "fire", "echance": 0.28},
+	"gusli": {"name": "Гусли-самогуды", "model": "w_gusli", "mode": "chain", "dmg": 11.5, "pellets": 1, "rate": 4.6, "mag": 42, "reload": 1.9, "spread": 5.0, "range": 26.0, "fall": Vector2(26, 26), "auto": true, "kick": 0.7, "knock": 0.5, "chain": 4, "sfx": "gusli", "text": "Молния скачет по толпе. Чем дольше играешь, тем быстрее бьёт.", "ads_fov": 64.0, "elem": "storm", "echance": 0.22},
+	"samovarka": {"name": "Самоварка", "model": "w_samovarka", "mode": "stream", "dmg": 6.8, "pellets": 1, "rate": 13.0, "mag": 95, "reload": 2.3, "spread": 9.0, "range": 11.0, "fall": Vector2(7, 11), "auto": true, "kick": 0.25, "knock": 0.4, "sfx": "flame", "text": "Самовар на угле. Струя огня по всем, кто впереди.", "ads_fov": 68.0, "elem": "fire", "echance": 0.2},
+	"fuzeya": {"name": "Морозная фузея", "model": "w_fuzeya", "mode": "hitscan", "dmg": 112.0, "pellets": 1, "rate": 0.95, "mag": 5, "reload": 2.4, "spread": 0.1, "range": 200.0, "fall": Vector2(200, 200), "auto": false, "kick": 7.0, "knock": 5.0, "pierce": 3, "headmul": 2.6, "sfx": "sniper", "text": "Дальний бой. Пуля идёт сквозь врагов и студит кровь.", "ads_fov": 26.0, "elem": "frost", "echance": 1.0},
+	"kladenets": {"name": "Меч-кладенец", "model": "w_kladenets", "mode": "melee", "dmg": 50.0, "pellets": 1, "rate": 2.1, "mag": 0, "reload": 0.0, "spread": 0.0, "range": 3.9, "fall": Vector2(9, 9), "auto": true, "kick": 1.5, "knock": 5.0, "sfx": "sword", "text": "Рубит всех перед собой. Третий взмах пускает волну. Правая кнопка: защита.", "ads_fov": 74.0, "elem": "", "echance": 0.0},
+	"kolovrat": {"name": "Коловрат", "model": "w_kolovrat", "mode": "disc", "dmg": 36.0, "pellets": 1, "rate": 1.9, "mag": 10, "reload": 1.8, "spread": 0.5, "range": 80.0, "fall": Vector2(80, 80), "auto": true, "kick": 2.4, "knock": 2.0, "speed": 42.0, "bounce": 4, "sfx": "disc", "text": "Солнечный диск. Скачет от врага к врагу, до пяти целей.", "ads_fov": 60.0, "elem": "fire", "echance": 0.12},
+	"obrez": {"name": "Обрез", "model": "w_obrez", "mode": "pellet", "dmg": 7.4, "pellets": 13, "rate": 2.7, "mag": 2, "reload": 1.15, "spread": 7.5, "range": 26.0, "fall": Vector2(6, 16), "auto": false, "kick": 9.0, "knock": 9.0, "sfx": "shotgun2", "text": "Два ствола, два веских слова. Отдача отбрасывает и вас.", "ads_fov": 66.0, "elem": "", "echance": 0.0},
+	"luk": {"name": "Тугой лук", "model": "w_luk", "mode": "bow", "dmg": 72.0, "pellets": 1, "rate": 1.25, "mag": 0, "reload": 0.0, "spread": 0.15, "range": 120.0, "fall": Vector2(120, 120), "auto": true, "kick": 2.0, "knock": 4.0, "speed": 88.0, "pierce": 1, "headmul": 2.4, "sfx": "bow", "text": "Держите, чтобы натянуть. Полная тяга бьёт втрое сильнее. Стрел без счёта.", "ads_fov": 48.0, "elem": "", "echance": 0.0},
+	"sulica": {"name": "Сулицы", "model": "w_sulica", "mode": "bolt", "dmg": 67.0, "pellets": 1, "rate": 1.45, "mag": 5, "reload": 1.5, "spread": 0.5, "range": 90.0, "fall": Vector2(90, 90), "auto": true, "kick": 3.0, "knock": 7.0, "speed": 52.0, "grav": 9.0, "pierce": 2, "sfx": "throw", "text": "Метательные копья. Летят дугой и нанизывают до трёх врагов.", "ads_fov": 62.0, "elem": "", "echance": 0.0},
+	"sekira": {"name": "Секира", "model": "w_sekira", "mode": "melee", "dmg": 86.0, "pellets": 1, "rate": 1.25, "mag": 0, "reload": 0.0, "spread": 0.0, "range": 4.1, "fall": Vector2(9, 9), "auto": true, "kick": 3.0, "knock": 9.0, "arc": 0.3, "sfx": "sword", "text": "Тяжёлая и честная. Третий удар раскалывает землю. Правая кнопка: защита.", "ads_fov": 74.0, "elem": "", "echance": 0.0},
+	"repomet": {"name": "Репомёт", "model": "w_repomet", "mode": "lob", "dmg": 43.0, "pellets": 1, "rate": 2.1, "mag": 9, "reload": 2.2, "spread": 1.2, "range": 80.0, "fall": Vector2(80, 80), "auto": true, "kick": 3.4, "knock": 6.0, "speed": 27.0, "blast": 2.7, "sfx": "mortar", "text": "Репа скачет и хлопает на каждом отскоке. Урожай что надо.", "ads_fov": 66.0, "elem": "", "echance": 0.0},
+	"stuzhemet": {"name": "Стужемёт", "model": "w_stuzhemet", "mode": "stream", "dmg": 8.0, "pellets": 1, "rate": 13.0, "mag": 100, "reload": 2.2, "spread": 8.0, "range": 15.0, "fall": Vector2(11, 15), "auto": true, "kick": 0.2, "knock": 0.3, "sfx": "frostjet", "text": "Дыхание зимы. Студит врагов, пока не встанут столбом.", "ads_fov": 68.0, "elem": "frost", "echance": 0.12},
+	"posoh": {"name": "Посох волхва", "model": "w_posoh", "mode": "bolt", "dmg": 26.0, "pellets": 1, "rate": 2.9, "mag": 16, "reload": 1.7, "spread": 2.5, "range": 70.0, "fall": Vector2(70, 70), "auto": true, "kick": 1.6, "knock": 2.0, "speed": 30.0, "homing": 7.5, "hops": 2, "sfx": "staff", "text": "Лесные духи сами находят врага и перескакивают на соседа.", "ads_fov": 62.0, "elem": "rot", "echance": 0.3},
+	"kosa": {"name": "Коса Мары", "model": "w_kosa", "mode": "melee", "dmg": 39.0, "pellets": 1, "rate": 1.7, "mag": 0, "reload": 0.0, "spread": 0.0, "range": 4.7, "fall": Vector2(9, 9), "auto": true, "kick": 1.8, "knock": 3.0, "arc": 0.0, "leech": 0.035, "sfx": "sword", "text": "Жнёт широко и пьёт жизнь. Третий взмах идёт по кругу. Правая кнопка: защита.", "ads_fov": 74.0, "elem": "rot", "echance": 0.1},
+	"kartech": {"name": "Картечница", "model": "w_kartech", "mode": "hitscan", "dmg": 10.6, "pellets": 1, "rate": 4.0, "mag": 110, "reload": 3.4, "spread": 2.4, "range": 70.0, "fall": Vector2(18, 48), "auto": true, "kick": 1.1, "knock": 1.0, "spin": 2.6, "sfx": "gatling", "text": "Шесть стволов на ремне. Раскручивается до пятнадцати выстрелов в секунду, но ноги вязнут.", "ads_fov": 66.0, "elem": "", "echance": 0.0},
+	"perunnica": {"name": "Перунница", "model": "w_perunnica", "mode": "hitscan", "dmg": 102.0, "pellets": 1, "rate": 0.95, "mag": 5, "reload": 2.3, "spread": 0.1, "range": 160.0, "fall": Vector2(160, 160), "auto": false, "kick": 6.0, "knock": 6.0, "pierce": 5, "arcs": 2, "headmul": 1.8, "sfx": "rail", "text": "Молния в стволе. Пробивает шестерых, искра скачет на двух соседей.", "ads_fov": 42.0, "elem": "storm", "echance": 0.6},
+}
+const AFFIXES := {
+	"dmg": {"name": "Злое", "mods": {"w_dmg": 0.16}}, "rate": {"name": "Скорое", "mods": {"w_rate": 0.16}}, "mag": {"name": "Ёмкое", "mods": {"w_mag": 0.35}},
+	"reload": {"name": "Ладное", "mods": {"w_reload": 0.3}}, "crit": {"name": "Меткое", "mods": {"w_crit": 0.12}}, "critd": {"name": "Лютое", "mods": {"w_critd": 0.45}},
+	"fire": {"name": "Огненное", "mods": {"w_fire": 0.18}}, "frost": {"name": "Студёное", "mods": {"w_frost": 0.18}}, "storm": {"name": "Грозовое", "mods": {"w_storm": 0.18}}, "rot": {"name": "Гнилое", "mods": {"w_rot": 0.18}},
+	"steal": {"name": "Кровное", "mods": {"w_steal": 0.03}}, "pierce": {"name": "Сквозное", "mods": {"w_pierce": 1.0}}, "gold": {"name": "Денежное", "mods": {"gold": 0.2}},
+}
+
+# ---------- Заговоры ----------
+const SPELLS := {
+	"rooster": {"name": "Огненный петух", "elem": "fire", "cd": 11.0, "dmg": 84.0, "color": Color("ff7a26"), "text": "Летит вперёд и рвётся, поджигая всех в 5 шагах."},
+	"storm": {"name": "Перунов гром", "elem": "storm", "cd": 14.5, "dmg": 52.0, "color": Color("a58bff"), "text": "Шесть молний падают туда, куда вы смотрите."},
+	"frost": {"name": "Морозко", "elem": "frost", "cd": 13.0, "dmg": 42.0, "color": Color("7fdcff"), "text": "Стужа вокруг вас. Замораживает врагов на 3 с."},
+	"whirl": {"name": "Вихорь", "elem": "", "cd": 17.0, "dmg": 15.0, "color": Color("d8e2cf"), "text": "Смерч затягивает врагов 6 с. Чужая стихия окрашивает его и усиливает вдвое."},
+	"chur": {"name": "Чур меня!", "elem": "", "cd": 19.0, "dmg": 21.0, "color": Color("ffd98a"), "text": "Круг оберега на 6 с: внутри урон по артели ниже на 60%, врагов отталкивает."},
+	"bees": {"name": "Пчелиный рой", "elem": "rot", "cd": 12.0, "dmg": 17.0, "color": Color("e8c53a"), "text": "Двенадцать злых пчёл сами находят врага и травят."},
+	"bog": {"name": "Гиблое место", "elem": "rot", "cd": 14.5, "dmg": 11.0, "color": Color("9be24a"), "text": "Лужа гнили на 7 с. Вязнут и травятся все. От огня вспыхивает."},
+	"sickle": {"name": "Лунный серп", "elem": "frost", "cd": 9.5, "dmg": 66.0, "color": Color("bfe6ff"), "text": "Серп летит сквозь врагов и возвращается к вам."},
+	"sivka": {"name": "Сивка-Бурка", "elem": "fire", "cd": 15.5, "dmg": 74.0, "color": Color("ffb04a"), "text": "Огненный конь скачет вперёд на 30 шагов, топчет и поджигает всех на пути."},
+	"geese": {"name": "Гуси-лебеди", "elem": "", "cd": 17.0, "dmg": 36.0, "color": Color("e8f2ff"), "text": "Восемь гусей пикируют на врагов у цели. Каждый бьёт на два шага вокруг."},
+	"dvoinik": {"name": "Двойник", "elem": "", "cd": 20.5, "dmg": 63.0, "color": Color("7ff0ff"), "text": "Оставляет вашу тень на 7 с. Враги идут за ней, а в конце она рвётся."},
+	"skatert": {"name": "Скатерть-самобранка", "elem": "", "cd": 29.0, "dmg": 0.0, "color": Color("ff8f7a"), "text": "Накрывает стол на 8 с: 6 здоровья в секунду всем рядом и полный запас оружия."},
+	"sapogi": {"name": "Сапоги-скороходы", "elem": "storm", "cd": 9.5, "dmg": 42.0, "color": Color("9fd8ff"), "text": "Прыжок сквозь врагов на 14 шагов. След бьёт грозой, 4 с вы бежите быстрее."},
+}
+
+# ---------- Обереги ----------
+# r: редкость 0..3; mods прибавляются за каждый экземпляр; t: особое свойство; p: числа свойства
+const ITEMS := {
+	"horseshoe": {"name": "Ржавая подкова", "r": 0, "mods": {"luck": 0.4, "gold": 0.08}},
+	"whetstone": {"name": "Точило", "r": 0, "mods": {"dmg": 0.09}},
+	"goosefat": {"name": "Гусиный жир", "r": 0, "mods": {"reload": 0.14, "rate": 0.04}},
+	"lapti": {"name": "Лёгкие лапти", "r": 0, "mods": {"speed": 0.07}},
+	"loaf": {"name": "Каравай", "r": 0, "mods": {"max_hp": 18.0}},
+	"onion": {"name": "Лук от хвори", "r": 0, "mods": {"regen": 0.9}},
+	"nail": {"name": "Кованый гвоздь", "r": 0, "mods": {"crit": 0.06}},
+	"belt": {"name": "Тугой кушак", "r": 0, "mods": {"armor": 9.0}},
+	"pouch": {"name": "Пороховница", "r": 0, "mods": {"mag": 0.18}},
+	"thread": {"name": "Красная нить", "r": 0, "mods": {"spell": 0.1, "cdr": 0.03}},
+	"spoon": {"name": "Ложка-едок", "r": 0, "mods": {}, "t": "kill_heal", "p": [3], "text": "Убийство лечит на {0}."},
+	"bast": {"name": "Лыковый щит", "r": 0, "mods": {"barrier": 14.0}},
+	"poppy": {"name": "Маков цвет", "r": 0, "mods": {}, "t": "full_dmg", "p": [18], "text": "При здоровье выше 90% урон больше на {0}%."},
+	"cricket": {"name": "Сверчок", "r": 0, "mods": {}, "t": "first_shot", "p": [60], "text": "Первый выстрел после перезарядки сильнее на {0}%."},
+	"flint": {"name": "Огниво", "r": 1, "mods": {"fire": 0.1}, "text": "Попадания чаще поджигают."},
+	"icicle": {"name": "Вечная сосулька", "r": 1, "mods": {"frost": 0.1}, "text": "Попадания чаще студят."},
+	"thunderstone": {"name": "Громовая стрелка", "r": 1, "mods": {"storm": 0.1}, "text": "Попадания чаще бьют током."},
+	"toadstool": {"name": "Мухомор", "r": 1, "mods": {"rot": 0.1}, "text": "Попадания чаще травят."},
+	"doll": {"name": "Куколка-мотанка", "r": 1, "mods": {}, "t": "kill_blast", "p": [20, 45], "text": "С вероятностью {0}% убитый взрывается на {1} урона."},
+	"bell": {"name": "Валдайский колокольчик", "r": 1, "mods": {}, "t": "reload_nova", "p": [40], "text": "Перезарядка бьёт звоном вокруг: {0} урона и толчок."},
+	"wolfpaw": {"name": "Волчья лапа", "r": 1, "mods": {}, "t": "kill_haste", "p": [14], "text": "Убийство ускоряет бег и стрельбу на {0}% на 3 с."},
+	"mirror": {"name": "Зеркальце", "r": 1, "mods": {}, "t": "reflect", "p": [14], "text": "С вероятностью {0}% вражеский снаряд отлетает обратно."},
+	"boots": {"name": "Сапоги-скороходы", "r": 1, "mods": {"dash": 1.0, "speed": 0.05}},
+	"fang": {"name": "Клык волколака", "r": 1, "mods": {"steal": 0.02}},
+	"abacus": {"name": "Счёты", "r": 1, "mods": {}, "t": "gold_dmg", "p": [5], "text": "За каждые 100 грошей урон больше на {0}% (не выше 40%)."},
+	"hedgehog": {"name": "Ежовая рукавица", "r": 1, "mods": {}, "t": "thorns", "p": [30], "text": "Ударивший вас получает {0} урона."},
+	"eagle": {"name": "Орлиный глаз", "r": 1, "mods": {"head": 0.22, "crit": 0.03}},
+	"whistle": {"name": "Свистулька", "r": 1, "mods": {}, "t": "low_dmg", "p": [35], "text": "При здоровье ниже 40% урон больше на {0}%."},
+	"honey": {"name": "Горшочек мёда", "r": 1, "mods": {"max_hp": 25.0, "regen": 0.6}},
+	"owl": {"name": "Совиное перо", "r": 1, "mods": {"xp": 0.12, "cdr": 0.05}},
+	"firebird": {"name": "Уголёк-спутник", "r": 2, "mods": {}, "t": "orbit", "p": [26], "text": "Вокруг кружит огонёк: {0} урона каждому, кого заденет."},
+	"wisp": {"name": "Блуждающий огонёк", "r": 2, "mods": {}, "t": "wisp", "p": [34], "text": "Огонёк раз в секунду стреляет по врагу: {0} урона."},
+	"matryoshka": {"name": "Матрёшка", "r": 2, "mods": {}, "t": "split", "p": [22], "text": "С вероятностью {0}% выстрел делится: ещё две пули."},
+	"carpet": {"name": "Лоскут ковра-самолёта", "r": 2, "mods": {"jumps": 1.0}, "t": "air_dmg", "p": [25], "text": "Лишний прыжок. В воздухе урон больше на {0}%."},
+	"rooster_i": {"name": "Золотой петушок", "r": 2, "mods": {}, "t": "crow", "p": [10], "text": "Раз в {0} с кричит и оглушает всех вокруг."},
+	"frostring": {"name": "Перстень Морозко", "r": 2, "mods": {}, "t": "dash_frost", "p": [45], "text": "Рывок студит всех на пути: {0} урона."},
+	"snakecrown": {"name": "Змеиный венец", "r": 2, "mods": {"elem": 0.35}, "text": "Урон стихий больше на 35%."},
+	"echo": {"name": "Эхо-ракушка", "r": 2, "mods": {}, "t": "spell_echo", "p": [22], "text": "С вероятностью {0}% заговор срабатывает дважды."},
+	"chainmail": {"name": "Кольчуга Ильи", "r": 2, "mods": {"armor": 24.0, "max_hp": 20.0}},
+	"perun": {"name": "Топорик Перуна", "r": 2, "mods": {}, "t": "crit_bolt", "p": [55], "text": "Точный удар призывает молнию: {0} урона."},
+	"hourglass": {"name": "Песочные часы", "r": 2, "mods": {"cdr": 0.18}},
+	"tooth": {"name": "Зуб Горыныча", "r": 2, "mods": {"crit_dmg": 0.45, "crit": 0.04}},
+	"phoenix": {"name": "Перо Феникса", "r": 3, "mods": {"lives": 1.0}, "text": "Один раз поднимает вас после смерти."},
+	"needle": {"name": "Кощеева игла", "r": 3, "mods": {}, "t": "execute", "p": [14], "text": "Враги со здоровьем ниже {0}% гибнут сразу. Вожаки не в счёт."},
+	"sun": {"name": "Осколок солнца", "r": 3, "mods": {"dmg": 0.4, "fire": 0.1}},
+	"livingwater": {"name": "Живая вода", "r": 3, "mods": {"max_hp": 60.0, "regen": 3.0}},
+	"cap": {"name": "Шапка-невидимка", "r": 3, "mods": {}, "t": "dodge", "p": [18], "text": "С вероятностью {0}% удар проходит мимо."},
+	"axe": {"name": "Топор-саморуб", "r": 3, "mods": {"rate": 0.3, "mag": 0.3}},
+	"book": {"name": "Голубиная книга", "r": 3, "mods": {"spell": 0.5, "cdr": 0.2}},
+	"ring": {"name": "Кольцо Лесного Царя", "r": 3, "mods": {"dmg": 0.15, "speed": 0.1, "armor": 15.0, "crit": 0.08, "max_hp": 25.0}},
+}
+const ITEM_COST := [30, 55, 100, 210]
+
+# ---------- Дары за уровень ----------
+const BOONS := {
+	"b_dmg": {"name": "Крепкая рука", "icon": "it_whetstone", "mods": {"dmg": 0.12}, "max": 8},
+	"b_rate": {"name": "Скорый палец", "icon": "it_goosefat", "mods": {"rate": 0.1}, "max": 6},
+	"b_hp": {"name": "Дубовое сердце", "icon": "it_loaf", "mods": {"max_hp": 25.0}, "max": 8},
+	"b_crit": {"name": "Верный глаз", "icon": "it_nail", "mods": {"crit": 0.08}, "max": 6},
+	"b_critd": {"name": "Больное место", "icon": "it_tooth", "mods": {"crit_dmg": 0.35}, "max": 5},
+	"b_spell": {"name": "Громкое слово", "icon": "it_thread", "mods": {"spell": 0.16}, "max": 6},
+	"b_cdr": {"name": "Скороговорка", "icon": "it_hourglass", "mods": {"cdr": 0.1}, "max": 5},
+	"b_speed": {"name": "Лёгкая нога", "icon": "it_lapti", "mods": {"speed": 0.08}, "max": 4},
+	"b_armor": {"name": "Каменная кора", "icon": "it_belt", "mods": {"armor": 14.0}, "max": 6},
+	"b_regen": {"name": "Живица", "icon": "it_onion", "mods": {"regen": 1.2}, "max": 4},
+	"b_mag": {"name": "Полная сума", "icon": "it_pouch", "mods": {"mag": 0.25, "reload": 0.1}, "max": 4},
+	"b_area": {"name": "Широкий замах", "icon": "it_bell", "mods": {"area": 0.15}, "max": 4},
+	"b_steal": {"name": "Жадный уголь", "icon": "it_fang", "mods": {"steal": 0.015}, "max": 3},
+	"b_luck": {"name": "Подружка-удача", "icon": "it_horseshoe", "mods": {"luck": 0.8, "gold": 0.12}, "max": 4},
+	"b_fire": {"name": "Искра", "icon": "it_flint", "mods": {"fire": 0.12, "elem": 0.08}, "max": 3},
+	"b_frost": {"name": "Стылая ладонь", "icon": "it_icicle", "mods": {"frost": 0.12, "elem": 0.08}, "max": 3},
+	"b_storm": {"name": "Грозовая жила", "icon": "it_thunderstone", "mods": {"storm": 0.12, "elem": 0.08}, "max": 3},
+	"b_rot": {"name": "Грибница", "icon": "it_toadstool", "mods": {"rot": 0.12, "elem": 0.08}, "max": 3},
+	"b_dash": {"name": "Прыть", "icon": "it_boots", "mods": {"dash": 1.0}, "max": 2},
+	"b_head": {"name": "Не в бровь", "icon": "it_eagle", "mods": {"head": 0.3}, "max": 4},
+	"b_boss": {"name": "Вожакова погибель", "icon": "it_needle", "mods": {"boss": 0.25, "elite": 0.25}, "max": 3},
+	"b_barrier": {"name": "Чуров круг", "icon": "it_bast", "mods": {"barrier": 25.0}, "max": 4},
+	"b_spell1": {"name": "Первый заговор крепнет", "icon": "", "spell": 0, "max": 4, "text": "Урон заговора больше на 30%, готов быстрее на 10%."},
+	"b_spell2": {"name": "Второй заговор крепнет", "icon": "", "spell": 1, "max": 4, "text": "Урон заговора больше на 30%, готов быстрее на 10%."},
+	"b_ability": {"name": "Дар предков", "icon": "it_book", "mods": {"abil": 0.3}, "max": 3},
+}
+
+const STAT_TEXT := {
+	"max_hp": ["%+d здоровья", 1], "regen": ["%+.1f здоровья в секунду", 1], "armor": ["%+d брони", 1], "speed": ["%+d%% к бегу", 100], "jumps": ["%+d прыжок в воздухе", 1], "dash": ["%+d рывок", 1],
+	"dmg": ["%+d%% урона", 100], "rate": ["%+d%% скорострельности", 100], "reload": ["%+d%% к перезарядке", 100], "mag": ["%+d%% к запасу патронов", 100], "crit": ["%+d%% к точному удару", 100], "crit_dmg": ["%+d%% силы точного удара", 100],
+	"spell": ["%+d%% урона заговоров", 100], "cdr": ["заговоры готовы на %d%% быстрее", 100], "area": ["%+d%% к размаху взрывов", 100], "steal": ["%.1f%% урона лечит", 100], "luck": ["%+.1f удачи", 1], "gold": ["%+d%% грошей", 100], "xp": ["%+d%% опыта", 100],
+	"fire": ["%d%% шанс поджечь", 100], "frost": ["%d%% шанс застудить", 100], "storm": ["%d%% шанс ударить током", 100], "rot": ["%d%% шанс отравить", 100], "elem": ["%+d%% урона стихий", 100], "boss": ["%+d%% урона по вожакам", 100], "elite": ["%+d%% урона по лихим", 100],
+	"head": ["%+d%% урона в голову", 100], "barrier": ["%+d заслона", 1], "lives": ["%+d жизнь", 1], "abil": ["%+d%% силы умения", 100], "melee": ["%+d%% урона мечом", 100],
+	"w_dmg": ["%+d%% урона", 100], "w_rate": ["%+d%% скорострельности", 100], "w_mag": ["%+d%% патронов", 100], "w_reload": ["%+d%% к перезарядке", 100], "w_crit": ["%+d%% к точному удару", 100], "w_critd": ["%+d%% силы точного удара", 100],
+	"w_fire": ["%d%% шанс поджечь", 100], "w_frost": ["%d%% шанс застудить", 100], "w_storm": ["%d%% шанс ударить током", 100], "w_rot": ["%d%% шанс отравить", 100], "w_steal": ["%d%% урона лечит", 100], "w_pierce": ["%+d цель насквозь", 1],
+	"start_gold": ["%+d грошей на старте", 1], "potions": ["%+d зелье на старте", 1], "start_item": ["%+d оберег на старте", 1], "choices": ["%+d дар на выбор", 1], "reroll": ["%+d переброс даров", 1], "embers": ["%+d%% углей за поход", 100], "revive": ["поднимаете павших на %d%% быстрее", 100], "shop": ["лавка дешевле на %d%%", 100],
+}
+
+# ---------- Враги ----------
+# ai: melee, ranged, flyer, tank, swarm, caster, pounce, shield, bomber, ghost
+const ENEMIES := {
+	"upyr": {"name": "Упырь", "model": "en_upyr", "hp": 58.0, "dmg": 12.0, "speed": 4.9, "r": 0.42, "h": 1.75, "head": Vector3(0, 1.57, -0.2), "hr": 0.24, "ai": "melee", "reach": 2.2, "wind": 0.5, "cd": 1.5, "xp": 9, "gold": 3, "cost": 1.0, "blood": Color("6fd0b8")},
+	"zlyden": {"name": "Злыдень", "model": "en_zlyden", "hp": 20.0, "dmg": 7.0, "speed": 6.6, "r": 0.32, "h": 0.8, "head": Vector3(0, 0.42, 0), "hr": 0.3, "ai": "swarm", "reach": 1.7, "wind": 0.32, "cd": 1.1, "xp": 4, "gold": 1, "cost": 0.45, "blood": Color("7a6aa8")},
+	"strelec": {"name": "Костяной стрелец", "model": "en_strelec", "hp": 44.0, "dmg": 15.0, "speed": 3.9, "r": 0.36, "h": 1.8, "head": Vector3(0, 1.62, -0.03), "hr": 0.22, "ai": "ranged", "reach": 28.0, "wind": 0.95, "cd": 2.8, "xp": 11, "gold": 4, "cost": 1.4, "blood": Color("e8dcc0")},
+	"anchutka": {"name": "Анчутка", "model": "en_anchutka", "hp": 30.0, "dmg": 9.0, "speed": 7.4, "r": 0.4, "h": 0.95, "head": Vector3(0, 0.72, -0.1), "hr": 0.26, "ai": "flyer", "reach": 20.0, "wind": 0.55, "cd": 2.6, "xp": 9, "gold": 3, "cost": 1.1, "blood": Color("c07bf0")},
+	"kikimora": {"name": "Кикимора", "model": "en_kikimora", "hp": 78.0, "dmg": 13.0, "speed": 3.7, "r": 0.38, "h": 1.85, "head": Vector3(0, 1.66, -0.18), "hr": 0.22, "ai": "caster", "reach": 24.0, "wind": 0.8, "cd": 3.4, "xp": 16, "gold": 6, "cost": 2.2, "blood": Color("9be24a")},
+	"volkolak": {"name": "Волколак", "model": "en_volkolak", "hp": 105.0, "dmg": 17.0, "speed": 7.2, "r": 0.48, "h": 1.7, "head": Vector3(0, 1.52, -0.55), "hr": 0.27, "ai": "pounce", "reach": 2.5, "wind": 0.45, "cd": 1.6, "xp": 18, "gold": 6, "cost": 2.4, "blood": Color("c8452e")},
+	"penek": {"name": "Пень-лешак", "model": "en_penek", "hp": 310.0, "dmg": 26.0, "speed": 2.7, "r": 0.85, "h": 2.2, "head": Vector3(0, 1.5, -0.42), "hr": 0.36, "ai": "tank", "reach": 3.4, "wind": 0.95, "cd": 2.7, "xp": 34, "gold": 12, "cost": 5.0, "blood": Color("b98a4a")},
+	"rudokop": {"name": "Каменный рудокоп", "model": "en_rudokop", "hp": 230.0, "dmg": 21.0, "speed": 3.3, "r": 0.65, "h": 2.05, "head": Vector3(0, 1.88, -0.08), "hr": 0.26, "ai": "shield", "reach": 2.9, "wind": 0.7, "cd": 2.2, "xp": 28, "gold": 10, "cost": 4.0, "blood": Color("45e0a4")},
+	"zharnik": {"name": "Жарник", "model": "en_zharnik", "hp": 36.0, "dmg": 30.0, "speed": 6.4, "r": 0.4, "h": 1.0, "head": Vector3(0, 0.65, 0), "hr": 0.33, "ai": "bomber", "reach": 2.6, "wind": 0.7, "cd": 9.0, "xp": 9, "gold": 3, "cost": 1.3, "blood": Color("ff7a26")},
+	"vodyanoy": {"name": "Водяной", "model": "en_vodyanoy", "hp": 260.0, "dmg": 20.0, "speed": 3.0, "r": 0.85, "h": 2.1, "head": Vector3(0, 1.55, -0.62), "hr": 0.4, "ai": "spitter", "reach": 22.0, "wind": 0.9, "cd": 2.6, "xp": 32, "gold": 11, "cost": 4.4, "from": 1, "blood": Color("6fd8ff")},
+	"kamenets": {"name": "Каменец", "model": "en_kamenets", "hp": 420.0, "dmg": 28.0, "speed": 2.6, "r": 0.95, "h": 2.5, "head": Vector3(0, 1.95, -0.45), "hr": 0.34, "ai": "golem", "reach": 3.4, "wind": 1.0, "cd": 2.4, "xp": 42, "gold": 15, "cost": 6.0, "from": 3, "blood": Color("45e0a4")},
+	"zmeenysh": {"name": "Змеёныш", "model": "en_zmeenysh", "hp": 150.0, "dmg": 18.0, "speed": 7.0, "r": 0.6, "h": 1.2, "head": Vector3(0, 0.75, -0.85), "hr": 0.3, "ai": "drake", "reach": 24.0, "wind": 0.7, "cd": 2.8, "xp": 26, "gold": 9, "cost": 3.4, "from": 5, "blood": Color("ff6a3a")},
+	"vorozheya": {"name": "Ворожея", "model": "en_vorozheya", "hp": 95.0, "dmg": 12.0, "speed": 3.9, "r": 0.4, "h": 1.9, "head": Vector3(0, 1.7, -0.05), "hr": 0.23, "ai": "healer", "reach": 26.0, "wind": 0.8, "cd": 3.2, "xp": 28, "gold": 10, "cost": 3.0, "from": 2, "blood": Color("8affc0")},
+	"voevoda": {"name": "Мёртвый воевода", "model": "en_voevoda", "hp": 380.0, "dmg": 26.0, "speed": 3.6, "r": 0.6, "h": 2.25, "head": Vector3(0, 2.05, -0.04), "hr": 0.25, "ai": "knight", "reach": 3.4, "wind": 0.75, "cd": 1.8, "xp": 45, "gold": 16, "cost": 6.0, "from": 4, "blood": Color("7fe0ff")},
+	"mara": {"name": "Мара", "model": "en_mara", "hp": 88.0, "dmg": 16.0, "speed": 4.6, "r": 0.38, "h": 1.85, "head": Vector3(0, 1.65, -0.07), "hr": 0.22, "ai": "ghost", "reach": 22.0, "wind": 0.65, "cd": 2.5, "xp": 17, "gold": 6, "cost": 2.3, "blood": Color("a8ecff")},
+}
+const ELITES := {
+	"fire": {"name": "Огненный", "col": Color("ff6a1e")}, "frost": {"name": "Ледяной", "col": Color("7fdcff")}, "storm": {"name": "Грозовой", "col": Color("a58bff")}, "rot": {"name": "Гнилой", "col": Color("9be24a")}, "gold": {"name": "Золочёный", "col": Color("ffc53d")},
+}
+const BOSSES := {
+	"izbushka": {"name": "Избушка «Курья Нога»", "sub": "Бабкин дом сорвался с цепи", "hp": 11800.0, "dmg": 28.0, "speed": 4.2, "r": 1.7, "h": 7.0, "xp": 320, "gold": 120, "blood": Color("ffb347")},
+	"poloz": {"name": "Великий Полоз", "sub": "Хозяин малахитовых жил", "hp": 25000.0, "dmg": 32.0, "speed": 13.0, "r": 1.4, "h": 2.4, "xp": 420, "gold": 150, "blood": Color("45e0a4")},
+	"gorynych": {"name": "Змей Горыныч", "sub": "Три головы, один голод", "hp": 66000.0, "dmg": 37.0, "speed": 5.0, "r": 2.2, "h": 5.5, "xp": 560, "gold": 180, "blood": Color("ff6a1e")},
+	"koschei": {"name": "Кощей Бессмертный", "sub": "Смерть его в игле, игла в яйце", "hp": 92000.0, "dmg": 35.0, "speed": 5.4, "r": 0.85, "h": 3.9, "xp": 900, "gold": 250, "blood": Color("b26bff")},
+}
+
+# ---------- Земли ----------
+const BIOMES := {
+	"swamp": {"name": "Гиблая Топь", "boss": "izbushka", "sub": "Здесь тропа помнит всех, кто не вернулся", "music": "swamp",
+		"enemies": {"upyr": 10, "zlyden": 7, "kikimora": 4, "anchutka": 5, "penek": 2.5, "strelec": 3, "vodyanoy": 3, "vorozheya": 1.5}},
+	"mines": {"name": "Малахитовые Копи", "boss": "poloz", "sub": "Камень растёт сам и слушает шаги", "music": "mines",
+		"enemies": {"zlyden": 7, "rudokop": 4, "strelec": 7, "anchutka": 6, "upyr": 7, "kikimora": 2, "kamenets": 2.5, "vorozheya": 1.8}},
+	"burnt": {"name": "Горелый Бор", "boss": "gorynych", "sub": "Лес догорает третий век", "music": "burnt",
+		"enemies": {"zharnik": 8, "volkolak": 7, "strelec": 6, "penek": 3.5, "anchutka": 5, "upyr": 5, "zmeenysh": 4, "vorozheya": 1.8}},
+	"koschei": {"name": "Кощеево Царство", "boss": "koschei", "sub": "За Калиновым мостом нет утра", "music": "koschei",
+		"enemies": {"mara": 8, "strelec": 8, "volkolak": 6, "rudokop": 2.5, "upyr": 7, "zharnik": 3, "kikimora": 3, "voevoda": 3.5, "vorozheya": 2.2, "zmeenysh": 1.5}},
+	"hub": {"name": "Застава", "boss": "", "sub": "Последний огонь по эту сторону", "music": "hub", "enemies": {}},
+}
+const BIOME_ORDER := ["swamp", "mines", "burnt", "koschei"]
+const OBJECTIVES := {
+	"slay": {"name": "Разорить станы", "text": "Перебейте нечисть в трёх станах", "icon": "it_axe"},
+	"hearts": {"name": "Чёрные сердца", "text": "Найдите и разбейте три чёрных сердца", "icon": "it_doll"},
+	"defend": {"name": "Отстоять идола", "text": "Пробудите идола и не дайте его разбить", "icon": "it_bast"},
+	"feathers": {"name": "Перья Жар-птицы", "text": "Соберите пять перьев по всей земле", "icon": "it_phoenix"},
+	"hunt": {"name": "Выследить Лихо", "text": "Идите по следам и убейте зверя", "icon": "it_wolfpaw"},
+	"seals": {"name": "Три печати", "text": "Удержите каждую печать, стоя в её круге", "icon": "it_ring"},
+	"coals": {"name": "Живые угли", "text": "Носите угли к жаровне. Руки заняты, зато жар жжёт всех вокруг", "icon": "it_flint"},
+	"escort": {"name": "Самоходная печь", "text": "Доведите печь до врат: без вас она стоит", "icon": "it_loaf"},
+	"arena": {"name": "Ночь без рассвета", "text": "Отбейте пять натисков", "icon": "it_hourglass"},
+	"boss": {"name": "Вожак", "text": "Одолейте вожака этой земли", "icon": "it_needle"},
+}
+const REWARDS := {
+	"item": {"name": "Оберег", "icon": "it_horseshoe"}, "weapon": {"name": "Оружие", "icon": "w_pishal"}, "spell": {"name": "Заговор", "icon": "it_book"},
+	"gold": {"name": "Мешок грошей", "icon": "it_abacus"}, "embers": {"name": "Угли", "icon": "it_flint"}, "potion": {"name": "Зелья", "icon": "it_honey"},
+}
+
+# ---------- Древо рода ----------
+# pos: место на полотне; need: узел, без которого не открыть
+const TREE := {
+	"root": {"name": "Корень", "pos": Vector2(0, 0), "cost": 0, "need": "", "mods": {}, "text": "Отсюда растёт весь род."},
+	"s1": {"name": "Рука отца", "pos": Vector2(-1, -1), "cost": 20, "need": "root", "mods": {"dmg": 0.05}},
+	"s2": {"name": "Рука деда", "pos": Vector2(-2, -2), "cost": 45, "need": "s1", "mods": {"dmg": 0.07}},
+	"s3": {"name": "Скорый взвод", "pos": Vector2(-3, -1.6), "cost": 60, "need": "s2", "mods": {"reload": 0.15}},
+	"s4": {"name": "Меткий род", "pos": Vector2(-2.6, -3.2), "cost": 80, "need": "s2", "mods": {"crit": 0.06}},
+	"s5": {"name": "Лютый удар", "pos": Vector2(-3.8, -3), "cost": 130, "need": "s4", "mods": {"crit_dmg": 0.3}},
+	"s6": {"name": "Полный подсумок", "pos": Vector2(-4.2, -1.8), "cost": 110, "need": "s3", "mods": {"mag": 0.2}},
+	"s7": {"name": "Убийца вожаков", "pos": Vector2(-5, -3), "cost": 220, "need": "s5", "mods": {"boss": 0.2, "elite": 0.2}},
+	"s8": {"name": "Рука Святогора", "pos": Vector2(-4.4, -4.3), "cost": 400, "need": "s5", "mods": {"dmg": 0.15, "rate": 0.08}},
+	"h1": {"name": "Крепкая кора", "pos": Vector2(-1.1, 1), "cost": 20, "need": "root", "mods": {"max_hp": 10.0}},
+	"h2": {"name": "Годовые кольца", "pos": Vector2(-2.2, 1.7), "cost": 45, "need": "h1", "mods": {"max_hp": 15.0}},
+	"h3": {"name": "Дублёная кожа", "pos": Vector2(-3.3, 1.2), "cost": 70, "need": "h2", "mods": {"armor": 10.0}},
+	"h4": {"name": "Живица", "pos": Vector2(-2.6, 2.9), "cost": 80, "need": "h2", "mods": {"regen": 0.8}},
+	"h5": {"name": "Заслон", "pos": Vector2(-4.4, 1.0), "cost": 140, "need": "h3", "mods": {"barrier": 20.0}},
+	"h6": {"name": "Братский долг", "pos": Vector2(-3.8, 2.6), "cost": 100, "need": "h4", "mods": {"revive": 0.5}},
+	"h7": {"name": "Вторая весна", "pos": Vector2(-5, 2.2), "cost": 350, "need": "h6", "mods": {"lives": 1.0}},
+	"h8": {"name": "Тысячелетний дуб", "pos": Vector2(-3.6, 4), "cost": 300, "need": "h4", "mods": {"max_hp": 40.0, "armor": 10.0}},
+	"m1": {"name": "Тихое слово", "pos": Vector2(1, -1), "cost": 20, "need": "root", "mods": {"spell": 0.08}},
+	"m2": {"name": "Верное слово", "pos": Vector2(2, -2), "cost": 45, "need": "m1", "mods": {"cdr": 0.06}},
+	"m3": {"name": "Стихийник", "pos": Vector2(3.1, -1.5), "cost": 75, "need": "m2", "mods": {"elem": 0.15}},
+	"m4": {"name": "Широкий круг", "pos": Vector2(2.6, -3.2), "cost": 80, "need": "m2", "mods": {"area": 0.12}},
+	"m5": {"name": "Дар крови", "pos": Vector2(3.8, -3), "cost": 140, "need": "m4", "mods": {"abil": 0.25}},
+	"m6": {"name": "Искра в стволе", "pos": Vector2(4.3, -1.7), "cost": 130, "need": "m3", "mods": {"fire": 0.05, "frost": 0.05, "storm": 0.05, "rot": 0.05}},
+	"m7": {"name": "Второй заговор", "pos": Vector2(3.4, -0.4), "cost": 90, "need": "m3", "mods": {}, "t": "spell2", "text": "В поход можно взять второй заговор."},
+	"m8": {"name": "Голос Перуна", "pos": Vector2(4.5, -4.2), "cost": 400, "need": "m5", "mods": {"spell": 0.25, "cdr": 0.1}},
+	"l1": {"name": "Лёгкая рука", "pos": Vector2(1.1, 1), "cost": 20, "need": "root", "mods": {"gold": 0.1}},
+	"l2": {"name": "Заначка", "pos": Vector2(2.2, 1.7), "cost": 45, "need": "l1", "mods": {"start_gold": 40.0}},
+	"l3": {"name": "Торговая хватка", "pos": Vector2(3.3, 1.2), "cost": 80, "need": "l2", "mods": {"shop": 0.12}},
+	"l4": {"name": "Везучий род", "pos": Vector2(2.6, 2.9), "cost": 90, "need": "l2", "mods": {"luck": 1.0}},
+	"l5": {"name": "Запасливый", "pos": Vector2(4.4, 1.0), "cost": 100, "need": "l3", "mods": {"potions": 1.0}},
+	"l6": {"name": "Бабкин подарок", "pos": Vector2(3.8, 2.6), "cost": 160, "need": "l4", "mods": {"start_item": 1.0}},
+	"l7": {"name": "Щедрый выбор", "pos": Vector2(5, 2.2), "cost": 300, "need": "l6", "mods": {"choices": 1.0}},
+	"l8": {"name": "Переменчивая доля", "pos": Vector2(3.6, 4), "cost": 140, "need": "l4", "mods": {"reroll": 2.0}},
+	"c1": {"name": "Прыткий", "pos": Vector2(0, -1.6), "cost": 40, "need": "root", "mods": {"speed": 0.04}},
+	"c2": {"name": "Долгий рывок", "pos": Vector2(0, -3), "cost": 180, "need": "c1", "mods": {"dash": 1.0}},
+	"c3": {"name": "Летун", "pos": Vector2(0, -4.4), "cost": 320, "need": "c2", "mods": {"jumps": 1.0}},
+	"c4": {"name": "Ученик", "pos": Vector2(0, 1.6), "cost": 40, "need": "root", "mods": {"xp": 0.08}},
+	"c5": {"name": "Жар рода", "pos": Vector2(0, 3), "cost": 120, "need": "c4", "mods": {"embers": 0.2}},
+	"c6": {"name": "Живой Огонь", "pos": Vector2(0, 4.4), "cost": 500, "need": "c5", "mods": {"dmg": 0.1, "max_hp": 25.0, "spell": 0.1, "embers": 0.15}},
+}
+const WEAPON_UNLOCK := {"pishal": 0, "samopal": 0, "samostrel": 0, "zharpero": 0, "gromoboy": 60, "kladenets": 80, "gusli": 100, "samovarka": 100, "kolovrat": 130, "fuzeya": 130, "luk": 60, "obrez": 70, "sulica": 90, "sekira": 110, "repomet": 120, "stuzhemet": 140, "posoh": 150, "kosa": 170, "kartech": 210, "perunnica": 240}
+const SPELL_UNLOCK := {"rooster": 0, "storm": 0, "whirl": 0, "chur": 0, "frost": 50, "bees": 70, "bog": 70, "sickle": 90, "sapogi": 80, "sivka": 110, "dvoinik": 120, "geese": 140, "skatert": 160}
+const MASTERY_COST := [40, 80, 150, 260, 420]  ## за ступень: +6% урона этим оружием
+const PAINTS := [
+	["Родная", null, 0], ["Калина", Color("a82a2a"), 15], ["Дёготь", Color("2b2a30"), 15], ["Мята", Color("4fb08e"), 15], ["Лазурь", Color("2f6fc0"), 25], ["Охра", Color("cf8a2a"), 25], ["Снег", Color("e6eaf0"), 40], ["Черника", Color("4a3a8c"), 40], ["Жар-птица", Color("ff5a1e"), 90], ["Малахит", Color("14976a"), 90], ["Золото", Color("f0b52e"), 200], ["Навь", Color("1b1030"), 200],
+]
+## Как можно выйти с Заставы. len 0: пока держитесь.
+const MODES := {
+	"path": {"name": "Дорога за тридевять", "icon": "it_needle", "len": 12, "text": "Четыре царства, восемь вылазок, четыре вожака. Полный поход, больше часа."},
+	"short": {"name": "Вылазка", "icon": "it_lapti", "len": 3, "text": "Две вылазки и вожак в случайном царстве. Снаряжение под стать земле. Минут двадцать пять."},
+	"arena": {"name": "Ночь без рассвета", "icon": "it_hourglass", "len": 0, "text": "Натиск за натиском. После каждых пяти решайте: дальше или домой с добычей."},
+	"bosses": {"name": "Охота на вожаков", "icon": "it_tooth", "len": 4, "text": "Четыре вожака подряд. Перед первым вас снарядят, между ними только добыча."},
+	"daily": {"name": "Дорога дня", "icon": "it_sun", "len": 6, "text": "Одна и та же для всех, меняется каждый день. Шесть земель, на каждой примета. Первая победа дня: 60 углей."},
+}
+## Приметы земли: меняют правила одной вылазки.
+const OMENS := {
+	"blood": {"name": "Кровавая ночь", "icon": "it_poppy", "col": Color("ff5a4a"), "text": "Нечисть быстрее на 20%, грошей вдвое больше", "speed": 1.2, "gold": 2.0},
+	"horde": {"name": "Голодные стаи", "icon": "it_wolfpaw", "col": Color("ffb04a"), "text": "Врагов в полтора раза больше, опыта на 40% больше", "count": 1.5, "xp": 1.4},
+	"breed": {"name": "Лихая порода", "icon": "it_tooth", "col": Color("ff8ad0"), "text": "Лихих втрое больше, и носят они больше добра", "elite": 3.0, "luck": 1.0},
+	"iron": {"name": "Железная кожа", "icon": "it_chainmail", "col": Color("b8c8d8"), "text": "Враги крепче на 45%, углей за землю вдвое больше", "hp": 1.45, "embers": 1.0},
+	"fog": {"name": "Слепой туман", "icon": "it_owl", "col": Color("9fb8c8"), "text": "Дальше тридцати шагов не видно, зато обереги лучше", "fog": 1.0, "luck": 2.0},
+	"storm": {"name": "Сухая гроза", "icon": "it_thunderstone", "col": Color("a58bff"), "text": "Молнии бьют и вас, и нечисть. Гроши звенят чаще", "storm": 1.0, "gold": 1.5},
+	"glass": {"name": "Хрупкий час", "icon": "it_mirror", "col": Color("8ff0ff"), "text": "Все бьют больнее: вы на 50%, враги на 60%", "pdmg": 1.5, "dmg": 1.6},
+}
+const HEAT := [
+	"Обычный поход.", "Враги крепче на 20%.", "Враги бьют сильнее на 20%.", "Лихих вдвое больше.", "Лечение слабее на 40%.", "Вожаки в ярости с самого начала.",
+]
+
+func describe(mods: Dictionary, n: int = 1) -> String:
+	var out: PackedStringArray = []
+	for k: String in mods:
+		if STAT_TEXT.has(k):
+			var s: Array = STAT_TEXT[k]; var v: float = float(mods[k]) * float(s[1]) * n
+			out.append(String(s[0]) % v)
+	return ", ".join(out)
+
+## Число без лишнего «.0» и с запятой, как принято в русском тексте.
+func num(x: float) -> String:
+	return str(roundi(x)) if absf(x - roundf(x)) < 0.05 else ("%.1f" % x).replace(".", ",")
+
+## Имя особого врага с верным родом: «Огненный упырь», но «Огненная мара».
+func elite_name(el: String, ty: String) -> String:
+	var a: String = ELITES[el].name; if ty in ["mara", "kikimora"]: a = a.left(-2) + "ая"
+	return "%s %s" % [a, String(ENEMIES[ty].name).to_lower()]
+
+func item_text(id: String, n: int = 1) -> String:
+	var it: Dictionary = ITEMS[id]
+	if it.has("p"):
+		var t: String = it.text
+		for i in (it.p as Array).size(): t = t.replace("{%d}" % i, num(trig_val(id, i, n)))
+		var extra := describe(it.mods, n) if id not in ["carpet"] else ""
+		return t + ((" " + extra.capitalize() + ".") if extra != "" else "")
+	if it.has("text"): return it.text
+	var d := describe(it.mods, n)
+	return d.substr(0, 1).to_upper() + d.substr(1) + "."
+
+## Величина особого свойства с учётом числа экземпляров.
+func trig_val(id: String, i: int, n: int) -> float:
+	var base: float = ITEMS[id].p[i]
+	match ITEMS[id].get("t", ""):
+		"reflect", "dodge": return roundf(100.0 * (1.0 - pow(1.0 - base / 100.0, n)))
+		"kill_blast": return minf(base * (0.6 + 0.4 * n), 80.0) if i == 0 else base * n
+		"crow": return maxf(base * pow(0.8, n - 1), 3.0)
+		"execute": return minf(base + 5.0 * (n - 1), 40.0)
+	return base * n
+
+func boon_text(id: String, spells: Array) -> String:
+	var b: Dictionary = BOONS[id]
+	if b.has("spell"):
+		var i: int = b.spell
+		return "«%s». %s" % [SPELLS[spells[i].id].name, b.text] if i < spells.size() else b.text
+	var d := describe(b.mods); return d.substr(0, 1).to_upper() + d.substr(1) + "."
+
+func pick_weighted(w: Dictionary, rng: RandomNumberGenerator) -> String:
+	var sum := 0.0
+	for k: String in w: sum += float(w[k])
+	var x := rng.randf() * sum
+	for k: String in w:
+		x -= float(w[k])
+		if x <= 0.0: return k
+	return w.keys()[0]
+
+## Случайная редкость: удача сдвигает веса вверх.
+func roll_rarity(luck: float, rng: RandomNumberGenerator, floor_r: int = 0) -> int:
+	var w := [60.0, 28.0 + luck * 3.0, 10.0 + luck * 2.2, 2.0 + luck * 0.9]
+	var sum := 0.0
+	for i in 4:
+		if i >= floor_r: sum += w[i]
+	var x := rng.randf() * sum
+	for i in 4:
+		if i < floor_r: continue
+		x -= w[i]
+		if x <= 0.0: return i
+	return 3
+
+func roll_item(luck: float, rng: RandomNumberGenerator, floor_r: int = 0) -> String:
+	var r := roll_rarity(luck, rng, floor_r)
+	var pool: Array = ITEMS.keys().filter(func(k: String) -> bool: return ITEMS[k].r == r)
+	return pool[rng.randi() % pool.size()]
+
+func roll_weapon(luck: float, depth: int, rng: RandomNumberGenerator, avoid: Array = [], pool_in: Array = []) -> Dictionary:
+	var pool: Array = (pool_in if pool_in.size() > 0 else WEAPONS.keys()).filter(func(k: String) -> bool: return k not in avoid)
+	if pool.is_empty(): pool = WEAPONS.keys()
+	var id: String = pool[rng.randi() % pool.size()]
+	var r := clampi(roll_rarity(luck + depth * 0.7, rng) + (1 if rng.randf() < 0.08 * depth else 0), 0, 4)
+	return make_weapon(id, r, rng)
+
+func make_weapon(id: String, r: int, rng: RandomNumberGenerator) -> Dictionary:
+	var keys := AFFIXES.keys(); var aff := []
+	if WEAPONS[id].mode == "melee": keys = keys.filter(func(k: String) -> bool: return k not in ["mag", "reload", "pierce"])
+	for i in r:
+		var a: String = keys[rng.randi() % keys.size()]
+		if a not in aff: aff.append(a)
+	return {"id": id, "r": r, "aff": aff}
+
+func weapon_title(w: Dictionary) -> String:
+	var a: Array = w.aff
+	return WEAPONS[w.id].name if a.is_empty() else "%s «%s»" % [WEAPONS[w.id].name, AFFIXES[a[0]].name]
+
+## Надбавка за артель. Набирает полную силу к пятой земле, чтобы первая не сметала.
+func crew(depth: int, players: int) -> float: return (players - 1) * minf(0.5 + 0.1 * depth, 1.0)
+func enemy_hp_mult(depth: int, players: int, heat: int) -> float:
+	return pow(1.265, depth) * (1.0 + 0.42 * crew(depth, players)) * (1.2 if heat >= 1 else 1.0)
+func boss_hp_mult(depth: int, players: int, heat: int) -> float:
+	return (1.0 + 1.05 * (players - 1)) * (1.2 if heat >= 1 else 1.0) * pow(1.14, maxi(depth - 11, 0))
+func enemy_dmg_mult(depth: int, heat: int, players: int = 1) -> float:
+	return (0.88 + 0.175 * depth) * (1.2 if heat >= 2 else 1.0) * (1.0 + 0.11 * crew(depth, players))
+func dps(wp: Dictionary) -> float:
+	var d: Dictionary = WEAPONS[wp.id]; var per := float(d.dmg) * float(d.get("pellets", 1)) * (1.0 + 0.22 * int(wp.r)); var rate := float(d.rate); var mag := float(d.mag)
+	return per * rate if mag <= 0.0 else per * mag / (mag / rate + float(d.reload) * 0.7)
+
+func xp_need(level: int) -> int:
+	return 210 + 135 * level

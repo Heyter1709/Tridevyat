@@ -1,0 +1,289 @@
+class_name Panels
+extends RefCounted
+## Содержимое всех окон.
+
+static func _frame(title: String, w: float = 0.0) -> Array:
+	var p := PanelContainer.new(); var v := Deco.vbox(12); p.add_child(v)
+	if title != "": v.add_child(Deco.label(title, 42, Deco.CREAM, Deco.title(), 1)); var s := Deco.strip(260, true); s.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(s)
+	if w > 0.0: v.custom_minimum_size.x = w
+	return [p, v]
+static func _center(c: Control) -> Control: c.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; return c
+static func _scroll(w: float, h: float, c: Control) -> ScrollContainer:
+	var s := ScrollContainer.new(); s.custom_minimum_size = Vector2(w, h); s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; s.follow_focus = true; c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; s.add_child(c); return s
+
+## Карточка выбора: картинка, имя, подпись, текст.
+static func card(icon: String, name: String, sub: String, text: String, col: Color, f: Callable, sz: Vector2 = Vector2(270, 350), foot: String = "") -> Button:
+	var b := Button.new(); b.custom_minimum_size = sz
+	for q: Array in [["normal", Color(1, 1, 1)], ["hover", Color(1.55, 1.4, 1.3)], ["pressed", Color(0.8, 0.8, 0.8)], ["focus", Color(1.55, 1.4, 1.3)], ["disabled", Color(0.55, 0.55, 0.6)]]: b.add_theme_stylebox_override(q[0], Deco.box("card", 14, Vector4(16, 14, 16, 16), (q[1] as Color) * col.lerp(Color.WHITE, 0.45)))
+	b.pressed.connect(func() -> void: Sfx.play("ui_click", -6.0); f.call()); b.mouse_entered.connect(func() -> void: Sfx.play("ui_hover", -16.0))
+	var v := Deco.vbox(5 if sz.y >= 300.0 else 2); v.set_anchors_preset(Control.PRESET_FULL_RECT); v.offset_left = 16; v.offset_right = -16; v.offset_top = 14 if sz.y >= 300.0 else 9; v.offset_bottom = -14 if sz.y >= 300.0 else -9; v.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(v)
+	if icon != "": v.add_child(_center(Deco.pic(icon, minf(sz.y * (0.29 if sz.y < 300.0 else 0.36), 130.0))))
+	v.add_child(Deco.wrap(name, 25, col, sz.x - 32, 1)); (v.get_child(-1) as Label).add_theme_font_override("font", Deco.bold())
+	if sub != "": v.add_child(Deco.wrap(sub, 17, Deco.DIM, sz.x - 32, 1))
+	v.add_child(Deco.wrap(text, 19, Deco.CREAM, sz.x - 32, 1))
+	if foot != "": var e := Control.new(); e.size_flags_vertical = Control.SIZE_EXPAND_FILL; e.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(e); v.add_child(Deco.label(foot, 21, Deco.GOLD, Deco.bold(), 1))
+	for c in v.get_children(): (c as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return b
+
+# ---------- Главное меню ----------
+static func main_menu(ui: Ui) -> Control:
+	var c := Control.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var sh := TextureRect.new(); sh.texture = Deco.tex("side"); sh.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; sh.set_anchors_preset(Control.PRESET_LEFT_WIDE); sh.offset_right = 900; sh.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(sh)
+	var v := Deco.vbox(10); v.set_anchors_preset(Control.PRESET_CENTER_LEFT); v.grow_vertical = Control.GROW_DIRECTION_BOTH; v.offset_left = 96; c.add_child(v); var t := Deco.label("Тридевять", 118, Deco.CREAM, Deco.title()); t.add_theme_constant_override("outline_size", 14); t.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.7)); v.add_child(t); var sb := Deco.label("Живой Огонь угас. Нечисть перешла Калинов мост.", 24, Deco.GOLD); sb.add_theme_constant_override("outline_size", 9); sb.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08, 0.85)); v.add_child(sb); var st := Deco.strip(480); st.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; v.add_child(st); v.add_child(Deco.gap(12))
+	for q: Array in [["Играть одному", func() -> void: Game.start_solo()], ["Собрать артель", func() -> void: host(ui)], ["Присоединиться", func() -> void: join(ui)], ["Настройки", func() -> void: settings(ui, 0)], ["Выйти", func() -> void: Save.save(); ui.get_tree().quit()]]:
+		var b := Deco.btn(q[0], q[1], 340, 26); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b)
+	v.add_child(Deco.gap(14)); var h := Deco.hbox(12); v.add_child(h); h.add_child(Deco.label("Ваше имя", 20, Deco.DIM)); var n := LineEdit.new(); n.text = Save.p.name; n.max_length = 18; n.custom_minimum_size = Vector2(240, 0); n.text_changed.connect(func(s: String) -> void: if s.strip_edges() != "": Save.p.name = s.strip_edges(); Save.save()); h.add_child(n)
+	if int(Save.p.runs) > 0: v.add_child(Deco.label("Походов: %d   Побед: %d   Углей: %d" % [Save.p.runs, Save.p.wins, Save.p.embers], 19, Deco.DIM))
+	return c
+static func host(ui: Ui) -> void:
+	var f := _frame("Собрать артель", 560); var v: VBoxContainer = f[1]; v.add_child(Deco.wrap("До четырёх чуров. Друзья в вашей домашней сети увидят игру сами. Через интернет им нужен ваш адрес и открытый порт UDP.", 20, Deco.DIM, 560, 1)); var h := Deco.hbox(14); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); h.add_child(Deco.label("Порт", 21)); var e := LineEdit.new(); e.text = str(Net.PORT); e.custom_minimum_size.x = 120; h.add_child(e)
+	var cb := CheckButton.new(); cb.text = "  Попросить роутер открыть порт (UPnP)"; v.add_child(_center(cb)); var er := Deco.label("", 19, Color("ff8a6a"), null, 1); v.add_child(er)
+	var hb := Deco.hbox(12); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb); hb.add_child(Deco.btn("Открыть Заставу", func() -> void: er.text = Game.start_host(clampi(int(e.text), 1024, 65535), cb.button_pressed), 240)); hb.add_child(Deco.btn("Назад", ui.close, 140)); ui.open(f[0], "host")
+static func join(ui: Ui) -> void:
+	Net.scan(true); var f := _frame("Присоединиться", 620); var v: VBoxContainer = f[1]; v.add_child(Deco.label("Игры рядом", 22, Deco.GOLD, Deco.bold())); var l := Deco.vbox(6); l.custom_minimum_size.y = 120; v.add_child(l); var seen := [""]
+	var tm := Timer.new(); tm.wait_time = 0.5; tm.autostart = true; v.add_child(tm); var er := Deco.label("", 19, Deco.GOLD, null, 1); var go := func(ip: String, p: int) -> void:
+		er.text = "Стучимся к %s…" % ip; Save.p.last_ip = ip; Save.save(); if Net.join(ip, p) != OK: er.text = "Адрес не подходит"
+	var fill := func() -> void:
+		var k := JSON.stringify(Net.lan.values().map(func(g: Dictionary) -> Array: return [g.ip, g.port, g.count, g.run, g.name])); if k == seen[0]: return
+		seen[0] = k; for x in l.get_children(): x.queue_free()
+		if Net.lan.is_empty(): l.add_child(Deco.label("Пока никого. Ищем…", 20, Deco.DIM))
+		for g: Dictionary in Net.lan.values(): var b := Deco.btn("%s · %d из 4 · %s%s" % [g.name, g.count, g.ip, "  (в походе)" if g.run else ("  (другая версия)" if g.v != Net.PROTO else "")], func() -> void: go.call(g.ip, g.port), 600, 20); b.disabled = g.run or g.v != Net.PROTO or int(g.count) >= 4; l.add_child(b)
+	tm.timeout.connect(fill); fill.call(); v.add_child(Deco.label("По адресу", 22, Deco.GOLD, Deco.bold())); var h := Deco.hbox(10); v.add_child(h); var e := LineEdit.new(); e.text = Save.p.last_ip; e.placeholder_text = "192.168.0.10"; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e); var pe := LineEdit.new(); pe.text = str(Net.PORT); pe.custom_minimum_size.x = 110; h.add_child(pe); h.add_child(Deco.btn("Войти", func() -> void: go.call(e.text.strip_edges(), clampi(int(pe.text), 1024, 65535)), 130)); v.add_child(er); v.add_child(_center(Deco.btn("Назад", func() -> void: Net.scan(false); ui.close(), 160))); ui.open(f[0], "join")
+
+# ---------- Настройки ----------
+static func settings(ui: Ui, tab: int) -> void:
+	var f := _frame("Настройки", 760); var v: VBoxContainer = f[1]; var h := Deco.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); var s: Dictionary = Save.p.set
+	for i in 3: var b := Deco.btn(["Картинка", "Звук и игра", "Управление"][i], func() -> void: settings(ui, i), 200); b.disabled = i == tab; h.add_child(b)
+	var g := Deco.vbox(10); v.add_child(_scroll(760, 440, g)); var apply := func() -> void: Save.save(); Game.apply_view(); Sfx.apply_volumes()
+	var row := func(name: String, c: Control) -> void: var r := Deco.hbox(16); var l := Deco.label(name, 21); l.custom_minimum_size.x = 330; r.add_child(l); c.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(c); r.add_child(Deco.gap(8)); g.add_child(r)
+	var slide := func(name: String, k: String, a: float, b: float, st: float, fmt: Callable) -> void: var x := Deco.hbox(12); var sl := HSlider.new(); sl.min_value = a; sl.max_value = b; sl.step = st; sl.value = float(s[k]); sl.custom_minimum_size = Vector2(260, 26); sl.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; var l := Deco.label(fmt.call(s[k]), 20, Deco.GOLD); l.custom_minimum_size.x = 64; sl.value_changed.connect(func(q: float) -> void: s[k] = q; l.text = fmt.call(q); apply.call()); x.add_child(sl); x.add_child(l); row.call(name, x)
+	var check := func(name: String, k: String, after: Callable) -> void: var c := CheckButton.new(); c.button_pressed = s[k]; c.toggled.connect(func(q: bool) -> void: s[k] = q; apply.call(); after.call()); c.alignment = HORIZONTAL_ALIGNMENT_RIGHT; row.call(name, c)
+	var pct := func(q: float) -> String: return "%d%%" % roundi(q * 100.0)
+	var none := func() -> void: pass
+	match tab:
+		0:
+			var o := Deco.hbox(6); for i in 4: var b := Deco.btn(["Низкое", "Среднее", "Высокое", "Предел"][i], func() -> void: s.quality = i; apply.call(); settings(ui, 0), 0, 19); b.disabled = int(s.quality) == i; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; o.add_child(b)
+			row.call("Качество", o); if Game.state != "menu": g.add_child(Deco.label("Трава, тени и туман сменятся на следующей земле.", 17, Deco.DIM)) 
+			slide.call("Чёткость (масштаб 3D)", "scale", 0.5, 1.0, 0.05, pct); slide.call("Яркость", "bright", 0.6, 1.6, 0.05, pct); slide.call("Угол обзора", "fov", 75.0, 115.0, 1.0, func(q: float) -> String: return "%d°" % int(q)); check.call("Во весь экран", "full", func() -> void: Game.apply_window()); check.call("Вертикальная синхронизация", "vsync", none)
+			var fo := Deco.hbox(6); for n: int in [0, 60, 120, 144]: var b := Deco.btn("Без предела" if n == 0 else str(n), func() -> void: s.fps = n; apply.call(); settings(ui, 0), 0, 19); b.disabled = int(s.fps) == n; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fo.add_child(b)
+			row.call("Предел кадров", fo)
+		1: slide.call("Общая громкость", "master", 0.0, 1.0, 0.05, pct); slide.call("Музыка", "music", 0.0, 1.0, 0.05, pct); slide.call("Звуки", "sfx", 0.0, 1.0, 0.05, pct); slide.call("Голоса героев", "voice", 0.0, 1.0, 0.05, pct); check.call("Реплики строкой", "subs", none); slide.call("Тряска камеры", "shake", 0.0, 1.0, 0.1, pct); check.call("Числа урона", "dmgnum", none)
+		2:
+			slide.call("Чувствительность", "sens", 0.2, 3.0, 0.05, func(q: float) -> String: return "%.2f" % q); check.call("Обратная вертикаль", "invert", none)
+			for a: String in Controls.ACTIONS: var b := Deco.btn(Controls.code_name((s.keys as Dictionary).get(a, Controls.ACTIONS[a][1])), func() -> void: pass, 0, 20); b.pressed.connect(func() -> void: ui.start_bind(a, b)); row.call(Controls.ACTIONS[a][0], b)
+			g.add_child(Deco.btn("Вернуть как было", func() -> void: Controls.reset(); settings(ui, 2), 0, 20))
+	v.add_child(_center(Deco.btn("Готово", func() -> void: ui.close(); if Game.state != "menu": pause(ui), 200))); ui.open(f[0], "settings")
+static func pause(ui: Ui) -> void:
+	var f := _frame("Передышка", 360); var v: VBoxContainer = f[1]; v.add_child(Deco.btn("Продолжить", ui.close, 360)); v.add_child(Deco.btn("Как играть", func() -> void: help(ui), 360)); v.add_child(Deco.btn("Настройки", func() -> void: settings(ui, 0), 360))
+	if Game.state == "stage" and Net.is_host(): v.add_child(Deco.btn("Бросить поход (угли на треть меньше)", func() -> void: ui.close(); Game.finish("lose"), 360))
+	v.add_child(Deco.btn("Выйти в меню", func() -> void: ui.close(); Game.to_menu(), 360)); ui.open(f[0], "pause")
+static func help(ui: Ui) -> void:
+	var f := _frame("Как играть", 860); var v: VBoxContainer = f[1]; var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 34); g.add_theme_constant_override("v_separation", 6); v.add_child(g); var K := func(a: String) -> String: return Controls.label(a)
+	for q: Array in [["Ходить", "W A S D" if not Controls.pad else "Левый стик"], ["Стрелять / прицел", "%s / %s" % [K.call("fire"), K.call("aim")]], ["Рывок (спасает от удара)", K.call("dash")], ["Прыжок", K.call("jump")], ["Заговоры", "%s и %s" % [K.call("spell1"), K.call("spell2")]], ["Умение героя", K.call("ability")], ["Действие, поднять друга", K.call("use")], ["Летучая ступа", K.call("mount")], ["Зелье", K.call("potion")], ["Выбрать дар", K.call("gift")], ["Сводка похода", K.call("info")], ["Метка для артели", K.call("ping")]]: g.add_child(Deco.label(q[0], 20)); g.add_child(Deco.label(q[1], 20, Deco.GOLD, Deco.bold()))
+	v.add_child(Deco.wrap("Поход идёт через четыре земли. В каждой две вылазки и вожак. Сделайте дело, получите награду и войдите во Врата. Гроши тратьте в пути: сундуки, лавка Баюна, колодец. Угли остаются навсегда: на них растёт Древо рода на Заставе.", 20, Deco.CREAM, 860)); v.add_child(Deco.wrap("Стихии складываются: гниль и огонь дают вспышку, мороз и гроза раскалывают, огонь и мороз ошпаривают паром, гроза и гниль разносят заразу.", 20, Deco.DIM, 860)); v.add_child(_center(Deco.btn("Понятно", ui.close, 200))); ui.open(f[0], "help")
+
+# ---------- Выборы в походе ----------
+static func _row(cs: Array) -> HBoxContainer:
+	var h := Deco.hbox(16); h.alignment = BoxContainer.ALIGNMENT_CENTER
+	for c: Control in cs: h.add_child(c)
+	return h
+static func gift(ui: Ui) -> void:
+	var st := Game.me
+	if st.gifts <= 0: return
+	if st.cur_offer.is_empty(): st.cur_offer = st.offer()
+	var f := _frame("Дар за ступень %d" % (st.level - st.gifts + 1)); var v: VBoxContainer = f[1]; var cs := []
+	for id: String in st.cur_offer:
+		var b: Dictionary = Data.BOONS[id]; var n := int(st.boons.get(id, 0)); var ico: String = b.icon if b.icon != "" else "sp_" + String(st.spells[int(b.spell)].id); cs.append(card(ico, b.name, "взято %d из %d" % [n, b.max] if n > 0 else "", Data.boon_text(id, st.spells), Color("ffd98a"), func() -> void:
+			st.take_boon(id); st.cur_offer = []; Sfx.play("boon")
+			if Game.world and Game.world.me: Vfx.burst("rise", Game.world.me.global_position, Color("ffd98a"), 1.3)
+			if st.gifts > 0: gift(ui)
+			else: ui.close(), Vector2(250, 330)))
+	v.add_child(_row(cs)); var h := Deco.hbox(12); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h)
+	if st.rerolls > 0: h.add_child(Deco.btn("Другие дары (%d)" % st.rerolls, func() -> void: st.rerolls -= 1; st.cur_offer = st.offer(); gift(ui), 240))
+	h.add_child(Deco.btn("Позже", ui.close, 140)); ui.open(f[0], "gift", 0.5)
+static func items(ui: Ui, n: int, floor_r: int, title: String) -> void:
+	var st := Game.me; var f := _frame(title); var v: VBoxContainer = f[1]; var cs := []; var ids := []
+	while ids.size() < n: var id := Data.roll_item(st.luck() + 1.0, st.rng, floor_r); if id not in ids: ids.append(id)
+	for id: String in ids: var it: Dictionary = Data.ITEMS[id]; cs.append(card("it_" + id, it.name, Data.RARITY[int(it.r)] + (" · уже есть %d" % st.items[id] if st.items.has(id) else ""), Data.item_text(id, 1), Data.RARITY_COL[int(it.r)], func() -> void: ui.close(); st.add_item(id); ui.item_card(id); Sfx.play("item%d" % int(it.r)); if Game.world and Game.world.me: Game.world.me.refresh_orbs()))
+	v.add_child(_row(cs)); ui.open(f[0], "choice", 0.5)
+static func wtext(w: Dictionary, st: RunState = null) -> String:
+	var d: Dictionary = Data.WEAPONS[w.id]; var m: float = Data.RARITY_MULT[int(w.r)]; var t := "Урон %d%s" % [roundi(float(d.dmg) * m), (" × %d" % d.pellets) if int(d.pellets) > 1 else ""]; t += ", %.1f в секунду" % float(d.rate); if int(d.mag) > 0: t += ", запас %d" % int(d.mag)
+	for a: String in w.aff: t += "\n• " + Data.describe(Data.AFFIXES[a].mods)
+	return t
+static func weapon(ui: Ui, wp: Dictionary, back: Callable = Callable()) -> void:
+	var st := Game.me; var d: Dictionary = Data.WEAPONS[wp.id]; var f := _frame("Находка"); var v: VBoxContainer = f[1]; var col: Color = Data.RARITY_COL[int(wp.r)]; var h := Deco.hbox(20); v.add_child(h); h.add_child(Deco.pic(d.model, 190)); var q := Deco.vbox(4); h.add_child(q); q.add_child(Deco.label(Data.weapon_title(wp), 32, col, Deco.bold())); q.add_child(Deco.label(Data.RARITY[int(wp.r)], 19, Deco.DIM)); q.add_child(Deco.wrap(d.text, 20, Deco.CREAM, 460)); q.add_child(Deco.wrap(wtext(wp), 20, Deco.GOLD, 460))
+	var done := func(slot: int) -> void: st.set_weapon(slot, wp); st.cur = mini(slot, st.weapons.size() - 1); ui.close(); Game.world.me.equip(); Sfx.play("item%d" % mini(int(wp.r), 3)); if back.is_valid(): back.call()
+	var hb := Deco.hbox(12); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb)
+	if st.weapons.size() < 2: hb.add_child(Deco.btn("Взять вторым", func() -> void: done.call(1), 260))
+	else: for i in 2: var o: Dictionary = st.weapons[i]; var c := card(Data.WEAPONS[o.id].model, "Вместо: " + Data.weapon_title(o), Data.RARITY[int(o.r)], wtext(o), Data.RARITY_COL[int(o.r)], func() -> void: done.call(i), Vector2(330, 300)); hb.add_child(c)
+	if not back.is_valid(): v.add_child(_center(Deco.btn("Оставить (+%d грошей)" % (20 + 15 * int(wp.r)), func() -> void: st.gold += 20 + 15 * int(wp.r); ui.close(), 300)))
+	ui.open(f[0], "choice", 0.5)
+static func spell(ui: Ui, only: String, back: Callable = Callable()) -> void:
+	var st := Game.me; var f := _frame("Новый заговор"); var v: VBoxContainer = f[1]; var pool: Array = [only]
+	if only == "": pool = Data.SPELLS.keys().filter(func(s: String) -> bool: return not st.spells.any(func(x: Dictionary) -> bool: return x.id == s)); pool.shuffle(); pool = pool.slice(0, 3)
+	var cs := []
+	for id: String in pool:
+		var s: Dictionary = Data.SPELLS[id]; cs.append(card("sp_" + id, s.name, "готов за %d с" % int(s.cd), s.text, s.color, func() -> void:
+			if st.spells.size() < 2:
+				st.spells.append({"id": id, "lvl": 0}); ui.close(); Sfx.play("boon"); if back.is_valid(): back.call()
+			else: _swap(ui, id, back)))
+	v.add_child(_row(cs)); if only == "": v.add_child(_center(Deco.btn("Не надо (+40 грошей)", func() -> void: st.gold += 40; ui.close(), 280)))
+	ui.open(f[0], "choice", 0.5)
+static func _swap(ui: Ui, id: String, back: Callable) -> void:
+	var st := Game.me; var f := _frame("Какое слово забыть?"); var cs := []
+	for i in 2: var o: Dictionary = st.spells[i]; var s: Dictionary = Data.SPELLS[o.id]; cs.append(card("sp_" + String(o.id), s.name, "сила +%d" % int(o.lvl), "Усиления перейдут новому слову.", s.color, func() -> void: st.spells[i] = {"id": id, "lvl": o.lvl}; st.scd[i] = 0.0; ui.close(); Sfx.play("boon"); if back.is_valid(): back.call(), Vector2(270, 310)))
+	(f[1] as VBoxContainer).add_child(_row(cs)); ui.open(f[0], "choice", 0.5)
+
+static func _buy(ui: Ui, t: Thing, q: Dictionary) -> void:
+	var st := Game.me
+	if st.gold < int(q.cost): Sfx.play("deny"); ui.toast("Баюн в долг не даёт"); return
+	var pay := func() -> void: st.gold -= int(q.cost); q.sold = true; Sfx.play("buy")
+	match String(q.k):
+		"item": pay.call(); t.give(q.id); shop(ui, t)
+		"weapon": weapon(ui, q.wp, func() -> void: pay.call(); shop(ui, t))
+		"spell": spell(ui, q.id, func() -> void: pay.call(); shop(ui, t))
+		"potion": pay.call(); st.potions += 1; shop(ui, t)
+		"heal": pay.call(); Game.world.me.heal(st.max_hp() * 0.6); shop(ui, t)
+static func shop(ui: Ui, t: Thing) -> void:
+	t.fill_stock(); var st := Game.me; var f := _frame("Лавка кота Баюна"); var v: VBoxContainer = f[1]; v.add_child(Deco.label("Ваши гроши: %d" % st.gold, 25, Color("ffd65a"), Deco.bold(), 1)); var a := []; var b := []
+	for i in t.stock.size():
+		var q: Dictionary = t.stock[i]; var ico := ""; var nm := ""; var sub := ""; var tx := ""; var col := Deco.CREAM
+		match String(q.k):
+			"item": var it: Dictionary = Data.ITEMS[q.id]; ico = "it_" + String(q.id); nm = it.name; sub = Data.RARITY[int(it.r)]; tx = Data.item_text(q.id, 1); col = Data.RARITY_COL[int(it.r)]
+			"weapon": ico = Data.WEAPONS[q.wp.id].model; nm = Data.weapon_title(q.wp); sub = Data.RARITY[int(q.wp.r)]; tx = wtext(q.wp); col = Data.RARITY_COL[int(q.wp.r)]
+			"spell": ico = "sp_" + String(q.id); nm = Data.SPELLS[q.id].name; sub = "Заговор"; tx = Data.SPELLS[q.id].text; col = Data.SPELLS[q.id].color
+			"potion": ico = "it_honey"; nm = "Зелье"; tx = "Лечит 45% здоровья."
+			"heal": ico = "it_livingwater"; nm = "Щи да каша"; tx = "Сразу 60% здоровья."
+		var c := card(ico, nm, sub, tx, col, func() -> void: _buy(ui, t, q), Vector2(236, 290), "продано" if q.sold else "%d грошей" % q.cost); c.disabled = q.sold
+		if q.sold: c.modulate = Color(1, 1, 1, 0.45)
+		elif st.gold < int(q.cost): c.modulate = Color(0.75, 0.72, 0.72)
+		(a if i < 4 else b).append(c)
+	v.add_child(_row(a)); v.add_child(_row(b)); var h := Deco.hbox(12); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); h.add_child(Deco.btn("Сменить товар · %d" % t.reroll_cost(), func() -> void:
+		if st.gold < t.reroll_cost(): Sfx.play("deny"); return
+		st.gold -= t.reroll_cost(); t.rerolls += 1; t.fill_stock(true); Sfx.play("coin"); shop(ui, t), 260)); h.add_child(Deco.btn("Уйти", ui.close, 160)); ui.open(f[0], "shop")
+
+static func vote(ui: Ui, opts: Array) -> void:
+	var f := _frame("Куда дальше?"); var v: VBoxContainer = f[1]; var cs := []; ui._vote_lab = []; var labs := []; var arena := String(Game.run.get("mode", "")) == "arena"
+	for i in opts.size():
+		var o: Dictionary = opts[i]; var c: Button
+		var pick := func() -> void: Net.req("vote", [i]); Sfx.play("ui_click")
+		if o.kind == "home":
+			c = card("it_lapti", "На Заставу", "уйти с добычей", "Все найденные угли ваши. Если погаснете в пути, пропадёт треть.", Color("8fe0ff"), pick, Vector2(250, 420), "Угли: %d" % int(Game.run.get("embers", 0)))
+		else:
+			var b: Dictionary = Data.BIOMES[o.biome]; var ob: Dictionary = Data.OBJECTIVES[o.objective]; var boss: bool = o.kind == "boss"; var om: Dictionary = Data.OMENS.get(String(o.get("omen", "")), {})
+			c = card("it_needle" if boss else ob.icon, Data.BOSSES[b.boss].name if boss else ob.name, b.name, "Вожак ждёт. Подготовьтесь." if boss else ob.text + ".", Color("ff8a6a") if boss else Deco.GOLD, pick, Vector2(300, 420), "Добыча вожака" if boss else "Награда: " + String(Data.REWARDS[o.reward].name).to_lower())
+			if not om.is_empty():
+				var box := c.get_child(0) as VBoxContainer; var h := Deco.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(Deco.pic(om.icon, 40)); h.add_child(Deco.label(om.name, 20, om.col, Deco.bold())); box.add_child(h); box.move_child(h, 4); var tx := Deco.wrap(om.text, 17, om.col, 268, 1); box.add_child(tx); box.move_child(tx, 5)
+				for x: Control in [h, h.get_child(0), h.get_child(1), tx]: x.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var q := Deco.vbox(6); q.add_child(c); var l := Deco.label("", 19, Color("8fe0ff"), Deco.bold(), 1); q.add_child(l); labs.append(l); cs.append(q)
+	v.add_child(_row(cs)); v.add_child(Deco.label("Выберите тропу. Идём, когда решат все." if Net.count() > 1 else ("Дальше ночь темнее" if arena else "Выберите тропу"), 20, Deco.DIM, null, 1)); ui.open(f[0], "vote"); ui._vote_lab = labs
+
+static func info(ui: Ui) -> void:
+	var st := Game.me; var f := _frame("Сводка похода" if Game.state == "stage" else "Ваш чур", 1080); var v: VBoxContainer = f[1]; var h := Deco.hbox(30); v.add_child(h); var L := Deco.vbox(4); L.custom_minimum_size.x = 330; h.add_child(L); var c: Dictionary = st.c; L.add_child(Deco.label("%s · %s" % [c.name, c.role], 26, Deco.GOLD, Deco.bold())); L.add_child(Deco.wrap(c.text, 18, Deco.DIM, 330)); L.add_child(Deco.gap(4))
+	for q: Array in [["Здоровье", "%d / %d" % [ceili(st.hp), roundi(st.max_hp())]], ["Броня", "%d" % (Game.world.me.armor() if Game.world and Game.world.me else st.s("armor"))], ["Бег", "%.1f м/с" % st.speed()], ["Урон", "+%d%%" % roundi(st.s("dmg") * 100)], ["Точный удар", "%d%% × %.2f" % [roundi(st.crit() * 100), st.crit_mult()]], ["Сила заговоров", "+%d%%" % roundi(st.s("spell") * 100)], ["Скорость заговоров", "+%d%%" % roundi(st.s("cdr") * 100)], ["Удача", "%.1f" % st.luck()], ["Убито", str(st.kills)], ["Нанесено урона", str(roundi(st.damage))]]: var r := Deco.hbox(8); var a := Deco.label(q[0], 19, Deco.CREAM); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(a); r.add_child(Deco.label(q[1], 19, Deco.GOLD, Deco.bold())); L.add_child(r)
+	var M := Deco.vbox(8); h.add_child(M); var wr := Deco.hbox(12); M.add_child(wr)
+	for w: Dictionary in st.weapons: var x := Deco.hbox(8); x.add_child(Deco.pic(Data.WEAPONS[w.id].model, 72)); var y := Deco.vbox(0); y.add_child(Deco.label(Data.weapon_title(w), 20, Data.RARITY_COL[int(w.r)], Deco.bold())); y.add_child(Deco.wrap(wtext(w), 16, Deco.DIM, 250)); x.add_child(y); wr.add_child(x)
+	M.add_child(Deco.label("Обереги", 22, Deco.CREAM, Deco.bold())); var g := HFlowContainer.new(); g.custom_minimum_size = Vector2(700, 150); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
+	for id: String in st.items: g.add_child(_chip("it_" + id, int(st.items[id]), Data.RARITY_COL[int(Data.ITEMS[id].r)], "%s\n%s" % [Data.ITEMS[id].name, Data.item_text(id, st.items[id])]))
+	if st.items.is_empty(): g.add_child(Deco.label("Пока пусто. Ищите сундуки и лавку Баюна.", 19, Deco.DIM))
+	M.add_child(g); M.add_child(Deco.label("Дары", 22, Deco.CREAM, Deco.bold())); var g2 := HFlowContainer.new(); g2.custom_minimum_size = Vector2(700, 80); g2.add_theme_constant_override("h_separation", 6)
+	for id: String in st.boons: var b: Dictionary = Data.BOONS[id]; g2.add_child(_chip(b.icon if b.icon != "" else "sp_" + String(st.spells[mini(int(b.get("spell", 0)), st.spells.size() - 1)].id), int(st.boons[id]), Deco.GOLD, "%s\n%s" % [b.name, Data.boon_text(id, st.spells)]))
+	if st.boons.is_empty(): g2.add_child(Deco.label("Дары даёт опыт: выбирайте один из трёх на каждой ступени.", 19, Deco.DIM))
+	M.add_child(g2); v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); ui.open(f[0], "info")
+static func _chip(ico: String, n: int, col: Color, tip: String) -> Control:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Deco.box("slot", 14, Vector4(4, 4, 4, 4), col.lerp(Color.WHITE, 0.3))); p.tooltip_text = tip; p.add_child(Deco.pic(ico, 50)); if n > 1: var l := Deco.label("×%d" % n, 17, Color.WHITE, Deco.heavy(), 2); l.size_flags_vertical = Control.SIZE_SHRINK_END; l.add_theme_constant_override("outline_size", 5); l.add_theme_color_override("font_outline_color", Color.BLACK); p.add_child(l)
+	return p
+
+static func results(ui: Ui, r: Dictionary) -> void:
+	var st := Game.me; var how := String(r.how); var mode := String(Game.run.get("mode", "path")); var f := _frame({"win": "Живой Огонь горит!", "home": "Дома!", "lose": "Уголь погас"}[how], 680); var v: VBoxContainer = f[1]
+	v.add_child(Deco.wrap({"win": "Кощей повержен, мост снова держат люди. На Заставе открылась следующая ступень Лиха." if mode == "path" else "Дело сделано. Застава помнит вас.", "home": "Чуры вернулись сами, и вся добыча при них.", "lose": "Чура вырежут заново, а угли сохранят память. Вложите их в Древо рода и идите снова."}[how], 21, Deco.CREAM, 680, 1)); var tm := int(Game.run.get("t", 0.0)); var two := Deco.hbox(36); v.add_child(two)
+	var col := func(rows: Array, c: Color) -> void:
+		var b := Deco.vbox(6); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; two.add_child(b)
+		for q: Array in rows: var h := Deco.hbox(8); var a := Deco.label(q[0], 20); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); h.add_child(Deco.label(str(q[1]), 20, c, Deco.bold())); b.add_child(h)
+	col.call([["Поход", Data.MODES[mode].name], ["Время", "%d:%02d" % [tm / 60, tm % 60]], ["Убито вами", st.kills], ["Нанесено урона", roundi(st.damage)], ["Поднято друзей", st.revives], ["Ступень", st.level]], Deco.GOLD); col.call(r.rows + ([["Множитель", "×%.2f" % r.mult]] if absf(float(r.mult) - 1.0) > 0.01 else []), Color("ff9a4a"))
+	v.add_child(Deco.label("Угли: +%d" % r.embers, 38, Color("ff9a4a"), Deco.heavy(), 1)); var g := GridContainer.new(); g.columns = 11; g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for id: String in st.items: g.add_child(_chip("it_" + id, int(st.items[id]), Data.RARITY_COL[int(Data.ITEMS[id].r)], "%s\n%s" % [Data.ITEMS[id].name, Data.item_text(id, st.items[id])]))
+	v.add_child(g)
+	if Net.is_host(): v.add_child(_center(Deco.btn("На Заставу", func() -> void: ui.close(); Net.req("to_hub"), 260, 25)))
+	else: v.add_child(Deco.label("Ждём хозяина игры…", 20, Deco.DIM, null, 1)); v.add_child(_center(Deco.btn("Выйти в меню", func() -> void: ui.close(); Game.to_menu(), 220)))
+	ui.open(f[0], "results", 0.72)
+
+# ---------- Застава ----------
+static func _embers(v: VBoxContainer) -> void: v.add_child(Deco.label("Угли: %d" % int(Save.p.embers), 26, Color("ff9a4a"), Deco.heavy(), 1))
+static func _renew() -> void: # на Заставе чур пересобирается сразу
+	Save.save(); if Game.state == "hub": Net.send_info(); Game.me = RunState.new(); Game.me.setup(Save.p.cls); if Game.world and Game.world.me: Game.world.me.st = Game.me; Game.world.me.equip()
+static func tree(ui: Ui) -> void:
+	var f := _frame("Древо рода"); var v: VBoxContainer = f[1]; _embers(v); var c := TreeView.new(); v.add_child(c); v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); c.changed.connect(func() -> void: _renew(); tree(ui)); ui.open(f[0], "tree")
+static func _take_weapon(ui: Ui, id: String) -> void:
+	if id not in Save.p.weapons:
+		if not Save.spend(Data.WEAPON_UNLOCK[id]): Sfx.play("deny"); return
+		Save.p.weapons.append(id); Sfx.play("anvil")
+	Save.p.weapon[Save.p.cls] = id; _renew(); forge(ui)
+static func _master(ui: Ui, id: String, lv: int) -> void:
+	if not Save.spend(Data.MASTERY_COST[lv]): Sfx.play("deny"); return
+	Save.p.mastery[id] = lv + 1; Sfx.play("anvil"); _renew(); forge(ui)
+static func forge(ui: Ui) -> void:
+	var f := _frame("Кузница Михайло Потапыча"); var v: VBoxContainer = f[1]; _embers(v); v.add_child(Deco.label("Первое оружие для героя «%s». Открытое может встретиться и в походе." % Data.CLASSES[Save.p.cls].name, 19, Deco.DIM, null, 1)); var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); var cur := Save.cls_weapon(Save.p.cls)
+	for id: String in Data.WEAPONS:
+		var d: Dictionary = Data.WEAPONS[id]; var own: bool = id in Save.p.weapons; var lv := int((Save.p.mastery as Dictionary).get(id, 0)); var q := Deco.vbox(6); var c := card(d.model, d.name, "мастерство %d из 5" % lv if own else "не открыто", d.text, Deco.GOLD if id == cur else Deco.CREAM, func() -> void: _take_weapon(ui, id), Vector2(258, 250), "в руках" if id == cur else ("взять" if own else "%d углей" % Data.WEAPON_UNLOCK[id])); q.add_child(c)
+		var b := Deco.btn("Ковать · %d" % Data.MASTERY_COST[lv] if own and lv < 5 else ("Выковано" if lv >= 5 else "—"), func() -> void: _master(ui, id, lv), 258, 18); b.disabled = not own or lv >= 5; b.tooltip_text = "Каждая ступень: +6% урона этим оружием"; q.add_child(b); g.add_child(q)
+	v.add_child(_scroll(1390, 575, g)); v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); ui.open(f[0], "forge")
+static func _take_spell(ui: Ui, id: String) -> void:
+	if id not in Save.p.spells:
+		if not Save.spend(Data.SPELL_UNLOCK[id]): Sfx.play("deny"); return
+		Save.p.spells.append(id); Sfx.play("boon")
+	Save.p.spell[Save.p.cls] = id
+	if Save.p.spell2 == id: Save.p.spell2 = ""
+	_renew(); yaga(ui)
+static func yaga(ui: Ui) -> void:
+	var f := _frame("Заговоры бабки Ёжки"); var v: VBoxContainer = f[1]; _embers(v); var two := Save.has_node_t("m7"); v.add_child(Deco.label("Первое слово для героя «%s».%s" % [Data.CLASSES[Save.p.cls].name, " Второе слово выбирается нижней кнопкой." if two else " Второе откроет узел «Второй заговор» на Древе рода."], 19, Deco.DIM, null, 1)); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); var cur := Save.cls_spell(Save.p.cls)
+	for id: String in Data.SPELLS:
+		var d: Dictionary = Data.SPELLS[id]; var own: bool = id in Save.p.spells; var q := Deco.vbox(6); q.add_child(card("sp_" + id, d.name, "готов за %d с" % int(d.cd), d.text, d.color if own else Deco.DIM, func() -> void: _take_spell(ui, id), Vector2(296, 272), "первое слово" if id == cur else ("выбрать" if own else "%d углей" % Data.SPELL_UNLOCK[id])))
+		if two: var b := Deco.btn("второе слово" if Save.p.spell2 == id else "сделать вторым", func() -> void: Save.p.spell2 = id; _renew(); yaga(ui), 296, 18); b.disabled = not own or id == cur or Save.p.spell2 == id; q.add_child(b)
+		g.add_child(q)
+	v.add_child(_scroll(1280, 575, g)); v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); ui.open(f[0], "yaga")
+static func fox(ui: Ui, look: String = "") -> void:
+	if look == "": look = Save.p.cls
+	var f := _frame("Герои и облик"); var v: VBoxContainer = f[1]; _embers(v); var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12)
+	for id: String in Data.CLASSES:
+		var c: Dictionary = Data.CLASSES[id]; var on: bool = Save.p.cls == id; var own: bool = id in Save.p.classes
+		g.add_child(card(c.model, c.name, "%s · здоровье %d · бег %.1f" % [c.role, c.hp, c.speed], "%s\n%s: %s" % [c.text, c.ability, c.ability_text], Deco.GOLD if on else (Deco.CREAM if own else Deco.DIM), func() -> void: _take_hero(ui, id), Vector2(286, 440), "в строю" if on else ("выбрать" if own else "позвать · %d углей" % int(c.price))))
+	v.add_child(_scroll(1500, 505, g)); var pq: Array = Save.p.paint.get(Save.p.cls, [0, 0])
+	for part in 2:
+		var h := Deco.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(Deco.label(["Ткань", "Отделка"][part], 20))
+		for i in Data.PAINTS.size():
+			var pa: Array = Data.PAINTS[i]; var own: bool = i == 0 or Save.p.paints.any(func(z: Variant) -> bool: return int(z) == i); var b := Button.new(); b.custom_minimum_size = Vector2(52, 44); var col: Color = pa[1] if pa[1] != null else (Data.CLASSES[Save.p.cls].a if part == 0 else Data.CLASSES[Save.p.cls].b)
+			for s: String in ["normal", "hover", "pressed", "focus"]: var bx := StyleBoxFlat.new(); bx.bg_color = col if own else col.darkened(0.45); bx.set_corner_radius_all(6); bx.set_border_width_all(3 if int(pq[part]) == i else 1); bx.border_color = Deco.GOLD if int(pq[part]) == i or s != "normal" else Color(0, 0, 0, 0.6); b.add_theme_stylebox_override(s, bx)
+			if not own: b.text = str(pa[2]); b.add_theme_font_size_override("font_size", 16)
+			b.tooltip_text = pa[0] + ("" if own else " · %d углей" % pa[2]); b.pressed.connect(func() -> void:
+				if not own:
+					if not Save.spend(pa[2]): Sfx.play("deny"); return
+					Save.p.paints.append(i)
+				var np := [int(pq[0]), int(pq[1])]; np[part] = i; Save.p.paint[Save.p.cls] = np; Sfx.play("ui_click"); _renew(); fox(ui)); h.add_child(b)
+		v.add_child(h)
+	v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); ui.open(f[0], "fox")
+## Новый герой приходит со своим оружием и заговором.
+static func _take_hero(ui: Ui, id: String) -> void:
+	var c: Dictionary = Data.CLASSES[id]
+	if id not in Save.p.classes:
+		if not Save.spend(int(c.price)): Sfx.play("deny"); ui.toast("Не хватает углей: нужно %d" % int(c.price)); return
+		Save.p.classes.append(id); Sfx.play("boon")
+		if c.weapon not in Save.p.weapons: Save.p.weapons.append(c.weapon)
+		if c.spell not in Save.p.spells: Save.p.spells.append(c.spell)
+	Save.p.cls = id; _renew(); Voice.sample(id); fox(ui)
+static func board(ui: Ui) -> void:
+	var f := _frame("Доска походов", 1180); var v: VBoxContainer = f[1]; var hm := int(Save.p.heat_max); var sel := [clampi(int(Save.p.get("heat", 0)), 0, hm)]; var cur := String(Save.p.get("mode", "path")); var cs := []
+	for id: String in Data.MODES:
+		var m: Dictionary = Data.MODES[id]; var sub := {"path": "рекорд: %d из 12" % int(Save.p.best), "arena": "рекорд: %d натисков" % int(Save.p.get("best_night", 0)), "daily": "сегодня пройдена" if String(Save.p.get("daily", "")) == Time.get_date_string_from_system() else "сегодня ещё нет"}.get(id, "%d земли" % int(m.len)) as String
+		cs.append(card(m.icon, m.name, sub, m.text, Deco.GOLD if id == cur else Deco.CREAM, func() -> void: Save.p.mode = id; Save.save(); board(ui), Vector2(262, 372), "выбрано" if id == cur else ""))
+	v.add_child(_row(cs)); v.add_child(Deco.label("Ступень Лиха", 24, Deco.GOLD, Deco.bold(), 1)); var tx := Deco.wrap("", 20, Deco.DIM, 1000, 1); var h := Deco.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); var bs := []; var upd := func() -> void:
+		for i in bs.size(): bs[i].disabled = i == sel[0] or i > hm; bs[i].modulate = Color(1.9, 1.6, 1.0) if i == sel[0] else Color.WHITE
+		var s := ""; for i in range(0 if sel[0] == 0 else 1, sel[0] + 1): s += Data.HEAT[i] + " "
+		tx.text = s + ("Углей больше на %d%%." % (sel[0] * 25) if sel[0] > 0 else "")
+	for i in 6: var b := Deco.btn(str(i), func() -> void: sel[0] = i; Save.p.heat = i; Save.save(); upd.call(), 70); bs.append(b); h.add_child(b)
+	v.add_child(tx); upd.call()
+	if hm == 0: v.add_child(Deco.label("Новые ступени откроет победа над Кощеем в полном походе.", 18, Deco.DIM, null, 1))
+	if Net.count() > 1: v.add_child(Deco.label("В артели: %s. Врагов больше, они крепче, а углей на %d%% больше." % [", ".join(Net.players.values().map(func(p: Dictionary) -> String: return p.name)), 10 * (Net.count() - 1)], 20, Color("8fe0ff"), null, 1))
+	var hb := Deco.hbox(12); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb)
+	if Net.is_host(): hb.add_child(Deco.btn("Выступаем!", func() -> void: ui.close(); Net.req("start_run", [sel[0], cur]), 260, 26))
+	else: hb.add_child(Deco.label("Поход начинает хозяин игры.", 20, Deco.DIM))
+	hb.add_child(Deco.btn("Позже", ui.close, 150)); ui.open(f[0], "board")

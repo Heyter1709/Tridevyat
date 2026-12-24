@@ -1,0 +1,273 @@
+class_name Thing
+extends Node3D
+## То, с чем можно что-то сделать: сундук, алтарь, колодец, жаровня, лавка, врата, клетка, жители Заставы.
+var w: World
+var kind := ""
+var key := ""
+var info := {}
+var used := false
+var is_open := false
+var reach := 0.0
+var mesh: Node3D
+var lit: OmniLight3D
+var fx: Node3D
+var uses := 0
+var deed := -1                  ## номер побочного дела, если вещь его часть
+var main := false               ## часть главного дела: спит, пока оно не началось
+var awake := true
+var stock: Array = []           ## товар лавки, свой у каждого
+var rerolls := 0
+var glow := 0.0                 ## вспышка поющего камня
+var fill := 0.0                 ## заполнение печати
+var _t := 0.0
+var _lid: Node3D
+var _lidv := 0.0
+var _shake := 0.0
+var _extra: Node3D
+var _mt: ShaderMaterial
+const MODEL := {"chest": "p_chest", "trophy": "p_chest", "cursed": "p_chest_c", "altar": "p_altar", "well": "p_well", "bell": "p_bell", "shop": "p_wagon", "urn": "p_urn", "feather": "p_feather", "beacon": "p_brazier", "cage": "p_cage", "kurgan": "p_kurgan", "race": "p_banner", "tir": "p_target", "stone": "p_menhir", "coal": "p_coal", "furnace": "p_brazier", "seal": "p_seal", "portal": "p_portal", "dummy": "h_dummy"}
+const SOLID := {"chest": "h", "trophy": "h", "cursed": "h", "altar": "h", "well": "h", "bell": "h", "shop": "t", "beacon": "h", "cage": "h", "kurgan": "t", "tir": "h", "stone": "h", "furnace": "h", "portal": "t"}
+const BLOCK := {"shop": 2.4, "bell": 1.2, "well": 1.3, "kurgan": 3.6, "cage": 1.5, "beacon": 1.1, "furnace": 1.3}
+
+func build() -> void:
+	var r := RandomNumberGenerator.new(); r.seed = int(w.desc.seed) + key.hash(); rotation.y = atan2(global_position.x, global_position.z) + (r.randf() - 0.5) if kind not in ["portal", "shop"] else atan2(global_position.x, global_position.z); var hub: bool = w.desc.kind == "hub"
+	match kind:
+		"chest": _model(); _light(Color("ffc861"), 1.3, 5.0)
+		"trophy": _model(); mesh.scale = Vector3.ONE * 1.15; _light(Color("7dffb0"), 1.6, 6.0)
+		"cursed": _model(); _light(Color("ff3a5a"), 2.4, 7.0)
+		"altar": _model(); _light(Color("ff5a3a"), 2.0, 7.0); reach = 0.7
+		"well": _model(); _light(Color("5fd8ff"), 1.8, 7.0); reach = 0.9
+		"bell": _model(); _light(Color("ffd98a"), 2.0, 9.0); reach = 1.0
+		"shop": _model(); _light(Color("ffc05a"), 3.4, 11.0); reach = 1.6; var c := Models.inst("npc_bayun"); add_child(c); c.position = Vector3(1.9, 0, 1.5); c.rotation.y = PI * 0.85; var n := Npc.new(); n.m = c; add_child(n)
+		"urn": _model(); mesh.scale = Vector3.ONE * r.randf_range(0.85, 1.25)
+		"feather": _model(); _light(Color("ff8a2a"), 3.4, 11.0); mesh.position.y = 1.1
+		"beacon": _model(); mesh.scale = Vector3.ONE * 1.7; reach = 1.1; _light(Color("ff9a3a"), 0.4, 16.0); lit.position.y = 2.6
+		"furnace": _model(); mesh.scale = Vector3.ONE * 2.0; reach = 1.4; _light(Color("ff9a3a"), 0.6, 13.0); lit.position.y = 2.8
+		"coal": _model(); mesh.scale = Vector3.ONE * 1.5; _light(Color("ff6a1e"), 1.8, 6.0); reach = 0.3
+		"cage": _model(); mesh.scale = Vector3.ONE * 1.25; reach = 1.1; _captive(r)
+		"kurgan": _model(); reach = 3.2; _light(Color("9dffb0"), 1.8, 10.0); lit.position = Vector3(0, 1.6, -4.2)
+		"race": _model(); mesh.scale = Vector3.ONE * 1.1; reach = 0.6; _light(Color("7fe0ff"), 1.6, 8.0)
+		"tir": _model(); mesh.scale = Vector3.ONE * 1.2; reach = 0.7; _light(Color("ffd98a"), 1.4, 7.0)
+		"stone": _model(true); reach = 0.7; _light(info.get("col", Color("4ff2e2")), 0.0, 9.0); lit.position.y = 1.8
+		"seal": _model(true); mesh.scale = Vector3.ONE * 1.5; reach = -9.0; _light(Color("ffd98a"), 1.4, 12.0); lit.position.y = 2.4
+		"track": _light(Color("ff5a6a"), 2.0, 8.0); reach = 0.4; _tracks(r)
+		"portal":
+			reach = 1.4
+			if not hub: _model(); fx = Vfx.portal_node(1.6); add_child(fx); fx.position.y = 2.1; fx.visible = false; _light(Color("4ff2e2"), 0.0, 14.0)
+		"idol": reach = 1.6
+		"tree": reach = 1.2
+		"dummy": _model(); reach = -9.0
+	if SOLID.has(kind) and mesh and not (kind == "portal" and hub):
+		var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; var cs := CollisionShape3D.new(); cs.shape = w.level._shape(MODEL[kind], SOLID[kind]); cs.scale = mesh.scale; b.add_child(cs); add_child(b)
+		if kind != "portal": _block(BLOCK.get(kind, 0.9))
+	if main: awake = false; visible = false; process_mode = Node.PROCESS_MODE_DISABLED
+## Главное дело началось: вещь появляется на земле.
+func wake() -> void:
+	if awake: return
+	awake = true; visible = true; process_mode = Node.PROCESS_MODE_INHERIT
+	if used: return
+	Vfx.ring(global_position, 5.0, Color("ffd98a"), 0.8); Vfx.burst("rise", global_position, Color("ffd98a"), 1.4)
+func _block(r: float) -> void:
+	var p := Vector2(global_position.x, global_position.z); var g := w.level.grid; var c := w.level.cell(p); var n := int(r / Level.CELL) + 2
+	for y in range(-n, n + 1): for x in range(-n, n + 1): var q := c + Vector2i(x, y); if g.is_in_boundsv(q) and g.get_point_position(q).distance_to(p) < r + 0.6: g.set_point_solid(q)
+func _model(own: bool = false) -> void:
+	mesh = Models.inst(MODEL[kind], Models.prop_mat("thing")); add_child(mesh); _lid = mesh.find_child("lid", true, false)
+	if own: _mt = (Models.prop_mat("thing") as ShaderMaterial).duplicate(); for m in Models.meshes(mesh): m.material_override = _mt
+func _light(c: Color, e: float, r: float) -> void:
+	lit = OmniLight3D.new(); lit.light_color = c; lit.light_energy = e; lit.omni_range = r; lit.position = Vector3(0, 1.4, 0.4); lit.distance_fade_enabled = true; lit.distance_fade_begin = 45.0; add_child(lit)
+## Пленник в клетке: сидит, а на воле машет руками.
+var _rig: Rig
+func _captive(r: RandomNumberGenerator) -> void:
+	_extra = Models.inst(["hero_smith", "hero_witch", "hero_ranger", "hero_jester"][r.randi() % 4]); add_child(_extra); _extra.scale = Vector3.ONE * 0.86; _extra.position.y = 0.14; _rig = Rig.new(); _rig.setup(_extra); _rig.inst("paint_a", Color.from_hsv(r.randf(), 0.45, 0.55)); _rig.inst("paint_b", Color("cbb890"))
+func _tracks(r: RandomNumberGenerator) -> void:
+	mesh = Node3D.new(); add_child(mesh)
+	for i in 7:
+		var m := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(0.7, 0.9); q.orientation = PlaneMesh.FACE_Y; m.mesh = q; m.material_override = Vfx.mat("p_soft", Color("ff4a5a"), 1.5, true, BaseMaterial3D.BILLBOARD_DISABLED); mesh.add_child(m); m.position = Vector3((0.34 if i % 2 == 0 else -0.34) + r.randf_range(-0.08, 0.08), 0.12, 2.4 - i * 0.8); m.global_position.y = w.level.height(m.global_position.x, m.global_position.z) + 0.1
+
+func _process(dt: float) -> void:
+	_t += dt; var far := w.me and w.me.global_position.distance_squared_to(global_position) > 4900.0
+	if _lid: _lidv = move_toward(_lidv, 1.0 if used else 0.0, dt * 2.6); _lid.rotation.x = 1.9 * sin(_lidv * PI * 0.5) if kind != "cage" else 0.0; if kind == "cage": _lid.position.y = _lidv * 2.4
+	if _shake > 0.0 and mesh: _shake = maxf(_shake - dt * 2.2, 0.0); mesh.rotation.z = sin(_t * 46.0) * 0.07 * _shake; mesh.position.y = absf(sin(_t * 30.0)) * 0.1 * _shake
+	if _pop > 0.0: _pop -= dt; if _pop <= 0.0: _spill()
+	if far: return
+	var beat := func(f: float) -> bool: return int(_t * f) != int((_t - dt) * f)
+	match kind:
+		"feather": if mesh and not used: mesh.rotation.y = _t * 1.3; mesh.position.y = 1.1 + sin(_t * 2.0) * 0.15; if beat.call(4.0): Vfx.burst("puff", global_position + Vector3(0, 1.0, 0), Color("ff9a2e"), 0.9)
+		"altar": if not used and beat.call(3.0): Vfx.burst("puff", global_position + Vector3(0, 1.3, 0), Color("ff4a2a"), 0.7)
+		"portal": if fx and fx.visible: fx.scale = Vector3.ONE * minf(_t * (1.4 if is_open else 0.25), 1.0 if is_open else 0.45 + 0.05 * sin(_t * 9.0)); if not is_open and beat.call(5.0): Vfx.burst("magic", global_position + Vector3(0, 2.0, 0), Color("4ff2e2"), 0.8)
+		"stone": glow = move_toward(glow, 0.0, dt * 1.7); _mt.set_shader_parameter("glow_mul", 1.0 + glow * 7.0); lit.light_energy = glow * 6.0
+		"seal": _mt.set_shader_parameter("glow_mul", 0.5 + fill * 2.5 + (0.4 * sin(_t * 6.0) if fill > 0.0 and fill < 1.0 else 0.0)); lit.light_energy = 1.0 + fill * 4.0; if fill > 0.0 and not used and beat.call(3.0): Vfx.burst("rise", global_position, Color("ffd98a"), 1.6)
+		"track": mesh.visible = usable(); lit.visible = mesh.visible; if mesh.visible and beat.call(1.5): Vfx.burst("rise", global_position, Color("ff5a6a"), 0.7)
+		"cage": if _rig: _free(dt)
+		"coal": if mesh and not used and beat.call(3.0): Vfx.burst("puff", global_position + Vector3(0, 0.6, 0), Color("ff7a26"), 0.6)
+func _free(dt: float) -> void:
+	if not used: _rig.tick(dt, 0, 1, false, "down"); return
+	if _lidv < 1.0: return
+	_rig.tick(dt, 0, 1, false, "cheer"); _out += dt; _extra.position.y = 0.14 + absf(sin(_out * 7.0)) * 0.35
+	if _out > 3.4: Vfx.burst("smoke", _extra.global_position + Vector3(0, 0.9, 0), Color("ffe9c0"), 1.0); Vfx.burst("magic", _extra.global_position + Vector3(0, 0.9, 0), Color("ffd98a"), 1.4); _extra.queue_free(); _rig = null
+var _out := 0.0
+
+func cost() -> int:
+	var d := int(w.desc.depth); var st := w.me.st
+	match kind:
+		"chest": return st.price(70.0 * (1.0 + d * 0.34))
+		"well": return st.price(36.0 * (1.0 + d * 0.25) * (1.0 + uses * 0.6))
+	return 0
+func hold_time() -> float: return {"bell": 1.0, "idol": 1.0, "cursed": 0.8, "altar": 0.8, "beacon": 1.2, "cage": 1.4, "kurgan": 1.2, "track": 0.7, "trophy": 0.5}.get(kind, 0.0) if kind != "portal" else (1.2 if w.desc.kind == "stage" and int(w.obj.get("act", 9)) == 2 else 0.0)
+func st_deed() -> int: return int(w.deeds.list[deed].st) if deed >= 0 and w.deeds else 1
+func usable() -> bool:
+	if not awake: return false
+	match kind:
+		"portal": return is_open or w.desc.kind == "hub" or int(w.obj.get("act", 0)) == 2
+		"idol": return not used and w.obj.get("k", "") == "defend" and int(w.obj.get("act", 0)) == 1 and not w.obj.get("on", false)
+		"well": return uses < 5
+		"shop", "tree", "board", "forge", "bayun", "yaga", "fox": return true
+		"dummy", "seal": return false
+		"beacon": return not used and int(w.obj.get("act", 0)) == 0
+		"race", "tir", "kurgan": return st_deed() < 2
+		"cage": return not used
+		"track": return not used and int(info.get("i", 0)) <= int(w.obj.get("n", 0))
+		"stone": return st_deed() < 3 and not w.deeds.showing(deed)
+		"coal": return not used and w.me.carry == ""
+		"furnace": return w.me.carry != ""
+	return not used
+func prompt() -> String:
+	match kind:
+		"chest": return "Сундук · %d грошей" % cost()
+		"trophy": return "Сундук нечисти · %s" % ("открыть" if _clear() else "сперва перебейте стражу")
+		"cursed": return "Проклятый сундук · даром, но не к добру"
+		"altar": return "Кровавый алтарь · отдать четверть здоровья за выбор из трёх"
+		"well": return "Колодец желаний · бросить %d грошей" % cost()
+		"bell": return "Вечевой колокол · созвать нечисть ради редкой награды"
+		"shop": return "Лавка кота Баюна"
+		"urn": return "Разбить кувшин"
+		"feather": return "Взять перо Жар-птицы"
+		"idol": return "Пробудить идола · нечисть услышит"
+		"beacon": return "Зажечь сторожевой огонь"
+		"cage": return "Освободить пленника" if _clear() else "Клетка · сперва перебейте стражу"
+		"kurgan": return "Вскрыть курган · князь проснётся"
+		"race": return "Гонка на ступах · через восемь колец"
+		"tir": return "Скоморошье стрельбище · двенадцать мишеней за 32 секунды"
+		"stone": return "Поющий камень · повторите напев" if st_deed() >= 2 else "Поющий камень · послушать напев"
+		"coal": return "Взять живой уголь · руки заняты: ни ступы, ни рывка"
+		"furnace": return "Положить уголь в жаровню"
+		"track": return "Осмотреть следы Лиха"
+		"portal": return "Врата · начать поход" if w.desc.kind == "hub" else (("Врата · завершить поход" if Game.last_land() else "Врата · дальше в путь") if is_open else "Разбудить врата · нечисть кинется на вас")
+		"forge": return "Михайло Потапыч · кузница"
+		"bayun": return "Кот Баюн · как играть"
+		"yaga": return "Бабка Ёжка · заговоры"
+		"fox": return "Лиса Патрикеевна · герои и облик"
+		"tree": return "Древо рода"
+		"board": return "Доска походов"
+	return ""
+func _clear() -> bool: return bool(info.get("clear", false))
+
+func use() -> void:
+	var me := w.me; var st := me.st; var p := global_position + Vector3(0, 1.0, 0); var ui := Game.ui; var d := int(w.desc.depth)
+	match kind:
+		"chest":
+			if not _pay(cost()): return
+			_used(); Sfx.play("chest"); _prize = {"coin": 3, "gold": roundi(8 * (1.0 + d * 0.2))}
+			if st.rng.randf() < 0.28: _prize.weapon = [_wp(0.0)]
+			else: _prize.item = [Data.roll_item(st.luck(), st.rng)]
+			_burst()
+		"trophy":
+			if not _clear(): _no("Стража ещё жива"); return
+			_used(); Sfx.play("chest"); _prize = {"coin": 7, "gold": roundi(30 * (1.0 + d * 0.22)), "item": [Data.roll_item(st.luck() + 0.6, st.rng)]}
+			if st.rng.randf() < 0.35: _prize.weapon = [_wp(1.0)]
+			if st.rng.randf() < 0.3: _prize.potion = 1
+			_burst()
+		"cursed": _used(); Sfx.play("curse"); Vfx.explosion(p, 3.0, Color("ff2a4a"), false); _prize = {"item": [Data.roll_item(st.luck() + 1.0, st.rng, 1)], "coin": 5, "gold": 24 + 6 * d}; _burst(); Net.req("use", ["cursed", global_position])
+		"altar":
+			if st.hp <= st.max_hp() * 0.26: _no("Крови не хватит"); return
+			_used(); st.hp -= st.max_hp() * 0.25; Sfx.play("curse", -2.0, 1.2); Vfx.burst("blood", p, Color("ff2a2a"), 2.0); ui.pick_items(0, 3, 1, "Алтарь ждёт выбора")
+		"well":
+			if not _pay(cost()): return
+			uses += 1; Sfx.play("splash"); Vfx.burst("rise", p, Color("7fe0ff"), 1.2); var r := st.rng.randf() - st.luck() * 0.02
+			if r < 0.2: _prize = {"item": [Data.roll_item(st.luck() + 2.0, st.rng)]}; _burst(0.35)
+			elif r < 0.42: me.heal(st.max_hp() * 0.35); ui.toast("Вода живая: рана затянулась")
+			elif r < 0.6: _prize = {"potion": 1}; _burst(0.35)
+			elif r < 0.75: _prize = {"coin": 9, "gold": cost() * 2}; _burst(0.35)
+			else: ui.toast("Только круги по воде")
+		"urn": smash()
+		"shop": ui.open_shop(self)
+		"cage":
+			if not _clear(): _no("Стража ещё жива"); return
+			Net.req("use", [key, global_position])
+		"bell", "idol", "beacon", "track", "race", "tir", "kurgan", "stone", "feather", "coal", "furnace": Net.req("use", [key, global_position])
+		"portal":
+			if w.desc.kind == "hub": ui.open_panel("board")
+			elif not is_open: Net.req("use", ["gate", global_position])
+			else: Net.req("use", ["portal", global_position])
+		_: ui.open_panel(kind)
+
+func _no(s: String) -> void: Game.ui.toast(s); Sfx.play("deny")
+func _wp(add: float) -> Dictionary: var st := w.me.st; return Data.roll_weapon(st.luck() + add, int(w.desc.depth), st.rng, st.weapons.map(func(x: Dictionary) -> String: return x.id))
+## Разбить кувшин: рукой, пулей или мечом. Что внутри, то и высыплется.
+func smash() -> void:
+	if used: return
+	used = true; mesh.visible = false; var p := global_position + Vector3(0, 0.5, 0); var st := w.me.st; var d := int(w.desc.depth); Vfx.burst("chip", p, Color("b8704a"), 2.0); Vfx.burst("dust", p, Color("8a6a50"), 0.8); Sfx.at("urn", p, 2.0); var r := st.rng.randf(); var pr := {}
+	if r < 0.62: pr = {"coin": 4, "gold": roundi(st.rng.randf_range(8, 17) * (1.0 + 0.18 * d))}
+	elif r < 0.84: pr = {"heart": 1}
+	elif r < 0.93: pr = {"potion": 1}
+	elif r < 0.985: pr = {"item": [Data.roll_item(st.luck(), st.rng)]}
+	else: pr = {}; Net.req("use", ["ambush", global_position])
+	w.spill(p, pr)
+var _prize := {}
+var _pop := 0.0
+## Сундук вздрагивает, крышка откидывается, и добыча летит наружу.
+func _burst(wait: float = 0.55) -> void: _pop = wait; _shake = 1.0
+func _spill() -> void:
+	var p := global_position + Vector3(0, 0.75, 0) * (mesh.scale.y if mesh else 1.0); var to := w.me.global_position - global_position; to.y = 0
+	Vfx.burst("coin", p, Color("ffd23f"), 1.6); Vfx.light(p + Vector3(0, 0.5, 0), Color("ffd98a"), 4.0, 8.0, 0.5); Vfx.ring(global_position, 2.4, Color("ffd98a"), 0.4); w.spill(p, _prize, to); _prize = {}
+func _pay(n: int) -> bool:
+	if w.me.st.gold < n: _no("Не хватает грошей: нужно %d" % n); return false
+	w.me.st.gold -= n; return true
+func _used() -> void:
+	used = true
+	if lit: create_tween().tween_property(lit, "light_energy", 0.0, 1.6)
+func _fire(sc: float, h: float) -> void:
+	var f := Vfx.fire_node(sc); add_child(f); f.position.y = h; Vfx.burst("fire", global_position + Vector3(0, h, 0), Color("ff9a3a"), 2.0); Sfx.at("ignite", global_position, 3.0); if lit: create_tween().tween_property(lit, "light_energy", 6.0, 0.5)
+## Общее для всех изменение.
+func remote(a: Variant) -> void:
+	match kind:
+		"feather": mesh.visible = false; _used(); Vfx.explosion(global_position + Vector3(0, 1.2, 0), 3.0, Color("ff9a2e"), false); Sfx.at("feather_get", global_position, 3.0)
+		"bell": _used(); Sfx.at("bigbell", global_position, 6.0); Vfx.ring(global_position, 22.0, Color("ffd98a"), 1.4)
+		"idol": used = bool(a); Vfx.ring(global_position, 9.0, Color("ffd98a"), 1.0); Sfx.at("bigbell", global_position, 5.0, 0.7)
+		"beacon":
+			used = true; _fire(1.7, 1.9); Vfx.ring(global_position, 26.0, Color("ffb050"), 1.6)
+			for i in 3: w.later(0.3 + i * 0.5, func() -> void: var p := global_position + Vector3(0, 3.0, 0); w.foe_shot(p, Vector3(randf_range(-2, 2), 26, randf_range(-2, 2)), 0.0, Color("ffb050"), 0.9, {"life": 1.7, "ghost": 1, "trail": "puff", "calm": 1}).on_end = func(q: Vector3) -> void: Vfx.explosion(q, 5.0, [Color("ffd23f"), Color("ff6a4a"), Color("7fe0ff")][i], false); Sfx.play("firework", -4.0, 0.9 + 0.1 * i); Sfx.at("cast_foe", p, 2.0, 0.7))
+		"track": used = true; Vfx.burst("magic", global_position + Vector3(0, 0.6, 0), Color("ff5a6a"), 1.4); Sfx.at("growl", global_position, 0.0, 0.7); if lit: lit.light_energy = 0.0
+		"cage": used = true; Sfx.at("chest", global_position, 3.0); Vfx.burst("spark", global_position + Vector3(0, 1.2, 0), Color("ffe0a0"), 1.4); if w.me.global_position.distance_to(global_position) < 30.0: w.me.heal(w.me.st.max_hp() * 0.4)
+		"kurgan": used = true; _shake = 1.0; Vfx.burst("dust", global_position, Color("6a7a5a"), 3.0); Vfx.burst("bigsmoke", global_position + fwd() * 3.6, Color("4a6a52"), 1.2); Sfx.at("rumble", global_position, 5.0); Game.shake_at(global_position, 0.7, 40.0)
+		"coal":
+			var id := 0
+			if a is Vector3: global_position = a
+			else: id = int(a)
+			used = id != 0; visible = not used; if not used: Vfx.burst("fire", global_position + Vector3(0, 0.5, 0), Color("ff7a26"), 0.8)
+			if w.heroes.has(id): (w.heroes[id] as Hero).set_carry("coal")
+		"furnace":
+			uses += 1; Vfx.burst("fire", global_position + Vector3(0, 2.2, 0), Color("ff9a3a"), 2.0); Sfx.at("ignite", global_position, 3.0); if uses == 1: _fire(1.3, 2.2)
+			if w.heroes.has(int(a)): (w.heroes[int(a)] as Hero).set_carry("")
+			if lit: lit.light_energy = 1.5 + uses * 1.4
+		"stone": sing(float(a))
+		"seal": if a is bool: used = true; fill = 1.0; Vfx.ring(global_position, 14.0, Color("ffd98a"), 1.0); Vfx.explosion(global_position + Vector3(0, 1.0, 0), 4.0, Color("ffd98a"), false); Sfx.at("bigbell", global_position, 4.0, 1.4)
+		"trophy", "race", "tir": pass
+func fwd() -> Vector3: return -global_transform.basis.z
+func sing(v: float = 1.0) -> void:
+	glow = 1.0; var i := int(info.get("i", 0)); Sfx.at("stone%d" % i, global_position, 4.0 if v > 0.0 else -2.0, 1.0 if v > 0.0 else 0.6); Vfx.ring(global_position, 2.6, info.get("col", Color.WHITE) if v > 0.0 else Color("ff3a2a"), 0.5)
+## Врата: проснулись, но ещё закрыты.
+func stir() -> void: if fx: _t = 0.0; fx.visible = true; lit.light_energy = 2.5; Sfx.at("portal", global_position, 4.0, 0.6)
+func open() -> void:
+	is_open = true; _t = 0.4
+	if fx: fx.visible = true; lit.light_energy = 5.0; Vfx.ring(global_position, 12.0, Color("4ff2e2"), 1.0)
+
+## Товар лавки складывается один раз за землю, у каждого игрока свой.
+func fill_stock(again: bool = false) -> void:
+	if stock.size() > 0 and not again: return
+	var st := w.me.st; var d := int(w.desc.depth); stock = []
+	for i in 4: var id := Data.roll_item(st.luck() + 0.5, st.rng, 1 if i == 3 else 0); stock.append({"k": "item", "id": id, "cost": st.price(float(Data.ITEM_COST[int(Data.ITEMS[id].r)]) * (1.0 + d * 0.2)), "sold": false})
+	var wp := Data.roll_weapon(st.luck() + 1.0, d + 1, st.rng, st.weapons.map(func(x: Dictionary) -> String: return x.id)); stock.append({"k": "weapon", "wp": wp, "cost": st.price((65.0 + 50.0 * int(wp.r)) * (1.0 + d * 0.16)), "sold": false})
+	var sp: Array = Data.SPELLS.keys().filter(func(s: String) -> bool: return not st.spells.any(func(x: Dictionary) -> bool: return x.id == s)); stock.append({"k": "spell", "id": sp[st.rng.randi() % sp.size()], "cost": st.price(95.0 * (1.0 + d * 0.16)), "sold": false})
+	stock.append({"k": "potion", "cost": st.price(32.0 * (1.0 + d * 0.18)), "sold": false}); stock.append({"k": "heal", "cost": st.price(20.0 * (1.0 + d * 0.18)), "sold": false})
+func reroll_cost() -> int: return w.me.st.price((14.0 + 12.0 * rerolls) * (1.0 + int(w.desc.depth) * 0.18))

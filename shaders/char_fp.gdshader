@@ -1,0 +1,45 @@
+shader_type spatial;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/stylized.gdshaderinc"
+uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
+uniform float detail_scale = 3.2;
+instance uniform vec4 paint_a : source_color = vec4(0.62, 0.16, 0.13, 1.0);
+instance uniform vec4 paint_b : source_color = vec4(0.85, 0.66, 0.3, 1.0);
+instance uniform vec4 flash : source_color = vec4(1.0, 1.0, 1.0, 0.0);
+instance uniform vec4 status : source_color = vec4(0.0);
+instance uniform float dissolve = 0.0;
+instance uniform float glow_mul = 1.0;
+varying vec3 lp;
+varying vec3 ln;
+uniform float fov_scale = 1.0;
+void vertex() { lp = VERTEX; ln = NORMAL; Z_CLIP_SCALE = 0.12; PROJECTION_MATRIX[0][0] *= fov_scale; PROJECTION_MATRIX[1][1] *= fov_scale; }
+void fragment() {
+	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	float ao = COLOR.a;
+	float emit = UV.y * 10.0;
+	float dc = floor(UV2.y * 40.0 + 0.5);
+	float slot = floor(dc / 10.0 + 0.01); float d = dc - slot * 10.0;
+	if (slot > 1.5) col *= paint_b.rgb * 1.45; else if (slot > 0.5) col *= paint_a.rgb * 1.45;
+	vec3 n = normalize(NORMAL);
+	if (!FRONT_FACING) n = -n;
+	float h = triplanar(lp, normalize(ln), d, detail_scale);
+	col *= mix(1.0, 0.6 + 0.8 * h, d > 0.5 ? 0.42 : 0.0);
+	if (d > 0.5) n = bump_normal(VERTEX, n, h, 0.0022 * bump);
+	NORMAL = n;
+	float nz = texture(noise_tex, lp.xy * 0.7 + lp.zz * 0.31).r;
+	if (dissolve > 0.0) {
+		if (nz < dissolve) discard;
+		float e = smoothstep(dissolve + 0.12, dissolve, nz);
+		EMISSION += e * mix(vec3(1.0, 0.45, 0.1), status.rgb, status.a) * 6.0;
+	}
+	float fr = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 3.0);
+	float pulse = 0.5 + 0.5 * sin(TIME * 7.0 + lp.y * 9.0);
+	col = mix(col, status.rgb * 0.6, status.a * (0.25 + 0.35 * nz));
+	ALBEDO = col;
+	ROUGHNESS = clamp(UV.x + (0.5 - h) * 0.25, 0.05, 1.0);
+	METALLIC = UV2.x;
+	SPECULAR = 0.4;
+	AO = ao; AO_LIGHT_AFFECT = 0.35;
+	EMISSION += col * emit * 0.32 * glow_mul + rim_color.rgb * fr * 0.22 * ao + status.rgb * status.a * (fr * 1.6 + 0.25 * pulse * nz);
+	EMISSION = mix(EMISSION, flash.rgb * 1.2, flash.a * 0.35);
+}

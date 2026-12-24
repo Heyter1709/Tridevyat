@@ -1,0 +1,58 @@
+[gd_resource type="AudioBusLayout" load_steps=5 format=3]
+
+[sub_resource type="AudioEffectReverb" id="rev"]
+room_size = 0.4
+damping = 0.6
+wet = 0.05
+hipass = 0.15
+
+[sub_resource type="AudioEffectCompressor" id="duck"]
+threshold = -26.0
+ratio = 4.0
+attack_us = 8000.0
+release_ms = 420.0
+sidechain = &"Voice"
+
+[sub_resource type="AudioEffectCompressor" id="glue"]
+threshold = -10.0
+ratio = 3.0
+gain = 1.5
+attack_us = 400.0
+release_ms = 140.0
+
+[sub_resource type="AudioEffectHardLimiter" id="lim"]
+ceiling_db = -0.6
+
+[resource]
+bus/0/name = &"Master"
+bus/0/solo = false
+bus/0/mute = false
+bus/0/bypass_fx = false
+bus/0/volume_db = 0.0
+bus/0/send = &""
+bus/0/effect/0/effect = SubResource("lim")
+bus/0/effect/0/enabled = true
+bus/1/name = &"Music"
+bus/1/solo = false
+bus/1/mute = false
+bus/1/bypass_fx = false
+bus/1/volume_db = -6.0
+bus/1/send = &"Master"
+bus/1/effect/0/effect = SubResource("duck")
+bus/1/effect/0/enabled = true
+bus/2/name = &"SFX"
+bus/2/solo = false
+bus/2/mute = false
+bus/2/bypass_fx = false
+bus/2/volume_db = 0.0
+bus/2/send = &"Master"
+bus/2/effect/0/effect = SubResource("rev")
+bus/2/effect/0/enabled = true
+bus/2/effect/1/effect = SubResource("glue")
+bus/2/effect/1/enabled = true
+bus/3/name = &"Voice"
+bus/3/solo = false
+bus/3/mute = false
+bus/3/bypass_fx = false
+bus/3/volume_db = 0.0
+bus/3/send = &"Master"

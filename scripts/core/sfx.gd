@@ -1,0 +1,77 @@
+extends Node
+## Звук: короткие звуки из пула и музыка с плавной сменой.
+var _s := {}
+var _p2: Array[AudioStreamPlayer] = []
+var _p3: Array[AudioStreamPlayer3D] = []
+var _i2 := 0
+var _i3 := 0
+var _last := {}
+var mus: Array[AudioStreamPlayer] = []
+var drum: AudioStreamPlayer
+var cur := ""
+var heat := 0.0        ## 0 тишина, 1 бой: громкость боевых барабанов
+var _heat := 0.0
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "SFX"; add_child(p); _p2.append(p)
+	for i in 30: var p := AudioStreamPlayer3D.new(); p.bus = "SFX"; p.unit_size = 9.0; p.max_distance = 75.0; p.attenuation_filter_cutoff_hz = 9000.0; p.attenuation_filter_db = -14.0; add_child(p); _p3.append(p)
+	for i in 2: var p := AudioStreamPlayer.new(); p.bus = "Music"; p.volume_db = -60.0; add_child(p); mus.append(p)
+	drum = AudioStreamPlayer.new(); drum.bus = "Music"; drum.volume_db = -60.0; add_child(drum)
+	amb = AudioStreamPlayer.new(); amb.bus = "SFX"; amb.volume_db = -60.0; add_child(amb)
+	apply_volumes()
+
+func apply_volumes() -> void:
+	for q: Array in [["Master", "master"], ["Music", "music"], ["SFX", "sfx"], ["Voice", "voice"]]:
+		var i := AudioServer.get_bus_index(q[0]); var v := float(Save.opt(q[1])); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001))); AudioServer.set_bus_mute(i, v < 0.005)
+
+## У частых звуков несколько вариантов: имя, имя_1, имя_2. Берём любой, кроме прошлого.
+var _var := {}
+func pick(n: String) -> AudioStream:
+	if not _var.has(n):
+		var l := [n]; for i in range(1, 4): if ResourceLoader.exists("res://assets/audio/%s_%d.wav" % [n, i]): l.append("%s_%d" % [n, i])
+		_var[n] = [l, 0]
+	var q: Array = _var[n]; var k: int = (q[0] as Array).size()
+	if k > 1: q[1] = (int(q[1]) + 1 + randi() % (k - 1)) % k
+	return stream(q[0][q[1]])
+func stream(n: String) -> AudioStream:
+	if not _s.has(n):
+		var p := "res://assets/audio/%s.%s" % [n, "ogg" if n.begins_with("mus_") or n.begins_with("amb_") else "wav"]; _s[n] = load(p) if ResourceLoader.exists(p) else null
+	return _s[n]
+
+func play(n: String, vol: float = 0.0, pitch: float = 1.0, vary: float = 0.05) -> void:
+	var s := pick(n); if s == null: return
+	var p := _p2[_i2]; _i2 = (_i2 + 1) % _p2.size(); p.stream = s; p.volume_db = vol; p.pitch_scale = maxf(pitch * randf_range(1.0 - vary, 1.0 + vary), 0.05); p.play()
+
+func at(n: String, pos: Vector3, vol: float = 0.0, pitch: float = 1.0, vary: float = 0.08) -> void:
+	var s := pick(n); if s == null: return
+	var now := Time.get_ticks_msec()
+	if now - int(_last.get(n, -1000)) < 35: return  # толпа не должна сливаться в гул
+	var c := get_viewport().get_camera_3d()
+	if c and c.global_position.distance_squared_to(pos) > 5600.0: return
+	_last[n] = now; var p := _p3[_i3]; _i3 = (_i3 + 1) % _p3.size(); p.stream = s; p.global_position = pos; p.volume_db = vol; p.pitch_scale = maxf(pitch * randf_range(1.0 - vary, 1.0 + vary), 0.05); p.play()
+
+func music(n: String) -> void:
+	if n == cur: return
+	cur = n; mus.reverse(); var s := stream("mus_" + n) if n != "" else null
+	drum.stop(); _heat = 0.0
+	if s:
+		mus[0].stream = s; mus[0].volume_db = -50.0; mus[0].play()
+		var d := stream("mus_%s_d" % n)
+		if d: drum.stream = d; drum.play()  # тот же темп и та же длина: слой не расходится с темой
+
+## Земля: её фоновый шум и её эхо.
+var amb: AudioStreamPlayer
+var _amb := ""
+const ECHO := {"mines": [0.75, 0.26, 0.35], "koschei": [0.85, 0.17, 0.5], "swamp": [0.45, 0.06, 0.7], "burnt": [0.4, 0.05, 0.6], "hub": [0.35, 0.04, 0.7]}
+func place(biome: String) -> void:
+	if _amb == biome: return
+	_amb = biome; var s := stream("amb_" + biome) if biome != "" else null; amb.stop(); amb.volume_db = -50.0
+	if s: amb.stream = s; amb.play()
+	var i := AudioServer.get_bus_index("SFX")
+	if AudioServer.get_bus_effect_count(i) > 0: var r := AudioServer.get_bus_effect(i, 0) as AudioEffectReverb; var e: Array = ECHO.get(biome, [0.3, 0.0, 0.7]); r.room_size = e[0]; r.wet = e[1]; r.damping = e[2]
+func _process(dt: float) -> void:
+	if _amb != "": amb.volume_db = move_toward(amb.volume_db, -9.0 - 6.0 * _heat, dt * 20.0)
+	mus[0].volume_db = move_toward(mus[0].volume_db, -3.0 if cur != "" else -60.0, dt * 28.0); mus[1].volume_db = move_toward(mus[1].volume_db, -60.0, dt * 24.0)
+	if mus[1].volume_db <= -58.0 and mus[1].playing: mus[1].stop()
+	_heat = move_toward(_heat, heat, dt * 0.35); drum.volume_db = linear_to_db(maxf(_heat * 0.75, 0.001))
