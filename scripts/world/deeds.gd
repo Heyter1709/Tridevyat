@@ -51,6 +51,15 @@ func plan() -> void:
 func _mix(a: Array, g: RandomNumberGenerator) -> void: for i in range(a.size() - 1, 0, -1): var j := g.randi() % (i + 1); var t: Variant = a[i]; a[i] = a[j]; a[j] = t
 func _add(k: String, s: Dictionary) -> void: list.append({"id": list.size(), "k": k, "p": s.p, "r": float(s.r), "st": 0, "n": 0, "max": {"race": 8, "tir": 12, "choir": 3}.get(k, 1), "t": 0.0, "ex": []})
 func _pack(p: Vector2, r: float, b: float, tag: String, lead: String, d: int, act: int = 0) -> void: packs.append({"p": p, "r": r, "b": b, "on": false, "left": 0, "tag": tag, "lead": lead, "d": d, "act": act})
+## Святыни на тихих прогалинах: стоят поодиночке, каждая со своей сделкой.
+const NOOKS := ["luck", "brand", "stall", "mount", "mena", "spirit", "riddle", "timed", "torg", "spring", "luck", "brand", "stall", "spirit"]
+func nooks(add: Callable) -> void:
+	var g := RandomNumberGenerator.new(); g.seed = int(w.desc.seed) * 11 + 77; var L: Array = w.level.pois.get("nook", []); var sp: Vector2 = w.level.pois.spawn; var kinds := NOOKS.duplicate(); var must := kinds.slice(0, 4); var rest := kinds.slice(4); _mix(rest, g); kinds = must + rest
+	for i in mini(L.size(), kinds.size()): add.call(kinds[i], L[i], "nook%d" % i, {"t": 95.0 + (L[i] as Vector2).distance_to(sp) * 0.75} if kinds[i] == "timed" else {})
+	var hv: Array = w.level.pois.get("haven", [])
+	for i in hv.size():
+		var c: Vector2 = hv[i]; var a := g.randf() * TAU; add.call("churok", c, "haven%d" % i); var k := 0
+		for q: String in ["anvil", "lore", "spring"]: add.call(q, c + Vector2.from_angle(a + k * TAU / 3.0) * 6.0, "%s_h%d" % [q, i]); k += 1
 ## Расставить вещи этих дел. Зовётся у всех в одном порядке.
 func place(add: Callable) -> void:
 	for d: Dictionary in list:

@@ -363,7 +363,7 @@ func _pick_target() -> void:
 	for z in w.zones:
 		if z.kind in ["doll", "decoy"] and z.pos.distance_to(p) < 22.0 or z.kind == "bear" and z.pos.distance_to(p) < 9.0 and id % 3 > 0: target = z; return
 	for h: Hero in w.heroes.values():
-		if h.ok(): var d := h.global_position.distance_to(p) * h.threat(); if d < bd: bd = d; best = h
+		if h.ok() and not w.haven(h.global_position): var d := h.global_position.distance_to(p) * h.threat(); if d < bd: bd = d; best = h
 	if w.director and w.director.idol and is_instance_valid(w.director.idol) and not w.director.idol.dead and w.director.idol_on and id % 3 != 0 and bd > 7.0: best = w.director.idol
 	target = best
 func tpos() -> Vector3: return target.global_position if is_instance_valid(target) else global_position
@@ -506,6 +506,8 @@ func _move(dt: float, want: Vector3) -> void:
 		elif w.level.walkable(Vector2(p.x, n.z)): n.x = p.x
 		elif w.level.walkable(Vector2(p.x, p.z)): n = Vector3(p.x, p.y, p.z)
 		else: n = p.move_toward(Vector3(0, p.y, 0), 3.0 * dt)
+	for q in w.havens: # черта Чура: дальше ни шагу
+		var v := Vector2(n.x - q.x, n.z - q.z); if v.length() < World.HAVEN_R + 0.8: v = v.normalized() * (World.HAVEN_R + 0.8) if v.length() > 0.1 else Vector2(World.HAVEN_R + 0.8, 0); n.x = q.x + v.x; n.z = q.z + v.y
 	var g := maxf(w.level.height(n.x, n.z), w.level.water_y - 0.25)
 	if def.ai in ["flyer", "drake"]: _low = maxf(_low - dt, 0.0); g = maxf(g, w.level.water_y) + (0.7 if _low > 0.0 else (2.3 if def.ai == "flyer" else 4.2) + sin(w.time * 1.7 + id) * 0.4); n.y = lerpf(p.y, g, 1.0 - exp(-dt * (9.0 if _low > 0.0 else 3.0)))
 	else:

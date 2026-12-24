@@ -442,7 +442,7 @@ func armor() -> float:
 	if cls == "bogatyr": a += 60.0 * (1.0 - st.hp / st.max_hp())
 	return a
 func hurt(d: float, from: Vector3, o: Dictionary = {}) -> void:
-	if not ok() or w.desc.kind == "hub" or Game.state != "stage": return
+	if not ok() or w.desc.kind in ["hub", "rest"] or Game.state != "stage" or w.haven(global_position): return
 	if inv > 0.0 and not o.has("dot"): return
 	if o.has("once"): if w.time < float(_once.get(o.once, 0.0)): return
 	if o.has("once"): _once[o.once] = w.time + 0.8

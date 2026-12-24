@@ -161,6 +161,34 @@ static func shop(ui: Ui, t: Thing) -> void:
 		if st.gold < t.reroll_cost(): Sfx.play("deny"); return
 		st.gold -= t.reroll_cost(); t.rerolls += 1; t.fill_stock(true); Sfx.play("coin"); shop(ui, t), 260)); h.add_child(Deco.btn("Уйти", ui.close, 160)); ui.open(f[0], "shop")
 
+## Походная наковальня: гроши превращаются в силу. Цена каждой ступени выше прежней.
+static func anvil(ui: Ui, t: Thing) -> void:
+	var st := Game.me; var f := _frame("Походная наковальня"); var v: VBoxContainer = f[1]; v.add_child(Deco.label("Ваши гроши: %d" % st.gold, 25, Color("ffd65a"), Deco.bold(), 1)); var cs := []; var k := 1.0 + Game.ed() * 0.22
+	var buy := func(cost: int, fn: Callable) -> void:
+		if st.gold < cost: Sfx.play("deny"); return
+		st.gold -= cost; fn.call(); st.recompute(); Sfx.play("anvil"); if Game.world and Game.world.me: Game.world.me.refresh_orbs()
+		anvil(ui, t)
+	for i in st.weapons.size():
+		var wp: Dictionary = st.weapons[i]; var r := int(wp.r); var top := r >= 4; var c := st.price((90.0 + 85.0 * r) * k)
+		cs.append(card(Data.WEAPONS[wp.id].model, Data.weapon_title(wp), Data.RARITY[r] + ("" if top else " → " + Data.RARITY[r + 1].to_lower()), "Лучше уже не выковать." if top else "Урон вырастет на %d%%, прибавится одно свойство." % roundi((Data.RARITY_MULT[r + 1] / Data.RARITY_MULT[r] - 1.0) * 100.0), Data.RARITY_COL[mini(r + 1, 4)], func() -> void: if not top: buy.call(c, func() -> void: wp.r = r + 1; Data.add_affix(wp, st.rng)), Vector2(250, 330), "" if top else "%d грошей" % c))
+	for i in st.spells.size():
+		var sp: Dictionary = st.spells[i]; var l := int(sp.lvl); var top := l >= 5; var c := st.price((70.0 + 55.0 * l) * k)
+		cs.append(card("sp_" + String(sp.id), Data.SPELLS[sp.id].name, "ступень %d" % (l + 1), "Заговор выучен до конца." if top else "Сила заговора вырастет на четверть.", Data.SPELLS[sp.id].color, func() -> void: if not top: buy.call(c, func() -> void: sp.lvl = l + 1), Vector2(250, 330), "" if top else "%d грошей" % c))
+	var hc := st.price((45.0 + 32.0 * st.temper) * k)
+	cs.append(card("it_chainmail", "Закалить тело", "закалок: %d" % st.temper, "Навсегда на этот поход: +8 к здоровью и +2 к броне.", Color("9dd0ff"), func() -> void: buy.call(hc, func() -> void: st.temper += 1), Vector2(250, 330), "%d грошей" % hc))
+	v.add_child(_row(cs)); v.add_child(_center(Deco.btn("Готово", ui.close, 180))); ui.open(f[0], "shop")
+
+## Загадки кота учёного: верный ответ идёт первым, на экране они перемешаны.
+const RIDDLES := [["Без рук, без ног, а ворота отворяет", "Ветер", "Вода", "Сон"], ["Сидит дед, во сто шуб одет, кто его раздевает, тот слёзы проливает", "Лук", "Капуста", "Дед Мороз"], ["Не лает, не кусает, а в дом не пускает", "Замок", "Кот", "Порог"], ["Висит груша, нельзя скушать", "Лампа", "Яблоко", "Колокол"], ["Зимой и летом одним цветом", "Ель", "Мох", "Камень"], ["Два конца, два кольца, посередине гвоздик", "Ножницы", "Коромысло", "Цепь"], ["Красна девица сидит в темнице, а коса на улице", "Морковь", "Василиса", "Репа"], ["Что без огня горит, без крыльев летит, без ног бежит", "Солнце, туча и река", "Уголь, стрела и конь", "Месяц, снег и ручей"], ["Рассыпался горох на сто дорог, никто его не подберёт", "Град", "Звёзды", "Жемчуг"], ["Стоит бычок, проклёваны бочок", "Изба", "Улей", "Бочка"], ["Маленький, горбатенький, всё поле обскакал, домой прибежал, год пролежал", "Серп", "Заяц", "Коса"], ["Летит орлица по синему небу, крылья распластала, солнышко застлала", "Туча", "Жар-птица", "Ночь"], ["Утка в море, хвост на заборе", "Ковш", "Лодка", "Удочка"], ["Не огонь, а жжётся", "Крапива", "Мороз", "Слово"], ["Кланяется, кланяется, придёт домой, растянется", "Топор", "Сват", "Пёс"], ["Чёрный конь прыгает в огонь", "Кочерга", "Уголь", "Ворон"], ["Идёт, а с места не сходит", "Время", "Мельница", "Дорога"], ["Что в огне не горит и в воде не тонет", "Лёд", "Камень", "Правда"]]
+static func riddle(ui: Ui, t: Thing) -> void:
+	var st := Game.me; var f := _frame("Кот учёный"); var v: VBoxContainer = f[1]; var q: Array = RIDDLES[posmod(int(Game.world.desc.seed) + t.key.hash(), RIDDLES.size())]; v.add_child(Deco.wrap("«%s. Что это?»" % q[0], 27, Deco.CREAM, 720, 1)); var ix := [1, 2, 3]; var cs := []
+	for i in range(2, 0, -1): var j := st.rng.randi() % (i + 1); var x: int = ix[i]; ix[i] = ix[j]; ix[j] = x
+	for i: int in ix: cs.append(Deco.btn(q[i], func() -> void:
+		ui.close(); t.used = true; if t.lit: t.lit.light_energy = 0.0
+		if i == 1: Sfx.play("found"); ui.toast("«Верно, мур-р. Держи.»"); t._prize = {"item": [Data.roll_item(st.luck() + 1.2, st.rng, 1)], "coin": 4, "gold": 20}; t._burst(0.4)
+		else: Sfx.play("deny"); ui.toast("«Нет. Это %s. Зато гости к тебе идут.»" % String(q[1]).to_lower()); Net.req("use", ["ambush", t.global_position]), 230))
+	v.add_child(_row(cs)); v.add_child(Deco.label("Ошибётесь, и кот позовёт нечисть", 18, Deco.DIM, null, 1)); ui.open(f[0], "choice", 0.5)
+
 static func vote(ui: Ui, opts: Array) -> void:
 	var f := _frame("Куда дальше?"); var v: VBoxContainer = f[1]; var cs := []; ui._vote_lab = []; var labs := []; var arena := String(Game.run.get("mode", "")) == "arena"
 	for i in opts.size():

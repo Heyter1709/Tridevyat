@@ -277,7 +277,10 @@ func _spots(w: World) -> Array:
 		var st := int(d.st); if st == 0 or st >= 3 and d.k not in ["shop", "well"]: continue
 		var p: Vector2 = d.p; if d.k == "race" and st == 2 and int(d.n) < (d.ex as Array).size(): var q: Vector3 = d.ex[int(d.n)]; p = Vector2(q.x, q.z)
 		out.append([p, Deeds.INFO[d.k][0], Color("8fe8ff") if st == 2 else Color("cfd8e0"), Deeds.INFO[d.k][1], st == 2])
+	for i in w.havens.size(): out.append([Vector2(w.havens[i].x, w.havens[i].z), "Тихое место", Color("ffd98a"), "it_loaf", false])
+	for th in w.things: if th.seen and not th.used and NOOK.has(th.kind): out.append([Vector2(th.global_position.x, th.global_position.z), NOOK[th.kind][0], Color("d8c8ff"), NOOK[th.kind][1], false])
 	return out
+const NOOK := {"luck": ["Кость удачи", "it_horseshoe"], "mount": ["Камень Горыни", "it_thunderstone"], "brand": ["Бранный камень", "it_axe"], "stall": ["Короб офени", "it_abacus"], "mena": ["Котёл мены", "it_mirror"], "spirit": ["Дух в клети", "it_wolfpaw"], "riddle": ["Кот учёный", "it_book"], "timed": ["Торопливый ларец", "it_hourglass"], "torg": ["Торг с Лихом", "it_snakecrown"], "spring": ["Живой ключ", "it_livingwater"]}
 func _uv(w: World, p: Vector2) -> Vector2: return p / (2.0 * w.level.map_r()) + Vector2(0.5, 0.5)
 ## Круглая карта у края: крутится вместе со взглядом.
 func _minimap(w: World, me: Player, s: Vector2) -> void:
@@ -383,7 +386,7 @@ func _markers(w: World, me: Player, s: Vector2, _c: Vector2) -> void:
 	for e in w.elist: if e.type in ["goblin", "star"] and not e.dead: _mark(w, e.center() + Vector3(0, 0.8, 0), s, e.def.name, Color("ffd23f"))
 	for h: Hero in w.heroes.values(): if h != me and h.down: _mark(w, h.global_position + Vector3(0, 1.2, 0), s, h.hname, Color("ff6a5a"))
 	for p: Dictionary in pings: _mark(w, p.p + Vector3(0, 0.6, 0), s, p.w, Color("ffe08a"))
-	for th in w.things: if th.kind in ["shop", "altar", "cursed", "bell", "well", "chest", "trophy", "cage", "kurgan", "race", "tir"] and not th.used and th.awake and th.global_position.distance_to(me.global_position) < 26.0 and me.use_t != th: var q := proj(th.global_position + Vector3(0, 2.6 if th.kind not in ["chest", "trophy"] else 1.4, 0)); if q.x > -999: rhomb(q, 4.0, Color("ffd98a", 0.55))
+	for th in w.things: if th.kind in ["shop", "altar", "cursed", "bell", "well", "chest", "trophy", "cage", "kurgan", "race", "tir", "luck", "mount", "brand", "stall", "mena", "spirit", "riddle", "timed", "torg", "spring", "anvil", "lore"] and not th.used and th.awake and th.global_position.distance_to(me.global_position) < 26.0 and me.use_t != th: var q := proj(th.global_position + Vector3(0, 2.6 if th.kind not in ["chest", "trophy"] else 1.4, 0)); if q.x > -999: rhomb(q, 4.0, Color("ffd98a", 0.55))
 
 func _prompt(me: Player, s: Vector2, c: Vector2) -> void:
 	var tt := ""; if Game.ui.modal() or big_map: return

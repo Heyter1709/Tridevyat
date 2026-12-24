@@ -128,7 +128,7 @@ func _process(dt: float) -> void:
 		return
 	var n := alive(); Sfx.heat = clampf(n / 12.0, 0.0, 1.0)
 	if _obj.k == "arena": _arena(dt, n); return
-	_sieges(dt)
+	_sieges(dt); if not _brands.is_empty(): _brand(dt)
 	if bell_t > 0.0: bell_t -= dt; if bell_t <= 0.0: Net.ev("h_msg", ["Колокол смолк", "Награда каждому"]); Net.ev("h_loot", [bell_pos + Vector3(0, 1.0, 0), 3])
 	var act := int(_obj.act)
 	if t > _gob_at and act < 3: _gob_at = 1e9; w.deeds.goblin()
@@ -282,6 +282,7 @@ func used(from: int, k: String, p: Vector3) -> void:
 		"cursed": release(p, call_size(6.5), 5.0, 10.0)
 		"ambush": Net.ev("h_msg", ["Засада!", ""]); release(p, call_size(4.5), 5.0, 9.0)
 		"beacon": light(p)
+		"torg": Game.run.ct = float(Game.run.ct) + 120.0; Net.ev("h_clock", [Game.run.ct, false]); Net.ev("h_msg", ["Лихо довольно", "Поход стал опаснее на две минуты"])
 		"idol": if not idol_on and int(_obj.act) == 1 and is_instance_valid(idol): idol_on = true; idol_t = 0.0; siege(p, call_size(6.5), 7, 10.0, "idol", 16.0, 27.0); _obj.on = true; Net.ev("h_thing", ["idol", true]); _push(_obj); Net.ev("h_msg", ["Идол пробуждается", "Не подпускайте нечисть"])
 		"gate": if int(_obj.get("act", 0)) == 2: _gate_start()
 		"portal": if done or w.desc.kind == "rest": Game.next_land()
@@ -293,6 +294,8 @@ func used(from: int, k: String, p: Vector3) -> void:
 			for th in w.things:
 				if th.key != k or th.used: continue
 				match th.kind:
+					"mount": Net.ev("h_thing", [k, true]); mountain += 1; Net.ev("h_msg", ["Горыня услышал", "У врат выйдет ещё один страж, а добычи будет вдвое больше"])
+					"brand": Net.ev("h_thing", [k, true]); var tg := "brand_" + k; siege(p, call_size(6.0), 3, 7.0, tg, 9.0, 16.0); _brands.append({"tag": tg, "p": p, "t": 0.0}); Net.ev("h_msg", ["Бранный камень", "Три наката. Выстоите, и камень отдарится"])
 					"feather": Net.ev("h_thing", [k, true]); _obj.st[int(k.trim_prefix("feather"))] = true; _obj.n = int(_obj.n) + 1; _push(_obj); release(p, call_size(4.5), 13.0, 23.0); if int(_obj.n) >= int(_obj.max): main_done()
 					"track":
 						Net.ev("h_thing", [k, true]); _obj.st[int(k.trim_prefix("track"))] = true; _obj.n = int(_obj.n) + 1; _push(_obj)
@@ -301,3 +304,12 @@ func used(from: int, k: String, p: Vector3) -> void:
 					"coal": if not _carry.has(from): _carry[from] = k; Net.ev("h_thing", [k, from])
 func _beast(p: Vector3) -> void:
 	hunt = w.spawn(String(Data.BIOMES[w.desc.biome].get("beast", "volkolak")), w.level.spawn_point(p, 17.0, 25.0, rng), _elem(), 2.1, 7.0 + 0.5 * ed(), 4); release(p, call_size(4.0), 16.0, 25.0); _obj.hunt = true; _push(_obj); Net.ev("h_msg", ["Лихо!", "Одолейте зверя"])
+
+# ---------- Бранные камни ----------
+var _brands: Array = []
+func _brand(dt: float) -> void:
+	for q: Dictionary in _brands:
+		if sieges.any(func(x: Dictionary) -> bool: return x.tag == q.tag): q.t = 0.0; continue
+		q.t += dt; var near := w.elist.any(func(e: Enemy) -> bool: return not e.dead and not e.asleep and not e.friend() and e.def.ai != "static" and e.global_position.distance_to(q.p) < 38.0)
+		if (float(q.t) > 2.5 and not near) or float(q.t) > 60.0: q.done = true; Net.ev("h_loot", [(q.p as Vector3) + Vector3(0, 1.6, 0), 2]); Net.ev("h_msg", ["Бой принят", "Камень отдарился"])
+	_brands = _brands.filter(func(q: Dictionary) -> bool: return not q.has("done"))

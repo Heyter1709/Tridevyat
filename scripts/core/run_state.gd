@@ -55,6 +55,7 @@ func recompute() -> void:
 	for id: String in boons:
 		var b: Dictionary = Data.BOONS[id]
 		if b.has("mods"): for k: String in b.mods: m[k] = float(m.get(k, 0.0)) + float(b.mods[k]) * int(boons[id])
+	if temper > 0: m["max_hp"] = s("max_hp") + 8.0 * temper; m["armor"] = s("armor") + 2.0 * temper
 	if full > 0.0 and max_hp() > full and hp > 0.0: hp += max_hp() - full
 	hp = minf(hp, max_hp())
 
@@ -64,6 +65,7 @@ func tv(k: String, i: int = 0) -> float: return trig[k][i] if trig.has(k) else 0
 func max_hp() -> float: return maxf(float(c.hp) + s("max_hp"), 10.0)
 func speed() -> float: return float(c.speed) * (1.0 + minf(s("speed"), 0.8))
 func max_barrier() -> float: return s("barrier")
+var temper := 0               ## закалок на походной наковальне
 var omen := {}                ## примета нынешней земли
 func luck() -> float: return s("luck") + float(omen.get("luck", 0.0))
 ## Добыча за n земель, которые игрок не проходил: столько в среднем и выносят из них.
@@ -131,3 +133,8 @@ func take_boon(id: String) -> void:
 	boons[id] = int(boons.get(id, 0)) + 1; gifts = maxi(gifts - 1, 0); var b: Dictionary = Data.BOONS[id]
 	if b.has("spell") and int(b.spell) < spells.size(): spells[int(b.spell)].lvl += 1
 	recompute()
+## Отдать один оберег из этой стопки.
+func drop_item(id: String) -> void:
+	if not items.has(id): return
+	items[id] = int(items[id]) - 1; if int(items[id]) <= 0: items.erase(id)
+	recompute(); hp = minf(hp, max_hp())

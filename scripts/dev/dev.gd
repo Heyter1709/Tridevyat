@@ -88,6 +88,11 @@ func _cmd(c: String) -> void:
 		elif x == "keys": Panels.settings(Game.ui, 2)
 		elif x == "join": Panels.join(Game.ui)
 		elif x == "rich": Save.p.embers = 900
+		elif x.begins_with("th:"):
+			for th in Game.world.things:
+				if th.kind != x.substr(3) or th.used: continue
+				var pl := Game.world.me; var q := th.global_position; var v := Vector3(-q.x, 0, -q.z).normalized() * (2.6 + maxf(th.reach, 0.0)); if v.length() < 1.0: v = Vector3(0, 0, 3.5)
+				pl.global_position = Game.world.level.at(Vector2(q.x + v.x, q.z + v.z), 0.3); pl._cur = pl.global_position; pl._prev = pl._cur; pl.velocity = Vector3.ZERO; pl.yaw = atan2(v.x, v.z); pl.pitch = -0.12; break
 		elif x.begins_with("goto:"): var q := x.substr(5); var p: Vector2 = Game.world.level.pois[q][0] if Game.world.level.pois[q] is Array else Game.world.level.pois[q]; var pl := Game.world.me; var v := (Vector2.ZERO - p).normalized() * 4.2; pl.global_position = Game.world.level.at(p + v, 0.3); pl._cur = pl.global_position; pl._prev = pl._cur; pl.velocity = Vector3.ZERO; pl.yaw = atan2(v.x, v.y); pl.pitch = -0.08
 		elif x.begins_with("yaw:"): Game.world.me.yaw += deg_to_rad(float(x.substr(4)))
 		elif x.begins_with("gun:"): Game.me.weapons[0] = {"id": x.substr(4), "r": 2, "aff": ["dmg"]}; Game.me.cur = 0; Game.me.ammo[0] = Game.me.mag(0); Game.world.me.equip()

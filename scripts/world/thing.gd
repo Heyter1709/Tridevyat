@@ -6,6 +6,7 @@ var kind := ""
 var key := ""
 var info := {}
 var used := false
+var seen := false               ## рядом уже кто-то проходил: место есть на карте
 var is_open := false
 var reach := 0.0
 var mesh: Node3D
@@ -25,9 +26,9 @@ var _lidv := 0.0
 var _shake := 0.0
 var _extra: Node3D
 var _mt: ShaderMaterial
-const MODEL := {"chest": "p_chest", "trophy": "p_chest", "cursed": "p_chest_c", "altar": "p_altar", "well": "p_well", "bell": "p_bell", "shop": "p_wagon", "urn": "p_urn", "feather": "p_feather", "beacon": "p_brazier", "cage": "p_cage", "kurgan": "p_kurgan", "race": "p_banner", "tir": "p_target", "stone": "p_menhir", "coal": "p_coal", "furnace": "p_brazier", "seal": "p_seal", "portal": "p_portal", "dummy": "h_dummy"}
-const SOLID := {"chest": "h", "trophy": "h", "cursed": "h", "altar": "h", "well": "h", "bell": "h", "shop": "t", "beacon": "h", "cage": "h", "kurgan": "t", "tir": "h", "stone": "h", "furnace": "h", "portal": "t"}
-const BLOCK := {"shop": 2.4, "bell": 1.2, "well": 1.3, "kurgan": 3.6, "cage": 1.5, "beacon": 1.1, "furnace": 1.3}
+const MODEL := {"chest": "p_chest", "trophy": "p_chest", "cursed": "p_chest_c", "altar": "p_altar", "well": "p_well", "bell": "p_bell", "shop": "p_wagon", "urn": "p_urn", "feather": "p_feather", "beacon": "p_brazier", "cage": "p_cage", "kurgan": "p_kurgan", "race": "p_banner", "tir": "p_target", "stone": "p_menhir", "coal": "p_coal", "furnace": "p_brazier", "seal": "p_seal", "portal": "p_portal", "dummy": "h_dummy", "luck": "p_luck", "mount": "p_mount", "brand": "p_brand", "stall": "p_stall", "mena": "p_mena", "spirit": "p_spiritcage", "timed": "p_chest", "torg": "p_hand", "spring": "p_well", "anvil": "p_anvil", "lore": "p_lore", "churok": "p_churok", "riddle": "p_stump_g"}
+const SOLID := {"chest": "h", "trophy": "h", "cursed": "h", "altar": "h", "well": "h", "bell": "h", "shop": "t", "beacon": "h", "cage": "h", "kurgan": "t", "tir": "h", "stone": "h", "furnace": "h", "portal": "t", "luck": "h", "mount": "h", "brand": "h", "stall": "t", "mena": "h", "spirit": "h", "timed": "h", "torg": "h", "spring": "h", "anvil": "h", "lore": "h", "churok": "h", "riddle": "h"}
+const BLOCK := {"shop": 2.4, "bell": 1.2, "well": 1.3, "kurgan": 3.6, "cage": 1.5, "beacon": 1.1, "furnace": 1.3, "stall": 1.7, "mount": 1.4, "mena": 1.2, "spring": 1.3}
 
 func build() -> void:
 	var r := RandomNumberGenerator.new(); r.seed = int(w.desc.seed) + key.hash(); rotation.y = atan2(global_position.x, global_position.z) + (r.randf() - 0.5) if kind not in ["portal", "shop"] else atan2(global_position.x, global_position.z); var hub: bool = w.desc.kind == "hub"
@@ -54,6 +55,19 @@ func build() -> void:
 		"portal":
 			reach = 1.4
 			if not hub: _model(); fx = Vfx.portal_node(1.6); add_child(fx); fx.position.y = 2.1; fx.visible = false; _light(Color("4ff2e2"), 0.0, 14.0)
+		"luck": _model(); _light(Color("ffd94a"), 1.8, 7.0); reach = 0.7
+		"mount": _model(); _light(Color("ff8a3a"), 2.0, 8.0); reach = 1.0
+		"brand": _model(); _light(Color("ff4a3a"), 2.0, 8.0); reach = 0.9
+		"stall": _model(); _light(Color("ffc05a"), 2.6, 9.0); reach = 0.9
+		"mena": _model(); _light(Color("b26bff"), 2.0, 8.0); reach = 0.8; lit.position.y = 1.8
+		"spirit": _model(); _light(Color("6fb8ff"), 2.2, 8.0); reach = 0.7
+		"timed": _model(); mesh.scale = Vector3.ONE * 1.1; _light(Color("7fe0ff"), 2.0, 7.0); _extra = Models.inst("it_hourglass"); add_child(_extra); _extra.position.y = 1.5
+		"torg": _model(); mesh.scale = Vector3.ONE * 0.85; _light(Color("9dff8a"), 2.2, 9.0); reach = 0.9; lit.position.y = 3.2
+		"spring": _model(); _light(Color("7dffb0"), 2.2, 8.0); reach = 0.9
+		"anvil": _model(); mesh.scale = Vector3.ONE * 1.25; _light(Color("ff9a4a"), 2.2, 8.0); reach = 0.6
+		"lore": _model(); _light(Color("4ff2e2"), 2.2, 8.0); reach = 0.7
+		"churok": _model(); _light(Color("ffd98a"), 3.0, 13.0); reach = -9.0; lit.position.y = 2.4
+		"riddle": _model(); mesh.scale = Vector3.ONE * 1.3; _light(Color("ffd94a"), 1.8, 8.0); reach = 0.7; var c := Models.inst("npc_bayun"); add_child(c); c.position.y = 0.72; c.scale = Vector3.ONE * 0.8; var n := Npc.new(); n.m = c; add_child(n)
 		"idol": reach = 1.6
 		"tree": reach = 1.2
 		"dummy": _model(); reach = -9.0
@@ -90,6 +104,7 @@ func _process(dt: float) -> void:
 	if _shake > 0.0 and mesh: _shake = maxf(_shake - dt * 2.2, 0.0); mesh.rotation.z = sin(_t * 46.0) * 0.07 * _shake; mesh.position.y = absf(sin(_t * 30.0)) * 0.1 * _shake
 	if _pop > 0.0: _pop -= dt; if _pop <= 0.0: _spill()
 	if far: return
+	if not seen and w.me and w.me.global_position.distance_squared_to(global_position) < 900.0 and not key.contains("_h"): seen = true
 	var beat := func(f: float) -> bool: return int(_t * f) != int((_t - dt) * f)
 	match kind:
 		"feather": if mesh and not used: mesh.rotation.y = _t * 1.3; mesh.position.y = 1.1 + sin(_t * 2.0) * 0.15; if beat.call(4.0): Vfx.burst("puff", global_position + Vector3(0, 1.0, 0), Color("ff9a2e"), 0.9)
@@ -99,6 +114,9 @@ func _process(dt: float) -> void:
 		"seal": _mt.set_shader_parameter("glow_mul", 0.5 + fill * 2.5 + (0.4 * sin(_t * 6.0) if fill > 0.0 and fill < 1.0 else 0.0)); lit.light_energy = 1.0 + fill * 4.0; if fill > 0.0 and not used and beat.call(3.0): Vfx.burst("rise", global_position, Color("ffd98a"), 1.6)
 		"track": mesh.visible = usable(); lit.visible = mesh.visible; if mesh.visible and beat.call(1.5): Vfx.burst("rise", global_position, Color("ff5a6a"), 0.7)
 		"cage": if _rig: _free(dt)
+		"timed": if _extra: _extra.rotation.y = _t * 1.5; _extra.visible = not used and left() > 0.0; if not used and left() <= 0.0: used = true; Sfx.at("deny", global_position, 0.0); lit.light_energy = 0.0
+		"spirit": if mesh and not used and beat.call(2.0): Vfx.burst("rise", global_position + Vector3(0, 0.8, 0), Color("7fc8ff"), 0.6)
+		"mena", "torg": if usable() and beat.call(2.5): Vfx.burst("puff", global_position + Vector3(0, 1.4 if kind == "mena" else 2.0, 0), Color("b26bff") if kind == "mena" else Color("9dff8a"), 0.6)
 		"coal": if mesh and not used and beat.call(3.0): Vfx.burst("puff", global_position + Vector3(0, 0.6, 0), Color("ff7a26"), 0.6)
 func _free(dt: float) -> void:
 	if not used: _rig.tick(dt, 0, 1, false, "down"); return
@@ -111,9 +129,12 @@ func cost() -> int:
 	var d := int(w.desc.depth); var st := w.me.st
 	match kind:
 		"chest": return st.price(56.0 * (1.0 + Game.ed() * 0.27))
+		"luck": return st.price(34.0 * (1.0 + Game.ed() * 0.25) * pow(1.38, uses))
+		"stall": return st.price(88.0 * (1.0 + Game.ed() * 0.27))
+		"spirit": return st.price(70.0 * (1.0 + Game.ed() * 0.25))
 		"well": return st.price(30.0 * (1.0 + Game.ed() * 0.24) * (1.0 + uses * 0.6))
 	return 0
-func hold_time() -> float: return {"bell": 1.0, "idol": 1.0, "cursed": 0.8, "altar": 0.8, "beacon": 1.2, "cage": 1.4, "kurgan": 1.2, "track": 0.7, "trophy": 0.5}.get(kind, 0.0) if kind != "portal" else (1.2 if w.desc.kind == "stage" and int(w.obj.get("act", 9)) == 2 else 0.0)
+func hold_time() -> float: return {"bell": 1.0, "idol": 1.0, "cursed": 0.8, "altar": 0.8, "beacon": 1.2, "cage": 1.4, "kurgan": 1.2, "track": 0.7, "trophy": 0.5, "mount": 1.0, "brand": 1.0, "torg": 1.0, "luck": 0.35, "spring": 0.6}.get(kind, 0.0) if kind != "portal" else (1.2 if w.desc.kind == "stage" and int(w.obj.get("act", 9)) == 2 else 0.0)
 func st_deed() -> int: return int(w.deeds.list[deed].st) if deed >= 0 and w.deeds else 1
 func usable() -> bool:
 	if not awake: return false
@@ -121,7 +142,11 @@ func usable() -> bool:
 		"portal": return is_open or w.desc.kind == "hub" or int(w.obj.get("act", 0)) == 2
 		"idol": return not used and w.obj.get("k", "") == "defend" and int(w.obj.get("act", 0)) == 1 and not w.obj.get("on", false)
 		"well": return uses < 5
-		"shop", "tree", "board", "forge", "bayun", "yaga", "fox": return true
+		"luck": return wins < 2
+		"mena": return uses < 3
+		"churok": return false
+		"timed": return not used and left() > 0.0
+		"shop", "anvil", "lore", "tree", "board", "forge", "bayun", "yaga", "fox": return true
 		"dummy", "seal": return false
 		"beacon": return not used and int(w.obj.get("act", 0)) == 0
 		"race", "tir", "kurgan": return st_deed() < 2
@@ -136,6 +161,18 @@ func prompt() -> String:
 		"chest": return "Сундук · %d грошей" % cost()
 		"trophy": return "Сундук нечисти · %s" % ("открыть" if _clear() else "сперва перебейте стражу")
 		"cursed": return "Проклятый сундук · даром, но не к добру"
+		"luck": return "Кость удачи · поставить %d грошей" % cost()
+		"mount": return "Камень Горыни · у врат выйдет ещё один страж, добычи будет больше"
+		"brand": return "Бранный камень · принять бой ради оберега"
+		"stall": return "Короб офени · %d грошей, один оберег из трёх" % cost()
+		"mena": var g := offer_id(); return "Котёл мены · случайный оберег той же редкости за «%s»" % Data.ITEMS[g].name
+		"spirit": return "Дух в клети · %d грошей, и медведь пойдёт с вами" % cost()
+		"timed": return "Торопливый ларец · закроется через %d:%02d" % [int(left()) / 60, int(left()) % 60]
+		"torg": return "Торг с Лихом · редкий оберег, но лихо похода подскочит на две минуты"
+		"spring": return "Живой ключ · залечить раны"
+		"anvil": return "Походная наковальня · усилить снаряжение за гроши"
+		"lore": return "Камень умений · древо героя"
+		"riddle": return "Кот учёный · отгадать загадку"
 		"altar": return "Кровавый алтарь · отдать четверть здоровья за выбор из трёх"
 		"well": return "Колодец желаний · бросить %d грошей" % cost()
 		"bell": return "Вечевой колокол · созвать нечисть ради редкой награды"
@@ -189,6 +226,21 @@ func use() -> void:
 			elif r < 0.6: _prize = {"potion": 1}; _burst(0.35)
 			elif r < 0.75: _prize = {"coin": 9, "gold": cost() * 2}; _burst(0.35)
 			else: ui.toast("Только круги по воде")
+		"luck":
+			if not _pay(cost()): return
+			uses += 1; Sfx.play("coin"); _shake = 1.0; Vfx.burst("coin", p, Color("ffd94a"), 1.0)
+			if st.rng.randf() < 0.4 + st.luck() * 0.03 + 0.1 * _miss: _miss = 0; wins += 1; _prize = {"item": [Data.roll_item(st.luck() + 0.7, st.rng)]}; _burst(0.5); if wins >= 2: _used()
+			else: _miss += 1; ui.toast(["Мимо. Кость смеётся", "Пусто. Но кости уже теплее", "Не повезло. Ещё разок?"][st.rng.randi() % 3]); Sfx.play("deny", -4.0)
+		"mount", "brand": Net.req("use", [key, global_position])
+		"stall": if _pay(cost()): _used(); Sfx.play("coin"); ui.pick_items(0, 3, 0, "Короб офени: берите одно")
+		"mena": _swap()
+		"spirit": if _pay(cost()): _used(); mesh.visible = false; Sfx.play("chest"); Vfx.burst("magic", p, Color("7fc8ff"), 2.6); Net.ev("ally", [w.level.at(Vector2(global_position.x, global_position.z) + Vector2(me.global_position.x - global_position.x, me.global_position.z - global_position.z).normalized() * 2.0)])
+		"timed": _used(); Sfx.play("chest"); _prize = {"item": [Data.roll_item(st.luck() + 1.0, st.rng, 1)], "coin": 5, "gold": roundi(26 * (1.0 + d * 0.22))}; _burst()
+		"torg": _used(); Sfx.play("curse"); Vfx.explosion(p + Vector3(0, 1, 0), 4.0, Color("9dff8a"), false); _prize = {"item": [Data.roll_item(st.luck() + 2.0, st.rng, 2)]}; _burst(); Net.req("use", ["torg", global_position])
+		"spring": _used(); me.heal(st.max_hp() * 0.7); Sfx.play("splash"); Vfx.burst("rise", p, Color("7dffb0"), 2.0); _prize = {"potion": 1}; _burst(0.35)
+		"anvil": ui.open_anvil(self)
+		"lore": ui.open_panel("tree")
+		"riddle": ui.open_riddle(self)
 		"urn": smash()
 		"shop": ui.open_shop(self)
 		"cage":
@@ -201,6 +253,19 @@ func use() -> void:
 			else: Net.req("use", ["portal", global_position])
 		_: ui.open_panel(kind)
 
+var wins := 0
+var _miss := 0
+## Сколько секунд ларец ещё открыт.
+func left() -> float: return float(info.get("t", 0.0)) - w.time
+## Что варится в котле: у каждого игрока своё, но до мены не меняется.
+var _offer := ""
+func offer_id() -> String:
+	if _offer == "": _offer = Data.roll_item(w.me.st.luck() + 0.8, w.me.st.rng)
+	return _offer
+func _swap() -> void:
+	var st := w.me.st; var r := int(Data.ITEMS[offer_id()].r); var l: Array = st.items.keys().filter(func(k: String) -> bool: return int(Data.ITEMS[k].r) == r and k != _offer)
+	if l.is_empty(): _no("Нет другого оберега той же редкости"); return
+	var g: String = l[st.rng.randi() % l.size()]; st.drop_item(g); uses += 1; Sfx.play("splash", 0.0, 0.8); Sfx.play("curse", -8.0, 1.5); Game.ui.toast("В котёл ушло: %s" % Data.ITEMS[g].name); _prize = {"item": [_offer]}; _burst(0.6); if uses >= 3: _used()
 func _no(s: String) -> void: Game.ui.toast(s); Sfx.play("deny")
 func _wp(add: float) -> Dictionary: var st := w.me.st; return Data.roll_weapon(st.luck() + add, int(w.desc.depth), st.rng, st.weapons.map(func(x: Dictionary) -> String: return x.id))
 ## Разбить кувшин: рукой, пулей или мечом. Что внутри, то и высыплется.
@@ -252,6 +317,8 @@ func remote(a: Variant) -> void:
 			if lit: lit.light_energy = 1.5 + uses * 1.4
 		"stone": sing(float(a))
 		"seal": if a is bool: used = true; fill = 1.0; Vfx.ring(global_position, 14.0, Color("ffd98a"), 1.0); Vfx.explosion(global_position + Vector3(0, 1.0, 0), 4.0, Color("ffd98a"), false); Sfx.at("bigbell", global_position, 4.0, 1.4)
+		"mount": _used(); _shake = 1.0; Sfx.at("rumble", global_position, 5.0); Vfx.ring(global_position, 16.0, Color("ff8a3a"), 1.2); Vfx.burst("fire", global_position + Vector3(0, 1.6, 0), Color("ff8a3a"), 2.4)
+		"brand": _used(); _shake = 1.0; Sfx.at("bigbell", global_position, 3.0, 0.6); Vfx.ring(global_position, 18.0, Color("ff3a2a"), 1.2); Vfx.burst("magic", global_position + Vector3(0, 1.2, 0), Color("ff4a3a"), 2.4)
 		"trophy", "race", "tir": pass
 func fwd() -> Vector3: return -global_transform.basis.z
 func sing(v: float = 1.0) -> void:

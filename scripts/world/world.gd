@@ -23,6 +23,7 @@ var stage_no := 0
 var obj := {}                  ## состояние задачи, одинаковое у всех
 var boss: Enemy
 var portal_open := false
+var gate: Ward
 var time := 0.0
 var _later: Array = []
 var _hits: Array = []
@@ -218,6 +219,7 @@ func deal(e: Enemy, dmg: float, crit: bool, st: Dictionary, push: Vector3, pos: 
 	if Save.opt("dmgnum"): Game.ui.hud.number(pos, dmg, crit)
 
 func on_request(from: int, kind: String, a: Array) -> void:
+	if kind in ["hits", "area"] and heroes.has(from) and haven((heroes[from] as Hero).global_position): return
 	match kind:
 		"hits":
 			for h: Array in a[0]:
@@ -271,6 +273,7 @@ func on_event(from: int, kind: String, a: Array) -> void:
 		"swing": if h and from != Net.me(): h.see_swing(a)
 		"hero": if h: h.on_hero(String(a[0]), a.slice(1))
 		"revive": if int(a[0]) == Net.me(): me.revived(from)
+		"ally": if h: var z := add_zone("bear", a[0], 3.0, 170.0, from, 1.0 + 0.16 * Game.ed(), 0); z.hero = h; Sfx.at("growl", a[0], 3.0, 0.8)
 		"boom": if from != Net.me(): Vfx.explosion(a[0], a[1], a[2]); Sfx.at("boom", a[0], 0.0)
 		"ping": Game.ui.hud.add_ping(a[0], Net.players[from].name, a[1])
 
@@ -299,7 +302,16 @@ func spawn(type: String, pos: Vector3, elite: String = "", big: float = 1.0, hp_
 
 ## Засидевшимся на одной земле достаётся всё меньше: иначе силу можно копить бесконечно.
 ## Артель отдыхает: на Заставе, на перекрёстке или вся внутри безопасного круга.
-func at_ease() -> bool: return desc.kind in ["hub", "rest"]
+func at_ease() -> bool:
+	if desc.kind in ["hub", "rest"]: return true
+	if havens.is_empty(): return false
+	var hs := alive_heroes(); return not hs.is_empty() and hs.all(func(h: Hero) -> bool: return haven(h.global_position))
+## Тихие места Чура: нечисть туда не входит, но и оттуда не бьют.
+const HAVEN_R := 11.0
+var havens: Array[Vector3] = []
+func haven(p: Vector3) -> bool:
+	for q in havens: if Vector2(p.x - q.x, p.z - q.z).length() < HAVEN_R: return true
+	return false
 
 func _died(e: Enemy, by: int, dir: Vector3, xp: int, gold: int) -> void:
 	if e.dead: return
@@ -455,6 +467,10 @@ func add_zone(kind: String, pos: Vector3, r: float, dur: float, by: int, power: 
 func _objective(d: Dictionary) -> void:
 	var was_done: bool = obj.get("done", false); var was := int(obj.get("act", -1)); obj = d; var act := int(d.get("act", 1))
 	if act != was and desc.kind == "stage": _act(act, was)
+	if act == 3: # круг врат: черта на земле и заполнение
+		if gate == null: gate = Ward.make(self, level.at(level.pois.portal), Director.GATE_R, Color("6ff2e2"), 0.0)
+		gate.fill = float(obj.get("g", 0.0)) / maxf(float(obj.get("gm", 1.0)), 1.0)
+	elif gate: gate.show_v = 0.0
 	if d.get("done", false) and not was_done:
 		portal_open = true; Sfx.play("objective"); Sfx.at("portal", level.at(level.pois.portal), 4.0)
 		for th in things: if th.kind == "portal": th.open()
@@ -483,9 +499,13 @@ func _place_things() -> void:
 		for q: Array in [["npc_bear", "forge"], ["npc_bayun", "bayun"], ["npc_yaga", "yaga"], ["npc_fox", "fox"], ["tree", "tree"], ["board", "board"]]: add.call(q[1], P[q[0]], q[1])
 		return
 	if desc.kind == "boss": return
+	if desc.kind == "rest":
+		for q: Array in [["npc_fox", "shop"], ["anvil", "anvil"], ["mena", "mena"], ["lore", "lore"], ["luck", "luck"], ["spring", "spring"], ["cage", "spirit"]]: add.call(q[1], P[q[0]], "rest_" + String(q[1]))
+		return
 	for i in (P.chest as Array).size(): add.call("chest", P.chest[i], "chest%d" % i)
 	for i in (P.urn as Array).size(): add.call("urn", P.urn[i], "urn%d" % i)
-	deeds = Deeds.new(); deeds.w = self; deeds.plan(); add_child(deeds); deeds.place(add); var pts: Array = deeds.main.pts
+	deeds = Deeds.new(); deeds.w = self; deeds.plan(); add_child(deeds); deeds.place(add); deeds.nooks(add); for q: Vector2 in P.haven: havens.append(level.at(q)); Ward.make(self, level.at(q), HAVEN_R, Color("ffd98a"))
+	var pts: Array = deeds.main.pts
 	if desc.objective == "arena": return
 	add.call("beacon", deeds.main.beacon, "beacon")
 	match String(desc.objective):

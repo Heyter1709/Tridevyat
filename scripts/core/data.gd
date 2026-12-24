@@ -257,6 +257,7 @@ const OBJECTIVES := {
 	"coals": {"name": "Живые угли", "text": "Носите угли к жаровне. Руки заняты, зато жар жжёт всех вокруг", "icon": "it_flint"},
 	"escort": {"name": "Самоходная печь", "text": "Доведите печь до врат: без вас она стоит", "icon": "it_loaf"},
 	"arena": {"name": "Ночь без рассвета", "text": "Отбейте пять натисков", "icon": "it_hourglass"},
+	"rest": {"name": "Перекрёсток", "text": "Передохните и снарядитесь: нечисти здесь нет", "icon": "it_loaf"},
 	"boss": {"name": "Вожак", "text": "Одолейте вожака этой земли", "icon": "it_needle"},
 }
 const REWARDS := {
@@ -415,6 +416,10 @@ func roll_weapon(luck: float, depth: int, rng: RandomNumberGenerator, avoid: Arr
 	var r := clampi(roll_rarity(luck + depth * 0.7, rng) + (1 if rng.randf() < 0.08 * depth else 0), 0, 4)
 	return make_weapon(id, r, rng)
 
+## Ещё одно свойство оружию, которого у него нет.
+func add_affix(wp: Dictionary, rng: RandomNumberGenerator) -> void:
+	var l: Array = AFFIXES.keys().filter(func(k: String) -> bool: return k not in wp.aff)
+	if not l.is_empty(): (wp.aff as Array).append(l[rng.randi() % l.size()])
 func make_weapon(id: String, r: int, rng: RandomNumberGenerator) -> Dictionary:
 	var keys := AFFIXES.keys(); var aff := []
 	if WEAPONS[id].mode == "melee": keys = keys.filter(func(k: String) -> bool: return k not in ["mag", "reload", "pierce"])

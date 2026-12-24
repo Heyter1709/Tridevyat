@@ -136,6 +136,8 @@ func pick_items(_seed: int, n: int, floor_r: int, title: String) -> void: queue.
 func offer_weapon(wp: Dictionary) -> void: queue.append(func() -> void: Panels.weapon(self, wp))
 func offer_spell() -> void: queue.append(func() -> void: Panels.spell(self, ""))
 func open_shop(t: Thing) -> void: Panels.shop(self, t)
+func open_anvil(t: Thing) -> void: Panels.anvil(self, t)
+func open_riddle(t: Thing) -> void: Panels.riddle(self, t)
 func show_vote(opts: Array) -> void: _votes = {}; queue.clear() if false else null; Panels.vote(self, opts)
 func set_votes(v: Dictionary) -> void:
 	_votes = v
