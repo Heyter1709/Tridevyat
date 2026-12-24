@@ -79,8 +79,8 @@ var omen := {}                ## примета нынешней земли
 func luck() -> float: return s("luck") + float(omen.get("luck", 0.0))
 ## Добыча за n земель, которые игрок не проходил: столько в среднем и выносят из них.
 func grow(n: int) -> void:
-	for i in n * 5: add_item(Data.roll_item(0.5, rng, 0))
-	level += n * 4; gifts += n * 4; gold += 60 * n; potions = mini(potions + 1 + n / 4, 5)
+	for i in n * 4: add_item(Data.roll_item(0.5, rng, 0))
+	var up := roundi(n * 1.5); level += up; gifts += up; gold += 60 * n; potions = mini(potions + 1 + n / 4, 5)
 ## Снаряжение для похода, который начинается не с первой земли.
 func prep(depth: int, extra: int) -> void:
 	var n := depth + extra

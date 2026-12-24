@@ -88,6 +88,19 @@ def amb():
     wh=[res(x,((420,45,1),(640,60,.7),(960,70,.35)))*9 for x in breeze(d,200,2500,43,.9,6)]
     save('amb_koschei',loop(wide(d,[(verb(crackle(.3,8,int(o*13),4000),2.2,.8),.4,o,P()) for o in W(9)]+[(verb(bell(1.6,r.uniform(1500,2700),k=3),2.6,1.),.045,o,P()) for o in W(9)],[a*1.6+b for a,b in zip(breeze(d,70,700,41,.7),wh)])),.6,True)
     save('amb_hub',loop(wide(d,[(cr(r.uniform(3900,4900)),.13,o,P()) for o in W(52)]+[(crackle(r.uniform(.2,.7),int(r.integers(5,18)),int(o*17),6000),.3,o,P()*.4) for o in W(34)]+[(owl,.22,12,.6)],[x*1.5 for x in breeze(d,100,700,51)])),.6,True)
+    P=lambda: r.uniform(-.9,.9); W=lambda n: r.uniform(0,d-3,n)
+    lark=lambda: verb(mix(*[(sine(.055,q,q*r.uniform(.8,1.3),1.)*np.sin(np.pi*T(.055)/.055),r.uniform(.4,1),i*.07) for i,q in enumerate(r.uniform(2600,5200,int(r.integers(6,18))))]),.9,.25); hop=lambda f: mix(*[(filt(N(.05),f,f+2600)*np.sin(np.pi*T(.05)/.05),1,i*.075) for i in range(int(r.integers(6,16)))])
+    save('amb_steppe',loop(wide(d,[(lark(),.16,o,P()) for o in W(13)]+[(hop(r.uniform(4200,6400)),.07,o,P()) for o in W(34)],[a*2.4+b*1.2 for a,b in zip(breeze(d,140,1100,61,.75,5),breeze(d,1800,6500,63,.9,4))])),.55,True)
+    eagle=verb(mix((sine(.5,2300,1500)*np.sin(np.pi*T(.5)/.5)*(1+.5*np.sin(TAU*31*T(.5))),1,0),(sine(.7,2100,1250)*np.sin(np.pi*T(.7)/.7)*(1+.5*np.sin(TAU*29*T(.7))),.8,.65)),3.4,1.3); fall=lambda: verb(mix(*[(res(N(.08),((r.uniform(300,900),120,1),(r.uniform(900,1800),200,.5)))*env(.08,.001,40),r.uniform(.3,1),float(x)) for x in np.cumsum(r.uniform(.05,.28,7))]),2.6,.9)
+    save('amb_rifei',loop(wide(d,[(eagle,.12,6,-.6),(eagle,.08,21,.7)]+[(fall(),.5,o,P()) for o in W(5)],[a*2.4+b*.9 for a,b in zip(breeze(d,90,650,71,.8,7),[res(x,((520,60,1),(780,80,.6)))*7 for x in breeze(d,250,2200,73,.95,6)])])),.6,True)
+    def surf(sd):  # волны набегают и откатываются
+        o=[]
+        for c in (0,1): seed(sd+c); t=T(d); w=np.maximum(np.sin(TAU*t/5.58+c*.5),0)**1.6+.6*np.maximum(np.sin(TAU*t/8.375+2+c*.4),0)**2; o.append(filt(N(d),180,3200)*(.12+w)+filt(N(d),2500,9000)*np.roll(w,int(.5*SR))*.4)
+        return o
+    gull=lambda k: verb(mix(*[(filt(saw(.24,900*k)*.4,700,5000)*0+sine(.24,1500*k,1050*k)*np.sin(np.pi*T(.24)/.24)**.7*(1+.4*np.sin(TAU*46*T(.24))),1-.12*i,i*.33) for i in range(int(r.integers(2,6)))]),1.8,.6)
+    save('amb_luko',loop(wide(d,[(gull(r.uniform(.85,1.2)),.12,o,P()) for o in W(8)]+[(cr(r.uniform(3600,4400)),.05,o,P()) for o in W(14)],[x*1.5 for x in surf(81)])),.6,True)
+    sigh=lambda: verb(res(N(1.8),((r.uniform(380,620),70,1),(r.uniform(1000,1500),130,.6),(2600,240,.25)))*np.sin(np.pi*T(1.8)/1.8)**2,3.2,1.); toll=verb(bell(3.2,98,k=1.1),3.6,1.)
+    save('amb_nav',loop(wide(d,[(sigh(),.5,o,P()) for o in W(11)]+[(toll,.3,4,-.3),(toll,.24,20,.4)]+[(verb(crackle(.25,6,int(o*11),2600),2.4,.9),.3,o,P()) for o in W(8)],[a*1.9+b*.6 for a,b in zip(breeze(d,45,300,91,.5,8),[res(x,((310,40,1),(470,50,.7)))*8 for x in breeze(d,200,1200,93,.95,7)])])),.6,True)
     print('amb')
 if __name__=='__main__':
     a=sys.argv[1:]

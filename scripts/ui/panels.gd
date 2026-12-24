@@ -79,7 +79,7 @@ static func pause(ui: Ui) -> void:
 static func help(ui: Ui) -> void:
 	var f := _frame("Как играть", 860); var v: VBoxContainer = f[1]; var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 34); g.add_theme_constant_override("v_separation", 6); v.add_child(g); var K := func(a: String) -> String: return Controls.label(a)
 	for q: Array in [["Ходить", "W A S D" if not Controls.pad else "Левый стик"], ["Стрелять / прицел", "%s / %s" % [K.call("fire"), K.call("aim")]], ["Рывок (спасает от удара)", K.call("dash")], ["Прыжок", K.call("jump")], ["Заговоры", "%s и %s" % [K.call("spell1"), K.call("spell2")]], ["Умение героя", K.call("ability")], ["Действие, поднять друга", K.call("use")], ["Летучая ступа", K.call("mount")], ["Зелье", K.call("potion")], ["Выбрать дар", K.call("gift")], ["Сводка похода", K.call("info")], ["Метка для артели", K.call("ping")]]: g.add_child(Deco.label(q[0], 20)); g.add_child(Deco.label(q[1], 20, Deco.GOLD, Deco.bold()))
-	v.add_child(Deco.wrap("Поход идёт через четыре земли. В каждой две вылазки и вожак. Сделайте дело, получите награду и войдите во Врата. Гроши тратьте в пути: сундуки, лавка Баюна, колодец. Угли остаются навсегда: на них растёт Древо рода на Заставе.", 20, Deco.CREAM, 860)); v.add_child(Deco.wrap("Стихии складываются: гниль и огонь дают вспышку, мороз и гроза раскалывают, огонь и мороз ошпаривают паром, гроза и гниль разносят заразу.", 20, Deco.DIM, 860)); v.add_child(_center(Deco.btn("Понятно", ui.close, 200))); ui.open(f[0], "help")
+	v.add_child(Deco.wrap("Поход идёт через пять царств: восемь вылазок, пять вожаков и тихие перекрёстки. Нечисть стоит у своих мест и выходит, когда вы берётесь за дело. Зажгите сторожевой огонь, сделайте дело и удержите Врата. Лихо растёт с каждой минутой. Гроши тратьте в пути: сундуки, лавка Баюна, колодец. Угли остаются навсегда: на них куются оружие и заговоры на Заставе, а опыт растит древо героя.", 20, Deco.CREAM, 860)); v.add_child(Deco.wrap("Стихии складываются: гниль и огонь дают вспышку, мороз и гроза раскалывают, огонь и мороз ошпаривают паром, гроза и гниль разносят заразу.", 20, Deco.DIM, 860)); v.add_child(_center(Deco.btn("Понятно", ui.close, 200))); ui.open(f[0], "help")
 
 # ---------- Выборы в походе ----------
 static func _row(cs: Array) -> HBoxContainer:
@@ -195,7 +195,7 @@ static func vote(ui: Ui, opts: Array) -> void:
 		var o: Dictionary = opts[i]; var c: Button
 		var pick := func() -> void: Net.req("vote", [i]); Sfx.play("ui_click")
 		if o.kind == "home":
-			c = card("it_lapti", "На Заставу", "уйти с добычей", "Все найденные угли ваши. Если погаснете в пути, пропадёт треть.", Color("8fe0ff"), pick, Vector2(250, 420), "Угли: %d" % int(Game.run.get("embers", 0)))
+			c = card("it_lapti", "На Заставу", "с победой" if o.get("won", false) else "уйти с добычей", "Кощей повержен. Можно вернуться домой, а можно идти за мост без конца: победа уже ваша." if o.get("won", false) else "Все найденные угли ваши. Если погаснете в пути, пропадёт треть.", Color("8fe0ff"), pick, Vector2(250, 420), "Угли: %d" % int(Game.run.get("embers", 0)))
 		else:
 			var b: Dictionary = Data.BIOMES[o.biome]; var ob: Dictionary = Data.OBJECTIVES[o.objective]; var boss: bool = o.kind == "boss"; var om: Dictionary = Data.OMENS.get(String(o.get("omen", "")), {})
 			var who := ", ".join((o.get("bosses", [b.boss]) as Array).map(func(k: String) -> String: return Data.BOSSES[k].name)); var land := String(b.name) + ("" if boss or String(o.get("relief", "")) == "" else " · " + String(Level.RELIEF_NAME.get(o.relief, "")))
@@ -224,7 +224,7 @@ static func _chip(ico: String, n: int, col: Color, tip: String) -> Control:
 
 static func results(ui: Ui, r: Dictionary) -> void:
 	var st := Game.me; var how := String(r.how); var mode := String(Game.run.get("mode", "path")); var f := _frame({"win": "Живой Огонь горит!", "home": "Дома!", "lose": "Уголь погас"}[how], 680); var v: VBoxContainer = f[1]
-	v.add_child(Deco.wrap({"win": "Кощей повержен, мост снова держат люди. На Заставе открылась следующая ступень Лиха." if mode == "path" else "Дело сделано. Застава помнит вас.", "home": "Чуры вернулись сами, и вся добыча при них.", "lose": "Чура вырежут заново, а угли сохранят память. Вложите их в Древо рода и идите снова."}[how], 21, Deco.CREAM, 680, 1)); var tm := int(Game.run.get("t", 0.0)); var two := Deco.hbox(36); v.add_child(two)
+	v.add_child(Deco.wrap({"win": "Кощей повержен, мост снова держат люди. На Заставе открылась следующая ступень Лиха." if mode == "path" else "Дело сделано. Застава помнит вас.", "home": "Чуры вернулись сами, и вся добыча при них.", "lose": "Чура вырежут заново, а угли сохранят память. Опыт пошёл в древо героя. Идите снова."}[how], 21, Deco.CREAM, 680, 1)); var tm := int(Game.run.get("t", 0.0)); var two := Deco.hbox(36); v.add_child(two)
 	var col := func(rows: Array, c: Color) -> void:
 		var b := Deco.vbox(6); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; two.add_child(b)
 		for q: Array in rows: var h := Deco.hbox(8); var a := Deco.label(q[0], 20); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); h.add_child(Deco.label(str(q[1]), 20, c, Deco.bold())); b.add_child(h)
@@ -293,7 +293,7 @@ static func _take_spell(ui: Ui, id: String) -> void:
 	if Save.p.spell2 == id: Save.p.spell2 = ""
 	_renew(); yaga(ui)
 static func yaga(ui: Ui) -> void:
-	var f := _frame("Заговоры бабки Ёжки"); var v: VBoxContainer = f[1]; _embers(v); var two := bool(Drevo.sum(Save.p.cls).trig.has("spell2")); v.add_child(Deco.label("Первое слово для героя «%s».%s" % [Data.CLASSES[Save.p.cls].name, " Второе слово выбирается нижней кнопкой." if two else " Второе откроет узел «Второй заговор» в ветви Доля на Древе рода."], 19, Deco.DIM, null, 1)); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); var cur := Save.cls_spell(Save.p.cls)
+	var f := _frame("Заговоры бабки Ёжки"); var v: VBoxContainer = f[1]; _embers(v); var two := bool(Drevo.sum(Save.p.cls).trig.has("spell2")); v.add_child(Deco.label("Первое слово для героя «%s».%s" % [Data.CLASSES[Save.p.cls].name, " Второе слово выбирается нижней кнопкой." if two else " Второе откроет узел «Второй заговор» в ветви Доля на Древе умений."], 19, Deco.DIM, null, 1)); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); var cur := Save.cls_spell(Save.p.cls)
 	for id: String in Data.SPELLS:
 		var d: Dictionary = Data.SPELLS[id]; var own: bool = id in Save.p.spells; var q := Deco.vbox(6); q.add_child(card("sp_" + id, d.name, "готов за %d с" % int(d.cd), d.text, d.color if own else Deco.DIM, func() -> void: _take_spell(ui, id), Vector2(296, 272), "первое слово" if id == cur else ("выбрать" if own else "%d углей" % Data.SPELL_UNLOCK[id])))
 		if two: var b := Deco.btn("второе слово" if Save.p.spell2 == id else "сделать вторым", func() -> void: Save.p.spell2 = id; _renew(); yaga(ui), 296, 18); b.disabled = not own or id == cur or Save.p.spell2 == id; q.add_child(b)
@@ -331,7 +331,7 @@ static func _take_hero(ui: Ui, id: String) -> void:
 static func board(ui: Ui) -> void:
 	var f := _frame("Доска походов", 1180); var v: VBoxContainer = f[1]; var hm := int(Save.p.heat_max); var sel := [clampi(int(Save.p.get("heat", 0)), 0, hm)]; var cur := String(Save.p.get("mode", "path")); var cs := []
 	for id: String in Data.MODES:
-		var m: Dictionary = Data.MODES[id]; var sub := {"path": "рекорд: %d из 12" % int(Save.p.best), "arena": "рекорд: %d натисков" % int(Save.p.get("best_night", 0)), "daily": "сегодня пройдена" if String(Save.p.get("daily", "")) == Time.get_date_string_from_system() else "сегодня ещё нет"}.get(id, "%d земли" % int(m.len)) as String
+		var m: Dictionary = Data.MODES[id]; var sub := {"path": "рекорд: %d из 13" % int(Save.p.best), "endless": "рекорд: %d-я земля" % int(Save.p.get("best_far", 0)), "arena": "рекорд: %d натисков" % int(Save.p.get("best_night", 0)), "daily": "сегодня пройдена" if String(Save.p.get("daily", "")) == Time.get_date_string_from_system() else "сегодня ещё нет"}.get(id, "%d земли" % int(m.len)) as String
 		cs.append(card(m.icon, m.name, sub, m.text, Deco.GOLD if id == cur else Deco.CREAM, func() -> void: Save.p.mode = id; Save.save(); board(ui), Vector2(262, 372), "выбрано" if id == cur else ""))
 	v.add_child(_row(cs)); v.add_child(Deco.label("Ступень Лиха", 24, Deco.GOLD, Deco.bold(), 1)); var tx := Deco.wrap("", 20, Deco.DIM, 1000, 1); var h := Deco.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); var bs := []; var upd := func() -> void:
 		for i in bs.size(): bs[i].disabled = i == sel[0] or i > hm; bs[i].modulate = Color(1.9, 1.6, 1.0) if i == sel[0] else Color.WHITE

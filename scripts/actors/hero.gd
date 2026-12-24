@@ -143,7 +143,7 @@ func on_hero(k: String, a: Array) -> void:
 	if Game.dev and k in ["down", "up", "dead"]: print("ГЕРОЙ %s: %s t=%d" % [hname, k, int(w.time)])
 	match k:
 		"down": speak("down"); down = true; Vfx.burst("smoke", eye(), Color("5a6a7a"), 1.0); Game.ui.toast("%s пал. Поднимите его!" % hname) if peer != Net.me() else null
-		"dead": dead = true; down = false
+		"dead": Voice.grunt(self, "die"); dead = true; down = false
 		"up": down = false; dead = false; speak("up"); Vfx.ring(global_position, 3.0, Color("7dff9a"), 0.6); Vfx.burst("rise", global_position, Color("7dff9a"), 1.4); Sfx.at("revive", global_position, 2.0)
 		"uncarry": set_carry("")
 func come_back() -> void: down = false; dead = false

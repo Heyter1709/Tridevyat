@@ -421,7 +421,7 @@ func talk(k: String, chance: float = 1.0) -> void:
 	if ok() and w.time - _said > 7.0 and randf() < chance: Net.ev("talk", [k])
 func melee_gun() -> bool: return Data.WEAPONS[gun].mode == "melee"
 func say(i: int) -> void:
-	if i >= st.spells.size(): if i == 1: Game.ui.toast("Второй заговор откроется в Древе рода или найдётся в походе"); return
+	if i >= st.spells.size(): if i == 1: Game.ui.toast("Второй заговор откроется в Древе умений или найдётся в походе"); return
 	if float(st.scd[i]) > 0.0: Sfx.play("deny", -10.0); return
 	st.scd[i] = st.spell_cd(i); var id: String = st.spells[i].id; var pw := st.spell_power(i); spell_row = spell_row % 3 + 1
 	if cls == "witch" and spell_row == 3: pw *= 2.0; Game.ui.hud.word(eye() + look() * 3.0, "Тройное слово!", Color("9dffb0"))
@@ -472,8 +472,13 @@ func hurt(d: float, from: Vector3, o: Dictionary = {}) -> void:
 	if float(o.get("slow", 0.0)) > 0.0: slow_t = maxf(slow_t, float(o.slow))
 	if o.has("burn"): burn_t = 2.0
 	if st.t("thorns") and o.has("e") and w.enemies.has(o.e): var e: Enemy = w.enemies[o.e]; if e.global_position.distance_to(global_position) < 5.0: hit(e, st.tv("thorns"), {"src": "item"})
-	if not o.has("dot"): inv = 0.26; trauma = minf(trauma + 0.18 + d * 0.006, 0.9); Sfx.play("hurt", -3.0); if mounted: set_mount(false); mount_lock = 3.0
+	if not o.has("dot"): inv = 0.26; trauma = minf(trauma + 0.18 + d * 0.006, 0.9); Sfx.play("hurt", -3.0); _ow(d); if mounted: set_mount(false); mount_lock = 3.0
 	Game.ui.hud.hurt_from(from, d); st.taken += d; _raw_hurt(d)
+var _ow_t := 0
+## Стонет не от каждой царапины.
+func _ow(d: float) -> void:
+	var n := Time.get_ticks_msec(); if n - _ow_t < 900 or d < st.max_hp() * 0.035: return
+	_ow_t = n; Voice.grunt(self, "ow", -5.0)
 func _raw_hurt(d: float) -> void:
 	if st.barrier > 0.0: var b := minf(st.barrier, d); st.barrier -= b; d -= b; if st.barrier <= 0.0: Sfx.play("shield_break")
 	var was := st.hp / st.max_hp(); st.hp -= d

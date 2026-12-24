@@ -87,7 +87,7 @@ func _goal(w: World, p: Player) -> Vector3:
 			if th.used or not th.usable() or th.kind not in ["chest", "trophy", "cage"] or not _wants(w, p, th): continue
 			var d := th.global_position.distance_to(pos); if d < minf(bd, 40.0): bd = d; best = th.global_position; why = th.kind
 		if best != Vector3.INF: return best
-	if act >= 2 and k != "boss" or w.portal_open: return L.at(L.pois.portal)
+	if act >= 2 and k != "boss" or w.portal_open or w.desc.kind == "rest": return L.at(L.pois.portal)
 	if act == 0 and w.deeds: return L.at(w.deeds.main.beacon)
 	var P: Array = w.deeds.main.pts if w.deeds else []
 	match k:

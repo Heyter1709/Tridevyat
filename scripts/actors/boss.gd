@@ -101,7 +101,9 @@ func _brain(dt: float) -> void:
 	if phase > 1: _env_t -= dt; if _env_t <= 0.0: _env_t = 13.0 - 2.5 * phase; Net.ev("h_atk", [id, "env", _args()])
 	think(dt)
 func think(_dt: float) -> void: pass
+var _spoke := false
 func attack(k: String, a: Array) -> void:
+	if k == "phase" or not _spoke or randf() < 0.07: _spoke = true; Voice.boss(self)
 	if k == "phase": phase = a[0]; Game.ui.banner("", ("%s в ярости" if phase == 2 else "%s бьётся насмерть") % def.name); w.wave(at_ground(global_position), 30.0, 12.0, dmg() * 0.6, def.blood); Sfx.at("roar", center(), 6.0, 0.85); Vfx.ring(global_position, 18.0, def.blood, 1.2); Game.shake_at(center(), 0.9, 60.0)
 	elif k == "cancel": pass
 	elif k == "env": env(a)

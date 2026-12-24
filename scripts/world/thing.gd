@@ -128,11 +128,11 @@ var _out := 0.0
 func cost() -> int:
 	var d := int(w.desc.depth); var st := w.me.st
 	match kind:
-		"chest": return st.price(56.0 * (1.0 + Game.ed() * 0.27))
-		"luck": return st.price(34.0 * (1.0 + Game.ed() * 0.25) * pow(1.38, uses))
-		"stall": return st.price(88.0 * (1.0 + Game.ed() * 0.27))
-		"spirit": return st.price(70.0 * (1.0 + Game.ed() * 0.25))
-		"well": return st.price(30.0 * (1.0 + Game.ed() * 0.24) * (1.0 + uses * 0.6))
+		"chest": return st.price(80.0 * (1.0 + Game.ed() * 0.42))
+		"luck": return st.price(44.0 * (1.0 + Game.ed() * 0.38) * pow(1.38, uses))
+		"stall": return st.price(125.0 * (1.0 + Game.ed() * 0.42))
+		"spirit": return st.price(95.0 * (1.0 + Game.ed() * 0.38))
+		"well": return st.price(40.0 * (1.0 + Game.ed() * 0.38) * (1.0 + uses * 0.6))
 	return 0
 func hold_time() -> float: return {"bell": 1.0, "idol": 1.0, "cursed": 0.8, "altar": 0.8, "beacon": 1.2, "cage": 1.4, "kurgan": 1.2, "track": 0.7, "trophy": 0.5, "mount": 1.0, "brand": 1.0, "torg": 1.0, "luck": 0.35, "spring": 0.6}.get(kind, 0.0) if kind != "portal" else (1.2 if w.desc.kind == "stage" and int(w.obj.get("act", 9)) == 2 else 0.0)
 func st_deed() -> int: return int(w.deeds.list[deed].st) if deed >= 0 and w.deeds else 1
@@ -333,7 +333,7 @@ func open() -> void:
 func fill_stock(again: bool = false) -> void:
 	if stock.size() > 0 and not again: return
 	var st := w.me.st; var d := int(w.desc.depth); stock = []
-	for i in 4: var id := Data.roll_item(st.luck() + 0.5, st.rng, 1 if i == 3 else 0); stock.append({"k": "item", "id": id, "cost": st.price(float(Data.ITEM_COST[int(Data.ITEMS[id].r)]) * (1.0 + d * 0.2)), "sold": false})
+	for i in 4: var id := Data.roll_item(st.luck() + 0.5, st.rng, 1 if i == 3 else 0); stock.append({"k": "item", "id": id, "cost": st.price(float(Data.ITEM_COST[int(Data.ITEMS[id].r)]) * 1.2 * (1.0 + d * 0.3)), "sold": false})
 	var wp := Data.roll_weapon(st.luck() + 1.0, d + 1, st.rng, st.weapons.map(func(x: Dictionary) -> String: return x.id)); stock.append({"k": "weapon", "wp": wp, "cost": st.price((65.0 + 50.0 * int(wp.r)) * (1.0 + d * 0.16)), "sold": false})
 	var sp: Array = Data.SPELLS.keys().filter(func(s: String) -> bool: return not st.spells.any(func(x: Dictionary) -> bool: return x.id == s)); stock.append({"k": "spell", "id": sp[st.rng.randi() % sp.size()], "cost": st.price(95.0 * (1.0 + d * 0.16)), "sold": false})
 	stock.append({"k": "potion", "cost": st.price(32.0 * (1.0 + d * 0.18)), "sold": false}); stock.append({"k": "heal", "cost": st.price(20.0 * (1.0 + d * 0.18)), "sold": false})

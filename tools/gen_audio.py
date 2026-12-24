@@ -232,6 +232,61 @@ def song_boss():
     s.done('mus_boss',.2); d=Song(138,40)
     for b in range(40): d.beat('TsjsBsjsTsTsBsjS' if b%2 else 'TsjsBsjsTsjTBjTB',b*4,.7)
     d.done('mus_boss_d',.12)
+def song_steppe(): # скачка по ковылю: гусли галопом, жалейка и простор
+    s=Song(116,32); R=48; M='mix'; pr=[0,0,6,3,0,4,6,0,3,0,6,4,3,6,0,0]*2
+    for b,d in enumerate(pr):
+        t=b*4; c=tri(R+12,M,d)
+        for q in range(4):
+            for o,k,g in ((0,0,.5),(.5,1,.34),(.75,2,.4)): s.put(i_gus((c+[c[0]+12])[(k+q)%4],.4*s.b),t+q+o,g,-.35+.1*k)
+            s.put(i_bass(sc(R-12,M,d+(4 if q==2 else 0)),.7*s.b),t+q,.66 if q%2==0 else .42)
+        if b%8>=4 or b>=16: s.put(i_choir(c[0],4*s.b,'a'),t,.26,-.3); s.put(i_choir(c[2]-12,4*s.b,'o'),t,.24,.3)
+        if b>=8 and b%2==0: s.put(i_brass(sc(R,M,d),2*s.b),t,.16,.2)
+    A='4:1.5 5:.5 7 6 4:1.5 3:.5 2 1 2:1.5 3:.5 4 5 6:3 .'; B='7 7:.5 8:.5 9 7 6:1.5 5:.5 4:2 3 4:.5 5:.5 6 4 2:1.5 1:.5 0:2'
+    for st,m,i,g in ((16,A,i_reed,.32),(32,A,i_reed,.32),(48,B,i_flute,.52),(64,B,i_flute,.52),(80,A,i_reed,.32),(96,B,i_bal,.46),(112,B,i_flute,.52)): s.seq(i,mel(R+24,M,m),st,g,.2,.01)
+    s.done('mus_steppe',.24); d=Song(116,32)
+    for b in range(32): d.beat('T.tsB.tsT.tsB.tS' if b%4!=3 else 'T.tsB.tsTttBtBTB',b*4,.72); d.beat('j..jj..jj..jj..j',b*4,.55)
+    d.done('mus_steppe_d',.14)
+def song_rifei(): # высокие горы: рога перекликаются через ущелье
+    s=Song(84,24); R=47; M='min'; pr=[0,0,5,6,0,3,4,4,5,6,0,2,3,6,4,0]+[5,6,0,0,3,4,0,0]
+    for b,d in enumerate(pr):
+        t=b*4; c=tri(R,M,d); s.put(i_drone(R-12,4*s.b),t,.46)
+        for k,p in ((0,-.5),(1,.1),(2,.5)): s.put(i_choir(c[k],4*s.b,'o' if b%8<4 else 'a'),t,.3,p)
+        s.put(i_bass(sc(R-12,M,d),2.6*s.b),t,.72); s.put(i_bass(sc(R-12,M,d+4),1.*s.b),t+3,.4)
+        if b>=4:
+            for i,k in enumerate((0,2,3,2,1,2,3,1)): s.put(i_gus((c+[c[0]+12])[k]+12,.6*s.b),t+i*.5,.34 if i%2 else .46,.35)
+    A='0:1.5 2:.5 4:4 . 5:.5 4:.5 2:4 3 . '; B='7:2 6 4 5:3 4 3:2 2 1 0:4'
+    for st,m in ((16,A),(48,A)): # рог и его отзвук за горой
+        s.seq(i_brass,mel(R+12,M,m),st,.42,-.5,.01); s.seq(i_brass,mel(R+12,M,m),st+1.5,.13,.7,.02)
+    for st,i,g in ((32,i_flute,.5),(64,i_reed,.3),(80,i_flute,.5)): s.seq(i,mel(R+24,M,B),st,g,.15,.01)
+    s.done('mus_rifei',.44,3.8); d=Song(84,24)
+    for b in range(24): d.beat('T.....t.B...t.t.' if b%4!=3 else 'T...t.t.B.tTttBB',b*4,.82); d.beat('..h...h...h...h.',b*4,.6)
+    d.done('mus_rifei_d',.3,3.)
+def song_luko(): # морской берег: хоровод на три счёта
+    s=Song(126,48,3); R=50; M='dor'; pr=([0,0,3,3,6,6,0,0]+[2,2,6,6,3,4,0,0])*3
+    for b,d in enumerate(pr):
+        t=b*3; c=tri(R+12,M,d); s.put(i_bass(sc(R-12,M,d),1.2*s.b),t,.72)
+        for i,k in enumerate((0,1,2,3,2,1)): s.put(i_gus((c+[c[0]+12])[k],.5*s.b),t+i*.5,.48 if i==0 else .33,-.3+.1*k)
+        if b%4==0: s.put(i_bell(c[2]+24,1),t+1,.3,.5); s.put(i_bell(c[1]+24,1),t+4,.24,-.5)
+        if b>=16 and b%2==0: s.put(i_choir(c[0],6*s.b,'u'),t,.3,.3); s.put(i_choir(c[1],6*s.b,'u'),t,.24,-.3)
+    A='4:2 5 4:2 2 3:1.5 4:.5 3 1:3 6:2 5 4:2 3 2:1.5 1:.5 2 0:3'; B='7:2 8 9:2 7 8:1.5 7:.5 6 4:3 5:2 6 7:1.5 6:.5 5 4:3 4:3'
+    for st,m,i,g in ((24,A,i_flute,.55),(48,B,i_flute,.55),(72,A,i_reed,.3),(96,B,i_reed,.3),(120,A,i_flute,.55)): s.seq(i,mel(R+24,M,m),st,g,.2,.012)
+    s.done('mus_luko',.32,2.8); d=Song(126,48,3)
+    for b in range(48): d.beat('T..sB.sSB.s.' if b%4!=3 else 'T..sB.tTB.tB',b*3,.68); d.beat('..j...j...j.',b*3,.55)
+    d.done('mus_luko_d',.16)
+def song_nav(): # Навь: почти без лада, колокол и шёпот хора
+    s=Song(72,20); R=43; M='phr'; pr=[0,0,1,0,3,1,0,0,5,4,1,0,0,6,1,0,3,1,1,0]
+    for b,d in enumerate(pr):
+        t=b*4; c=tri(R+12,M,d); s.put(i_drone(R-12+12,4*s.b),t,.5); s.put(i_drone(R+13 if b%4==2 else R+7,4*s.b),t,.24,.3)
+        s.put(i_choir(c[0],4*s.b,'u'),t,.38,-.5); s.put(i_choir(c[1] if b%2 else c[2],4*s.b,'o'),t+1,.28,.5); s.put(i_bass(sc(R,M,d),3*s.b),t,.7)
+        s.put(i_bell(sc(R+24,M,d+(2 if b%3 else 4)),1),t+2,.42,.6*np.sin(b*1.7))
+        if b>=6:
+            for i,k in enumerate((0,None,1,None,2,1,None,None)):
+                if k is not None: s.put(i_gus(c[k]+12,1.*s.b),t+i*.5,.34,.4*np.cos(b+i))
+    A='4:3 3 1:2 0:2 . 3:2 1 0:4'; B='0:2 1 3:3 4:2 3 1:3 0:1'
+    for st,m,i,g in ((16,A,i_flute,.44),(32,B,i_choir,.5),(48,A,i_reed,.26),(64,B,i_flute,.44)): s.seq(i,mel(R+24,M,m),st,g,-.2,.02)
+    s.done('mus_nav',.55,4.5); d=Song(72,20)
+    for b in range(20): d.beat('T.....T.......t.' if b%2 else 'T.....T...B.t.tt',b*4,.9); d.beat('...A.......A....',b*4,.5)
+    d.done('mus_nav_d',.42,3.6)
 if __name__=='__main__':
     a=sys.argv[1:]
     if not a or 'sfx' in a: sfx()

@@ -287,7 +287,7 @@ const MODES := {
 	"short": {"name": "Вылазка", "icon": "it_lapti", "len": 3, "text": "Две вылазки и вожак в случайном царстве. Снаряжение под стать земле. Минут двадцать пять."},
 	"arena": {"name": "Ночь без рассвета", "icon": "it_hourglass", "len": 0, "text": "Натиск за натиском. После каждых пяти решайте: дальше или домой с добычей."},
 	"bosses": {"name": "Охота на вожаков", "icon": "it_tooth", "len": 5, "text": "Пять вожаков подряд. Перед первым вас снарядят, между ними только добыча."},
-	"endless": {"name": "Без конца и края", "icon": "it_carpet", "len": 0, "text": "Случайные царства без последней земли. Лихо только растёт, вожаки выходят парами, потом стаей. Уйти можно на любой развилке."},
+	"endless": {"name": "Без конца и края", "icon": "it_carpet", "len": 0, "text": "Случайные царства без последней земли. Лихо только растёт, вожаки выходят парами, потом стаей. Уйти можно на любой развилке. Сюда же ведёт дорога после победы над Кощеем."},
 	"daily": {"name": "Дорога дня", "icon": "it_sun", "len": 6, "text": "Одна и та же для всех, меняется каждый день. Шесть земель, на каждой примета. Первая победа дня: 60 углей."},
 }
 ## Приметы земли: меняют правила одной вылазки.
@@ -402,7 +402,7 @@ func weapon_title(w: Dictionary) -> String:
 ## Надбавка за артель. Набирает полную силу к пятой земле, чтобы первая не сметала.
 func crew(depth: int, players: int) -> float: return (players - 1) * minf(0.5 + 0.1 * depth, 1.0)
 func enemy_hp_mult(ed: float, players: int, heat: int) -> float:
-	return pow(1.265, minf(ed, 12.0)) * pow(1.2, maxf(ed - 12.0, 0.0)) * (1.0 + 0.42 * crew(int(ed), players)) * (1.2 if heat >= 1 else 1.0)
+	return pow(1.235, minf(ed, 12.0)) * pow(1.17, maxf(ed - 12.0, 0.0)) * (1.0 + 0.42 * crew(int(ed), players)) * (1.2 if heat >= 1 else 1.0)
 func boss_hp_mult(depth: int, ed: float, players: int, heat: int) -> float:
 	return (1.0 + 1.05 * (players - 1)) * (1.2 if heat >= 1 else 1.0) * pow(1.16, maxi(depth - 11, 0)) * clampf(1.0 + 0.09 * (ed - depth), 0.8, 2.2)
 func enemy_dmg_mult(ed: float, heat: int, players: int = 1) -> float:
@@ -419,4 +419,4 @@ func dps(wp: Dictionary) -> float:
 	return per * rate if mag <= 0.0 else per * mag / (mag / rate + float(d.reload) * 0.7)
 
 func xp_need(level: int) -> int:
-	return 210 + 135 * level
+	return 460 + 290 * level

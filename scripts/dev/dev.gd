@@ -44,9 +44,9 @@ func _go() -> void:
 ## Снаряжение, похожее на то, с чем игрок приходит на эту глубину.
 static func _gear(dp: int) -> void:
 	var st := Game.me; st.set_weapon(1, Data.roll_weapon(1.0, dp, st.rng, [st.weapons[0].id]))
-	for i in dp * 6: st.add_item(Data.roll_item(0.5, st.rng))
-	st.level = 1 + dp * 4; st.gifts = dp * 4
-	for i in dp * 4: st.take_boon(st.offer()[0])
+	for i in dp * 5: st.add_item(Data.roll_item(0.5, st.rng))
+	var up := roundi(dp * 1.5); st.level = 1 + up; st.gifts = up
+	for i in up: st.take_boon(st.offer()[0])
 	if dp > 2: st.weapons[0].r = mini(dp / 3 + 1, 4)
 	if dp > 1 and st.spells.size() < 2: st.spells.append({"id": "storm" if st.spells[0].id != "storm" else "frost", "lvl": 0})
 	st.recompute(); st.hp = st.max_hp()

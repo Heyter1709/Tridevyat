@@ -302,7 +302,7 @@ func _kill(from: int, push: Vector3) -> void:
 	var crew := 1.0 / (1.0 + 0.5 * (Net.count() - 1)) # врагов в артели больше, а гроши и опыт получает каждый
 	if rot_ and int(rot_.n) >= 1:
 		for e in w.in_radius(center(), 4.5): if e != self: e._apply({"rot": float(rot_.dps) * 2.5}, int(rot_.by), 0.0)
-	var g := 0.42 * float(def.gold) * (6.0 if elite == "gold" else (2.5 if elite != "" else 1.0)) * (big * 2.0 if big > 1.3 else 1.0) * (1.0 + 0.2 * Game.ed()); var x := float(def.xp) * (2.5 if elite != "" else 1.0) * (3.0 if big > 1.3 else 1.0) * (1.0 + 0.1 * Game.ed())
+	var g := 0.38 * float(def.gold) * (6.0 if elite == "gold" else (2.5 if elite != "" else 1.0)) * (big * 2.0 if big > 1.3 else 1.0) * (1.0 + 0.2 * Game.ed()); var x := float(def.xp) * (2.5 if elite != "" else 1.0) * (3.0 if big > 1.3 else 1.0) * (1.0 + 0.1 * Game.ed())
 	Net.ev("h_die", [id, from, push.limit_length(9.0), roundi(x * crew), int(g * crew + randf())])
 	if type == "keg": var kp := center(); w.later(0.1, func() -> void: w.area(from, kp, 5.4, 150.0 * (1.0 + 0.32 * int(w.desc.depth)), {"fire": 40.0}, 12.0))
 	if w.director: w.director.on_death(self)
