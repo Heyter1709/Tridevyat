@@ -37,16 +37,20 @@ func plan() -> void:
 	_add("star", take.call([sp], 50.0, 200.0, ["stones", "graves", "ruins"])); _star_at = g.randf_range(110.0, 210.0) if g.randf() < 0.75 else 1e9
 	# остальные места заняты станами
 	for i in S.size(): if not busy.has(i) and (S[i].p as Vector2).distance_to(sp) > 30.0: _add("camp", S[i])
-	for d: Dictionary in list:
+	for d: Dictionary in list: # у каждого дела своя стая: кто хочет добра, пусть сперва разгонит сторожей
 		match String(d.k):
-			"cage": _pack(d, 6, "cage", "")
-			"camp": _pack(d, 6, "camp", "")
-			"champion": _pack(d, 4, "champion", "lead")
-	if ob == "slay": for i in pts.size(): packs.append({"p": pts[i], "r": 10.0, "n": 11, "on": false, "left": 0, "tag": "slay", "lead": "elite", "d": i, "act": 1})
-	elif ob != "escort": for i in pts.size(): if ob not in ["defend"]: packs.append({"p": pts[i], "r": 9.0, "n": 5, "on": false, "left": 0, "tag": "guard", "lead": "", "d": i, "act": 1})
+			"cage", "camp": _pack(d.p, d.r, 9.0, d.k, "", d.id)
+			"champion": _pack(d.p, d.r, 7.0, "champion", "lead", d.id)
+			"altar", "cursed", "race", "tir", "choir": _pack(d.p, float(d.r) + 2.0, 6.0, "watch", "", d.id)
+	_pack(main.beacon, 9.0, 5.0, "watch", "", -1)
+	if ob == "slay": for i in pts.size(): _pack(pts[i], 10.0, 15.0, "slay", "elite", i, 1)
+	elif ob not in ["escort", "defend"]: for i in pts.size(): _pack(pts[i], 9.0, 8.0, "guard", "", i, 1)
+	for i in 3 + dp / 3: # дозоры на дорогах
+		var a: Vector2 = S[g.randi() % S.size()].p; var b: Vector2 = S[g.randi() % S.size()].p; var m := (a + b) * 0.5
+		if a.distance_to(b) < 90.0 and m.distance_to(sp) > 34.0 and S.all(func(q: Dictionary) -> bool: return (q.p as Vector2).distance_to(m) > 13.0) and L.walkable(m): _pack(m, 5.0, 5.0, "road", "", -1)
 func _mix(a: Array, g: RandomNumberGenerator) -> void: for i in range(a.size() - 1, 0, -1): var j := g.randi() % (i + 1); var t: Variant = a[i]; a[i] = a[j]; a[j] = t
 func _add(k: String, s: Dictionary) -> void: list.append({"id": list.size(), "k": k, "p": s.p, "r": float(s.r), "st": 0, "n": 0, "max": {"race": 8, "tir": 12, "choir": 3}.get(k, 1), "t": 0.0, "ex": []})
-func _pack(d: Dictionary, n: int, tag: String, lead: String) -> void: packs.append({"p": d.p, "r": d.r, "n": n, "on": false, "left": 0, "tag": tag, "lead": lead, "d": d.id, "act": 0})
+func _pack(p: Vector2, r: float, b: float, tag: String, lead: String, d: int, act: int = 0) -> void: packs.append({"p": p, "r": r, "b": b, "on": false, "left": 0, "tag": tag, "lead": lead, "d": d, "act": act})
 ## Расставить вещи этих дел. Зовётся у всех в одном порядке.
 func place(add: Callable) -> void:
 	for d: Dictionary in list:
@@ -87,15 +91,15 @@ func _host(dt: float) -> void:
 	if _scan <= 0.0:
 		_scan = 0.3
 		for d: Dictionary in list: if int(d.st) == 0 and d.k != "star" and _heroes_near(d.p, 30.0) > 0: _upd(d, {"st": 1})
-		for q: Dictionary in packs: if not q.on and int(w.obj.get("act", 0)) >= int(q.act) and _heroes_near(q.p, 68.0) > 0: _wake_pack(q)
+		for q: Dictionary in packs: if not q.on and int(w.obj.get("act", 0)) >= int(q.act) and _heroes_near(q.p, 78.0) > 0: _wake_pack(q)
 	for d: Dictionary in list:
 		var id := int(d.id)
-		if d.k == "star" and int(d.st) == 0 and _t > _star_at and not w.director.done and int(w.obj.get("act", 0)) < 3: _upd(d, {"st": 2, "t": 80.0}); w.later(2.2, func() -> void: _star = w.spawn("star", w.level.at(d.p), "", 1.0, 1.0); w.director.surge(w.level.at(d.p), 9.0))
+		if d.k == "star" and int(d.st) == 0 and _t > _star_at and not w.director.done and int(w.obj.get("act", 0)) < 3: _upd(d, {"st": 2, "t": 80.0}); w.later(2.2, func() -> void: _star = w.spawn("star", w.level.at(d.p), "", 1.0, 1.0); w.director.siege(w.level.at(d.p), w.director.call_size(6.0), 5, 13.0, "star"))
 		if int(d.st) != 2: continue
 		match String(d.k):
 			"star":
-				_beat -= dt; if _beat <= 0.0: _beat = 13.0; w.director.surge(w.level.at(d.p), 5.0)
-				if float(d.t) <= 0.0: if is_instance_valid(_star) and not _star.dead: Net.ev("h_gone", [_star.id]); _upd(d, {"st": 4})
+				
+				if float(d.t) <= 0.0: if is_instance_valid(_star) and not _star.dead: Net.ev("h_gone", [_star.id]); _upd(d, {"st": 4}); w.director.calm_down("star")
 			"race":
 				if int(d.n) < (d.ex as Array).size():
 					var q: Vector3 = d.ex[int(d.n)]
@@ -113,7 +117,7 @@ func _host(dt: float) -> void:
 					_tg = 0; if int(d.n) >= 6: _upd(d, {"st": 3}); Net.ev("h_loot", [w.level.at(d.p) + Vector3(0, 1.4, 0), 1])
 					else: _upd(d, {"st": 1, "n": 0}); Net.ev("h_msg", ["Стрельбище закрыто", "Сбито мало. Попробуйте ещё раз"])
 			"kurgan":
-				_beat2 -= dt; if _beat2 <= 0.0: _beat2 = 12.0; for i in 2 + Net.count(): w.spawn("strelec" if i == 0 else "upyr", w.level.spawn_point(w.level.at(d.p), 5.0, 9.0, rng))
+				_beat2 -= dt; if _beat2 <= 0.0 and _raised < 4: _raised += 1; _beat2 = 12.0; for i in 2 + Net.count(): w.spawn("strelec" if i == 0 else "upyr", w.level.spawn_point(w.level.at(d.p), 5.0, 9.0, rng))
 	if _goblin and is_instance_valid(_goblin) and not _goblin.dead: _gob_t -= dt; if _gob_t <= 0.0: Net.ev("h_gone", [_goblin.id]); Net.ev("h_msg", ["Золотой злыдень удрал", ""]); _goblin = null
 var _star: Enemy
 var _beat := 0.0
@@ -130,13 +134,12 @@ func _target(d: Dictionary) -> void:
 
 ## Поднять стаю на месте: она спит, пока её не потревожат.
 func _wake_pack(q: Dictionary) -> void:
-	q.on = true; var n := roundi((float(q.n) + 0.4 * w.director.depth()) * (1.0 + 0.35 * (Net.count() - 1))); var ix := packs.find(q); var fl := 3 if q.tag == "slay" else 1; var c: Vector2 = q.p; var spent := 0
+	q.on = true; var D := w.director; var b := D.call_size(float(q.b)) * D.many() * w.om("count") * Director.few; var ix := packs.find(q); var fl := 3 if q.tag == "slay" else 1; var c: Vector2 = q.p; var spent := 0
 	if q.lead != "":
-		var ty: String = w.director.heavy(); var e := w.spawn(ty, _spot(c, 2.0, 3.5), ["fire", "frost", "storm", "rot"][rng.randi() % 4], 1.45 if q.lead == "lead" else 1.2, 2.2 if q.lead == "lead" else 1.0, fl); e.pack = ix; spent += 1; if q.lead == "lead": _lead[ix] = e.id
-	while spent < n:
-		var ty: String = w.director._pick(); var e := w.spawn(ty, _spot(c, 2.5, float(q.r) * 0.95), "", 1.0, 1.0, fl); e.pack = ix; spent += 1
+		var ty: String = D.heavy(); var e := w.spawn(ty, _spot(c, 2.0, 3.5), ["fire", "frost", "storm", "rot"][rng.randi() % 4], 1.45 if q.lead == "lead" else 1.2, 2.4 if q.lead == "lead" else 1.0, fl); e.pack = ix; spent += 1; b -= float(Data.ENEMIES[ty].cost); if q.lead == "lead": _lead[ix] = e.id
+	for x: Array in D.compose(maxf(b, 2.0)): var e := w.spawn(x[0], _spot(c, 2.5, float(q.r) * 0.95), x[1], 1.0, 1.0, fl); e.pack = ix; spent += 1
 	q.left = spent
-	for i in 2: if rng.randf() < 0.7: w.spawn("keg", _spot(c, float(q.r) * 0.6, float(q.r) * 1.05))
+	for i in 2: if rng.randf() < 0.6: w.spawn("keg", _spot(c, float(q.r) * 0.6, float(q.r) * 1.05))
 var _lead := {}
 func _spot(c: Vector2, a: float, b: float) -> Vector3:
 	for i in 14: var an := rng.randf() * TAU; var p := c + Vector2(cos(an), sin(an)) * rng.randf_range(a, b); if w.level.walkable(p): return w.level.at(p)
@@ -153,14 +156,14 @@ func on_death(e: Enemy) -> void:
 				"slay": w.director.camp_done(d)
 		elif q.tag == "slay": w.director.camp_left()
 	match e.type:
-		"star": for d: Dictionary in list: if d.k == "star" and int(d.st) == 2: _upd(d, {"st": 3}); Net.ev("h_loot", [e.global_position + Vector3(0, 1.5, 0), 3])
+		"star": w.director.calm_down("star"); for d: Dictionary in list: if d.k == "star" and int(d.st) == 2: _upd(d, {"st": 3}); Net.ev("h_loot", [e.global_position + Vector3(0, 1.5, 0), 3])
 		"target": _tg = maxi(_tg - 1, 0); for d: Dictionary in list: if d.k == "tir" and int(d.st) == 2: _upd(d, {"n": int(d.n) + 1}); if int(d.n) >= int(d.max): _upd(d, {"st": 3}); Net.ev("h_loot", [w.level.at(d.p) + Vector3(0, 1.4, 0), 2])
 		"goblin": Net.ev("h_loot", [e.global_position + Vector3(0, 0.8, 0), 2]); _goblin = null
 	if e == _prince: _prince = null; for d: Dictionary in list: if d.k == "kurgan" and int(d.st) == 2: _upd(d, {"st": 3}); Net.ev("h_loot", [w.level.at(d.p) + Vector3(0, 2.6, 0), 4])
 func slay_left() -> int:
 	var n := 0
 	for q: Dictionary in packs:
-		if q.tag == "slay": n += int(q.left) if q.on else int(q.n)
+		if q.tag == "slay": n += int(q.left) if q.on else roundi(float(q.b) * 0.6)
 	return n
 
 ## Кто-то взялся за вещь побочного дела.
@@ -172,7 +175,7 @@ func used(from: int, key: String, p: Vector3) -> void:
 		"cage": if d.get("clear", false) and st < 3: _upd(d, {"st": 3}); Net.ev("h_thing", [key, true]); w.later(1.0, func() -> void: Net.ev("h_loot", [p + Vector3(0, 1.4, 0), 2])); Net.ev("h_msg", ["Пленник на воле", "Он залечил ваши раны и оставил подарок"])
 		"kurgan":
 			if st < 2:
-				_upd(d, {"st": 2}); Net.ev("h_thing", [key, true]); _beat2 = 9.0; var th := thing(d.id); var q := th.global_position + th.fwd() * 5.2
+				_upd(d, {"st": 2}); Net.ev("h_thing", [key, true]); _beat2 = 9.0; _raised = 0; var th := thing(d.id); var q := th.global_position + th.fwd() * 5.2
 				w.later(0.9, func() -> void: _prince = w.spawn("voevoda", w.level.at(Vector2(q.x, q.z)), "frost", 1.5, 3.0 + 0.2 * w.director.depth()); for i in 3 + Net.count(): w.spawn("upyr", w.level.spawn_point(p, 5.0, 9.0, rng)))
 		"race":
 			if st < 2: _upd(d, {"st": 2, "n": 0, "ex": _track(d.p), "t": 40.0})
@@ -188,8 +191,11 @@ func used(from: int, key: String, p: Vector3) -> void:
 					if n >= 3: _upd(d, {"st": 3, "n": 3}); w.later(0.6, func() -> void: Net.ev("h_loot", [w.level.at(d.p) + Vector3(0, 1.2, 0), 3]))
 					else: _upd(d, {"n": n, "ex": _tune(n)})
 			else:
-				_pos = 0; Net.ev("h_thing", [key, -1.0]); Net.ev("h_msg", ["Не тот напев", "Камни обозлились"]); w.director.surge(w.level.at(d.p), 5.0); _upd(d, {"ex": _tune(int(d.n))})
+				_pos = 0; Net.ev("h_thing", [key, -1.0]); Net.ev("h_msg", ["Не тот напев", "Камни обозлились"]); _wrong += 1; if _wrong < 5: w.director.release(w.level.at(d.p), w.director.call_size(4.0))
+				_upd(d, {"ex": _tune(int(d.n))})
 var _pos := 0
+var _wrong := 0
+var _raised := 0
 func _tune(n: int) -> Array:
 	var o := []
 	for i in 3 + n: o.append(rng.randi() % 4)

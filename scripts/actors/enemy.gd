@@ -295,12 +295,14 @@ func damage(d: float, from: int, st: Dictionary, push: Vector3, _part: int = 0) 
 	if hp <= 0.0 and not dead: _kill(from, push)
 	return d
 func on_hurt(_d: float, _from: int, _p: int) -> void: pass
+## Страж врат или зверь: у него полоса здоровья во весь экран.
+func guard() -> bool: return flags & 4 != 0
 func is_boss() -> bool: return Data.BOSSES.has(type)
 func _kill(from: int, push: Vector3) -> void:
-	var crew := w.lean() / (1.0 + 0.55 * (Net.count() - 1)) # врагов в артели больше, а гроши и опыт получает каждый
+	var crew := 1.0 / (1.0 + 0.5 * (Net.count() - 1)) # врагов в артели больше, а гроши и опыт получает каждый
 	if rot_ and int(rot_.n) >= 1:
 		for e in w.in_radius(center(), 4.5): if e != self: e._apply({"rot": float(rot_.dps) * 2.5}, int(rot_.by), 0.0)
-	var g := 0.42 * float(def.gold) * (6.0 if elite == "gold" else (2.5 if elite != "" else 1.0)) * (big if big > 1.3 else 1.0) * (1.0 + 0.07 * int(w.desc.depth)); var x := float(def.xp) * (2.5 if elite != "" else 1.0) * (2.0 if big > 1.3 else 1.0) * (1.0 + 0.1 * int(w.desc.depth))
+	var g := 0.42 * float(def.gold) * (6.0 if elite == "gold" else (2.5 if elite != "" else 1.0)) * (big * 2.0 if big > 1.3 else 1.0) * (1.0 + 0.2 * Game.ed()); var x := float(def.xp) * (2.5 if elite != "" else 1.0) * (3.0 if big > 1.3 else 1.0) * (1.0 + 0.1 * Game.ed())
 	Net.ev("h_die", [id, from, push.limit_length(9.0), roundi(x * crew), int(g * crew + randf())])
 	if type == "keg": var kp := center(); w.later(0.1, func() -> void: w.area(from, kp, 5.4, 150.0 * (1.0 + 0.32 * int(w.desc.depth)), {"fire": 40.0}, 12.0))
 	if w.director: w.director.on_death(self)
@@ -518,9 +520,10 @@ func _static(dt: float) -> void:
 	global_position.y = w.level.height(global_position.x, global_position.z); cd -= dt
 	match type:
 		"heart":
-			_pick_target(); if cd <= 0.0 and target and tpos().distance_to(global_position) < 24.0: cd = 3.2; _beat = (_beat + 1) % 5; act("pulse" if _beat != 0 else "brood")
+			_pick_target(); if cd <= 0.0 and target and tpos().distance_to(global_position) < 24.0: cd = 3.2; _beat = (_beat + 1) % 5; _brood += int(_beat == 0); act("pulse" if _beat != 0 or _brood > 3 else "brood")
 		"star": _pick_target(); if cd <= 0.0 and target and tpos().distance_to(global_position) < 26.0: cd = 4.6; act("nova")
 var _beat := 0
+var _brood := 0                 ## сердце родит не больше трёх выводков
 
 # ---------- Удары: разыгрываются у каждого ----------
 func begin(a: String, t: float, f: Callable, sound: String = "wind", rc: float = 0.55) -> void:

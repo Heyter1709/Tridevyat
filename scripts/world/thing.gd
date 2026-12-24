@@ -110,8 +110,8 @@ var _out := 0.0
 func cost() -> int:
 	var d := int(w.desc.depth); var st := w.me.st
 	match kind:
-		"chest": return st.price(70.0 * (1.0 + d * 0.34))
-		"well": return st.price(36.0 * (1.0 + d * 0.25) * (1.0 + uses * 0.6))
+		"chest": return st.price(56.0 * (1.0 + Game.ed() * 0.27))
+		"well": return st.price(30.0 * (1.0 + Game.ed() * 0.24) * (1.0 + uses * 0.6))
 	return 0
 func hold_time() -> float: return {"bell": 1.0, "idol": 1.0, "cursed": 0.8, "altar": 0.8, "beacon": 1.2, "cage": 1.4, "kurgan": 1.2, "track": 0.7, "trophy": 0.5}.get(kind, 0.0) if kind != "portal" else (1.2 if w.desc.kind == "stage" and int(w.obj.get("act", 9)) == 2 else 0.0)
 func st_deed() -> int: return int(w.deeds.list[deed].st) if deed >= 0 and w.deeds else 1

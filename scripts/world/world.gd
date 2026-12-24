@@ -258,6 +258,7 @@ func on_event(from: int, kind: String, a: Array) -> void:
 		"h_gone": var e4: Enemy = enemies.get(int(a[0])); if e4: e4.vanish(); enemies.erase(e4.id); elist = elist.filter(func(x: Enemy) -> bool: return x != e4)
 		"h_fill": for th in things: if th.kind == "seal" and int(th.info.get("i", -1)) == int(a[0]) and not th.used: th.fill = float(a[1])
 		"h_wake": for q: Variant in a[0]: var e5: Enemy = enemies.get(int(q)); if e5: e5.rouse(false)
+		"h_clock": Game.run.ct = float(a[0]); Game.run.ease = a[1]
 		"h_moon": moon = float(a[0]); Game.ui.banner("Кровавый месяц", "Нечисть лютует, но и грошей вдвое"); Sfx.play("curse", 2.0, 0.6)
 		"h_thing": for th in things: if th.key == a[0]: th.remote(a[1])
 		"h_msg": Game.ui.banner(a[0], a[1])
@@ -283,21 +284,22 @@ func spawn_enemy(a: Array) -> Enemy:
 		"koschei": e = BossKoschei.new()
 		_: e = Enemy.new()
 	e.w = self; e.id = id; e.type = type; e.elite = String(a[3]); e.big = float(a[4]); e.max_hp = float(a[5]); e.hp = e.max_hp; e.dmg_mult = float(a[6]); e.flags = int(a[7]) if a.size() > 7 else 0; add_child(e); e.global_position = a[2]; e.build(); enemies[id] = e; elist.append(e)
-	if Data.BOSSES.has(type): boss = e; Game.ui.hud.set_boss(e)
+	if Data.BOSSES.has(type): boss = e
+	if Data.BOSSES.has(type) or e.guard(): Game.ui.hud.set_boss(e)
 	return e
 
 ## Хозяин: родить врага у всех.
 func spawn(type: String, pos: Vector3, elite: String = "", big: float = 1.0, hp_mul: float = 1.0, fl: int = 0) -> Enemy:
 	var id := _next; _next = _next % 60000 + 1; var df: Dictionary = Data.ENEMIES.get(type, Data.BOSSES.get(type, Enemy.EXTRA.get(type, {}))); var n := Net.count(); var is_boss := Data.BOSSES.has(type)
 	var hp: float = float(df.hp) * hp_mul
-	if is_boss: hp *= Data.boss_hp_mult(int(desc.depth), n, int(desc.heat)) * (1.4 if String(desc.get("mode", "")) == "bosses" else 1.0)
-	elif not df.has("flat"): hp *= Data.enemy_hp_mult(int(desc.depth), n, int(desc.heat)) * om("hp")
+	if is_boss: hp *= Data.boss_hp_mult(int(desc.depth), Game.ed(), n, int(desc.heat)) * (1.4 if String(desc.get("mode", "")) == "bosses" else 1.0)
+	elif not df.has("flat"): hp *= Data.enemy_hp_mult(Game.ed(), n, int(desc.heat)) * om("hp")
 	if elite != "": hp *= 2.6
-	if not is_boss and not df.has("flat"): hp *= 1.0 + 0.08 * clampf(float(obj.get("thr", 0)) - 2.0, 0.0, 10.0)
-	Net.ev("h_spawn", [id, type, pos, elite, big, hp, Data.enemy_dmg_mult(int(desc.depth), int(desc.heat), n) * (1.25 if elite != "" else 1.0) * om("dmg"), fl]); return enemies.get(id)
+	Net.ev("h_spawn", [id, type, pos, elite, big, hp, Data.enemy_dmg_mult(Game.ed(), int(desc.heat), n) * (1.25 if elite != "" else 1.0) * om("dmg"), fl]); return enemies.get(id)
 
 ## Засидевшимся на одной земле достаётся всё меньше: иначе силу можно копить бесконечно.
-func lean() -> float: return clampf(1.3 - 0.14 * float(obj.get("thr", 0)), 0.2, 1.0)
+## Артель отдыхает: на Заставе, на перекрёстке или вся внутри безопасного круга.
+func at_ease() -> bool: return desc.kind in ["hub", "rest"]
 
 func _died(e: Enemy, by: int, dir: Vector3, xp: int, gold: int) -> void:
 	if e.dead: return
@@ -311,7 +313,7 @@ func _died(e: Enemy, by: int, dir: Vector3, xp: int, gold: int) -> void:
 		gold = me.st.gold_of(gold)
 		if close: pr = {"coin": clampi(1 + gold / 5, 1, 7), "gold": gold}
 		else: me.st.gold += gold; Game.ui.hud.gold_pop(gold)
-	if e.elite != "" and close and me.st.rng.randf() < lean() * (0.2 if e.elite != "gold" else 0.6): pr.item = [Data.roll_item(me.st.luck(), me.st.rng)]
+	if e.elite != "" and close and me.st.rng.randf() < (0.16 if e.elite != "gold" else 0.6): pr.item = [Data.roll_item(me.st.luck(), me.st.rng)]
 	if e.def.ai != "static" and close and me.st.rng.randf() < 0.022: pr.heart = 1
 	if not pr.is_empty(): spill(c, pr, Vector3.ZERO, true)
 	if by == Net.me(): me.on_kill(e)
@@ -327,8 +329,8 @@ func _storm(dt: float) -> void:
 func _sky(p: Vector3) -> void:
 	Vfx.warn(p, 3.0, 1.15, Color("a58bff"))
 	later(1.15, func() -> void:
-		Spells.strike(self, p, 1.5); foe_blast(p, 3.0, 26.0 * Data.enemy_dmg_mult(int(desc.depth), 0, 1))
-		if Net.is_host(): area(0, p + Vector3(0, 0.5, 0), 3.4, 90.0 * Data.enemy_hp_mult(int(desc.depth), 1, 0), {"storm": 60.0}, 6.0))
+		Spells.strike(self, p, 1.5); foe_blast(p, 3.0, 26.0 * Data.enemy_dmg_mult(Game.ed(), 0, 1))
+		if Net.is_host(): area(0, p + Vector3(0, 0.5, 0), 3.4, 90.0 * Data.enemy_hp_mult(Game.ed(), 1, 0), {"storm": 60.0}, 6.0))
 func _react(id: int, what: String, pos: Vector3) -> void:
 	var e: Enemy = enemies.get(id); var names := {"flare": ["Вспышка", Color("ffa83a")], "shatter": ["Раскол", Color("b9e8ff")], "steam": ["Пар", Color("f2eee4")], "plague": ["Зараза", Color("c6f04a")], "freeze": ["", Color("9fe6ff")]}
 	match what:

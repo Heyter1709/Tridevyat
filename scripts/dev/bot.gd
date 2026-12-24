@@ -81,7 +81,7 @@ func _goal(w: World, p: Player) -> Vector3:
 		if dd.k == "race" and int(dd.n) < (dd.ex as Array).size(): return dd.ex[int(dd.n)]
 		if side and dd.k in ["star", "tir", "kurgan"]: return L.at(dd.p)
 	if p.carry == "":
-		for l in w.loots: if l.big() and l.usable() and int(w.obj.get("thr", 0)) < 4 and _wants(w, p, l): var d := l.global_position.distance_to(pos); if d < minf(bd, 26.0): bd = d; best = l.global_position; why = "добыча " + l.kind
+		for l in w.loots: if l.big() and l.usable() and _wants(w, p, l): var d := l.global_position.distance_to(pos); if d < minf(bd, 26.0): bd = d; best = l.global_position; why = "добыча " + l.kind
 		if best != Vector3.INF: return best
 		for th in w.things:
 			if th.used or not th.usable() or th.kind not in ["chest", "trophy", "cage"] or not _wants(w, p, th): continue

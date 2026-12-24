@@ -414,12 +414,19 @@ func weapon_title(w: Dictionary) -> String:
 
 ## Надбавка за артель. Набирает полную силу к пятой земле, чтобы первая не сметала.
 func crew(depth: int, players: int) -> float: return (players - 1) * minf(0.5 + 0.1 * depth, 1.0)
-func enemy_hp_mult(depth: int, players: int, heat: int) -> float:
-	return pow(1.265, depth) * (1.0 + 0.42 * crew(depth, players)) * (1.2 if heat >= 1 else 1.0)
-func boss_hp_mult(depth: int, players: int, heat: int) -> float:
-	return (1.0 + 1.05 * (players - 1)) * (1.2 if heat >= 1 else 1.0) * pow(1.14, maxi(depth - 11, 0))
-func enemy_dmg_mult(depth: int, heat: int, players: int = 1) -> float:
-	return (0.88 + 0.175 * depth) * (1.2 if heat >= 2 else 1.0) * (1.0 + 0.11 * crew(depth, players))
+func enemy_hp_mult(ed: float, players: int, heat: int) -> float:
+	return pow(1.265, minf(ed, 12.0)) * pow(1.2, maxf(ed - 12.0, 0.0)) * (1.0 + 0.42 * crew(int(ed), players)) * (1.2 if heat >= 1 else 1.0)
+func boss_hp_mult(depth: int, ed: float, players: int, heat: int) -> float:
+	return (1.0 + 1.05 * (players - 1)) * (1.2 if heat >= 1 else 1.0) * pow(1.16, maxi(depth - 11, 0)) * clampf(1.0 + 0.09 * (ed - depth), 0.8, 2.2)
+func enemy_dmg_mult(ed: float, heat: int, players: int = 1) -> float:
+	return (0.88 + 0.175 * ed) * (1.2 if heat >= 2 else 1.0) * (1.0 + 0.11 * crew(int(ed), players))
+## Лихо похода: растёт и с землями, и с минутами. При ровном ходе равно номеру земли.
+func menace(depth: float, minutes: float) -> float: return depth * 0.7 + minutes * 0.055
+const MENACE := [["Тихо", 0.0, Color("8fd07a")], ["Неспокойно", 1.0, Color("c9d86a")], ["Тревожно", 2.4, Color("f0cf5a")], ["Худо", 4.0, Color("f5a94a")], ["Лихо", 5.8, Color("f2803a")], ["Лютое лихо", 7.8, Color("ea5a34")], ["Погибель", 10.0, Color("d6352f")], ["Тьма кромешная", 12.6, Color("a8245a")], ["Ха-ха-ха", 16.0, Color("7a2a9a")]]
+func menace_tier(ed: float) -> int:
+	var k := 0
+	for i in MENACE.size(): if ed >= float(MENACE[i][1]): k = i
+	return k
 func dps(wp: Dictionary) -> float:
 	var d: Dictionary = WEAPONS[wp.id]; var per := float(d.dmg) * float(d.get("pellets", 1)) * (1.0 + 0.22 * int(wp.r)); var rate := float(d.rate); var mag := float(d.mag)
 	return per * rate if mag <= 0.0 else per * mag / (mag / rate + float(d.reload) * 0.7)

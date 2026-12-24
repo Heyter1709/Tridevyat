@@ -193,7 +193,7 @@ func _timers(dt: float) -> void:
 var _hst := 0.0
 var _was_carry := false
 var _heat := 0.0
-func w_mult() -> float: return Data.enemy_dmg_mult(int(w.desc.depth), int(w.desc.heat), 1)
+func w_mult() -> float: return Data.enemy_dmg_mult(Game.ed(), int(w.desc.heat), 1)
 
 func _act(dt: float) -> void:
 	if inp.jump: jbuf = 0.13
@@ -201,7 +201,7 @@ func _act(dt: float) -> void:
 		if inp.fire_p or inp.s1 or inp.s2 or inp.abil or inp.dash: carry_drop()
 		vm.visible = false; _was_carry = true; _heat -= dt
 		if _heat <= 0.0: # живой уголь жжёт и теснит всех вокруг несущего
-			_heat = 0.6; Net.req("area", [global_position + Vector3(0, 0.9, 0), 4.6, 17.0 * Data.enemy_hp_mult(int(w.desc.depth), 1, 0), {"fire": 14.0}, 5.0]); Vfx.ring(global_position, 4.4, Color("ff8a3a"), 0.45); Vfx.burst("fire", global_position + Vector3(0, 1.2, 0) + look() * 0.7, Color("ffb03a"), 0.5)
+			_heat = 0.6; Net.req("area", [global_position + Vector3(0, 0.9, 0), 4.6, 17.0 * Data.enemy_hp_mult(Game.ed(), 1, 0), {"fire": 14.0}, 5.0]); Vfx.ring(global_position, 4.4, Color("ff8a3a"), 0.45); Vfx.burst("fire", global_position + Vector3(0, 1.2, 0) + look() * 0.7, Color("ffb03a"), 0.5)
 		return
 	if _was_carry: _was_carry = false; vm.visible = true; swap = 1.0
 	if inp.dash and dashes > 0 and dash_t <= 0.0: _dash()

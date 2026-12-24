@@ -35,7 +35,7 @@ func _go() -> void:
 		while Net.players.size() < need or Game.state != "hub": await get_tree().create_timer(0.3).timeout
 		await get_tree().create_timer(2.0).timeout
 	Game.run = {}; var dp := int(arg("--depth", "0")); var d := Game._stage_desc(dp, int(arg("--seed", "12345")), arg("--obj", "slay"), arg("--rew", "item"), int(arg("--heat", "0")))
-	if dp > 0: Game.me = RunState.new(); Game.me.setup(Save.p.cls); Game.run = {"on": true, "t": 0.0, "kills": 0, "embers": 0, "heat": int(d.heat), "bosses": dp / 3}; if not a.has("--bare"): _gear(dp)
+	if dp > 0: Game.me = RunState.new(); Game.me.setup(Save.p.cls); Game.run = {"on": true, "t": 0.0, "ct": float(arg("--ct", str(dp * 300.0 / 0.917))), "kills": 0, "embers": 0, "heat": int(d.heat), "bosses": dp / 3}; if not a.has("--bare"): _gear(dp)
 	Game.load_level(d)
 ## Снаряжение, похожее на то, с чем игрок приходит на эту глубину.
 static func _gear(dp: int) -> void:

@@ -222,13 +222,16 @@ func _top(w: World, me: Player, st: RunState, s: Vector2) -> void:
 	var y := 258.0 if w.level.map_tex else 54.0
 	ic("p_coin", Rect2(s.x - 74, y - 30, 40, 40)); tx(Vector2(s.x - 82, y), str(roundi(goldv)), 30, Color("ffd65a"), H, 2); if gold_a > 0.0: tx(Vector2(s.x - 82, y + 26), "+%d" % gold_add, 20, Color(1, 0.86, 0.4, minf(gold_a, 1.0)), B, 2)
 	var tm := int(Game.run.get("t", 0.0)); tx(Vector2(s.x - 36, y + 48), "%s · %s · %d:%02d" % [Data.BIOMES[w.desc.biome].name, Game.stage_label(), tm / 60, tm % 60], 17, Deco.DIM, B, 2, 4)
+	_menace(Vector2(s.x - 36, y + 62))
 	var ob := w.obj; if ob.is_empty() or w.desc.kind == "boss" and not ob.get("done", false): return
 	var c := s.x * 0.5; var o: Dictionary = Data.OBJECTIVES[ob.k]; var act := int(ob.get("act", 1)); var name: String = o.name; var sub := ""; var v := float(ob.n) / maxf(ob.max, 1.0); var col := Deco.CREAM
 	match act:
 		0: name = "Сторожевой огонь"; sub = "Найдите и разожгите: он откроет, что здесь творится"; v = -1.0
 		2: name = "К вратам"; sub = "Дойдите до врат и разбудите их"; v = -1.0; col = Color("6ff2e2")
-		3: name = "Держите врата"; v = float(ob.g) / maxf(float(ob.gm), 1.0); sub = "Осталось %d с. Не отходите далеко" % maxi(ceili(float(ob.gm) - float(ob.g)), 0); col = Color("6ff2e2")
-		4: name = "Врата открыты"; sub = "Идите дальше или ещё поищите добра: нечисть не спит"; v = -1.0; col = Color("6ff2e2")
+		3:
+			name = "Врата просыпаются"; v = float(ob.g) / maxf(float(ob.gm), 1.0); col = Color("6ff2e2"); var pp: Vector2 = w.level.pois.portal; var inn := Vector2(me.global_position.x - pp.x, me.global_position.z - pp.y).length() < Director.GATE_R
+			sub = "Врата разбужены. Добейте стража" if v >= 1.0 else ("%d%%" % int(v * 100.0) if inn else "Вернитесь в круг у врат")
+		4: name = "Врата открыты"; sub = "Идите дальше или обойдите оставшиеся места. Лихо растёт с каждой минутой"; v = -1.0; col = Color("6ff2e2")
 		_: sub = _obj_sub(w, ob)
 	tx(Vector2(c, 50), name, 30, col, T, 1, 8)
 	if v >= 0.0: bar(Rect2(c - 140, 64, 280, 10), v, v, Color("ffd27a"), Color("c8842a"), Color(0.03, 0.04, 0.07, 0.75), 4.0)
@@ -322,10 +325,25 @@ func _team(w: World, s: Vector2) -> void:
 		elif h.dead: tx(Vector2(200, y + 17), "ждёт", 17, Deco.DIM, B)
 		y += 46.0
 	if Net.mode == "host" and w.desc.kind == "hub": tx(Vector2(36, s.y * 0.42), "Адрес для друзей", 18, Deco.DIM, B); var k := 0; for ip: String in Net.local_ips().slice(0, 4): tx(Vector2(36, s.y * 0.42 + 24 + k * 22), "%s : %d" % [ip, Net.port], 19, Deco.CREAM, B); k += 1
+## Лихо похода: полоса ступеней ползёт влево, как стрелка часов.
+func _menace(p: Vector2) -> void:
+	var e := Game.ed(); var k := Data.menace_tier(e); var W := 200.0; var r := Rect2(p.x - W, p.y, W, 15); var px := 34.0 # точек на единицу лиха
+	cv.draw_rect(r.grow(3), Color(0.03, 0.04, 0.07, 0.8)); var mid := r.position.x + 46.0
+	for i in Data.MENACE.size():
+		var a: float = mid + (float(Data.MENACE[i][1]) - e) * px; var b: float = mid + ((float(Data.MENACE[i + 1][1]) if i + 1 < Data.MENACE.size() else e + 9.0) - e) * px; if i == 0: a = r.position.x
+		a = clampf(a, r.position.x, r.end.x); b = clampf(b, r.position.x, r.end.x)
+		if b - a > 0.5: cv.draw_rect(Rect2(a, r.position.y, b - a - 1.0, r.size.y), Color(Data.MENACE[i][2], 0.95 if i == k else 0.42))
+	cv.draw_colored_polygon(PackedVector2Array([Vector2(mid - 6, r.position.y - 6), Vector2(mid + 6, r.position.y - 6), Vector2(mid, r.position.y + 5)]), Color.WHITE); cv.draw_line(Vector2(mid, r.position.y), Vector2(mid, r.end.y), Color.WHITE, 2.0)
+	tx(Vector2(p.x, p.y + 35), String(Data.MENACE[k][0]) + (" · отдых" if Game.run.get("ease", false) else ""), 19, (Data.MENACE[k][2] as Color).lightened(0.2), T, 2, 5)
 
 func _boss(s: Vector2) -> void:
 	boss_a = minf(boss_a + ldt * 0.8, 1.0); var c := s.x * 0.5; var W := 720.0; var v := clampf(boss_e.hp / boss_e.max_hp, 0, 1); boss_lag = maxf(move_toward(boss_lag, v, ldt * 0.18), v); var im := boss_e.immune
-	tx(Vector2(c, 52), boss_e.def.name, 34, Color(Deco.CREAM, boss_a), T, 1, 9); bar(Rect2(c - W * 0.5 * boss_a, 66, W * boss_a, 18), v, boss_lag, Color("ff5a3a") if not im else Color("b99aff"), Color("8a1a18") if not im else Color("5a3aa8")); for q: float in [0.33, 0.66]: cv.draw_line(Vector2(c + W * (q - 0.5), 63), Vector2(c + W * (q - 0.5), 87), Color("ffe0a0"), 2.0)
+	var gd := boss_e.guard(); var nm: String = boss_e.def.name if not gd else "%s · %s" % ["Страж врат" if int(Game.world.obj.get("act", 0)) == 3 else "Лихо", Data.elite_name(boss_e.elite, boss_e.type) if boss_e.elite != "" else String(boss_e.def.name).to_lower()]
+	if gd: W = 520.0
+	var by := 0.0 if not gd else 82.0
+	tx(Vector2(c, 52 + by), nm, 34 if not gd else 25, Color(Deco.CREAM, boss_a), T, 1, 9)
+	if gd: bar(Rect2(c - W * 0.5 * boss_a, 62 + by, W * boss_a, 12), v, boss_lag, Color("ff5a3a"), Color("8a1a18")); return
+	bar(Rect2(c - W * 0.5 * boss_a, 66, W * boss_a, 18), v, boss_lag, Color("ff5a3a") if not im else Color("b99aff"), Color("8a1a18") if not im else Color("5a3aa8")); for q: float in [0.33, 0.66]: cv.draw_line(Vector2(c + W * (q - 0.5), 63), Vector2(c + W * (q - 0.5), 87), Color("ffe0a0"), 2.0)
 	var nt: String = (boss_e as Boss).hud_note() if boss_e is Boss else ""; if nt != "": tx(Vector2(c, 112), nt, 20, Color("d8b8ff"), B, 1)
 
 func _enemy_bars(w: World) -> void:

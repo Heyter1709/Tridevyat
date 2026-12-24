@@ -18,6 +18,8 @@ var god := false
 var time := 0.0
 
 func in_run() -> bool: return state in ["stage", "over"] or (state == "load" and _desc.get("kind", "hub") != "hub")
+## Лихо похода в эту минуту. От него зависят сила врагов, их добыча и цены.
+func ed() -> float: return Data.menace(float(run.get("depth", 0)), float(run.get("ct", 0.0)) / 60.0)
 func opt(k: String) -> Variant: return Save.opt(k)
 func player() -> Player: return world.me if world else null
 func shake_at(pos: Vector3, amount: float, reach: float) -> void:
@@ -73,7 +75,7 @@ func _load(d: Dictionary) -> void:
 	_free_world(); await get_tree().process_frame
 	if d.kind == "hub": me = RunState.new(); me.setup(Save.p.cls); run = {}
 	elif d.get("first", false) or not run.get("on", false):
-		me = RunState.new(); me.setup(Save.p.cls); run = {"on": true, "t": 0.0, "kills": 0, "embers": 0, "heat": int(d.heat), "players": int(d.players), "bosses": 0, "mode": String(d.get("mode", "path")), "len": int(d.get("len", 12)), "waves": 0}
+		me = RunState.new(); me.setup(Save.p.cls); run = {"on": true, "t": 0.0, "kills": 0, "embers": 0, "heat": int(d.heat), "players": int(d.players), "ct": int(d.depth) * 300.0 / 0.917, "bosses": 0, "mode": String(d.get("mode", "path")), "len": int(d.get("len", 12)), "waves": 0}
 		me.prep(int(d.depth), {"bosses": 1, "arena": 0}.get(run.mode, 0))
 	elif String(run.get("mode", "")) == "bosses": me.grow(3); for q: Dictionary in me.weapons: q.r = mini(int(q.r) + 1, 3)
 	run.depth = int(d.depth); run.num = int(d.get("num", int(d.depth))); me.barrier = me.max_barrier()
