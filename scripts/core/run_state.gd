@@ -90,7 +90,8 @@ func prep(depth: int, extra: int) -> void:
 	if n >= 3: set_weapon(1, Data.roll_weapon(1.0, depth, rng, [weapons[0].id]))
 	hp = max_hp(); ammo[0] = mag(0)
 func gold_of(n: int) -> int: return maxi(roundi(n * (1.0 + s("gold")) * float(omen.get("gold", 1.0))), 1)
-func price(base: float) -> int: return maxi(roundi(base * (1.0 - minf(s("shop"), 0.6))), 1)
+## На большой глубине цены растут быстрее дохода, иначе грошей девать некуда.
+func price(base: float) -> int: return maxi(roundi(base * (1.0 - minf(s("shop"), 0.6)) * pow(1.13, maxf(Game.ed() - 9.0, 0.0))), 1)
 
 # ---------- Оружие ----------
 func w() -> Dictionary: return Data.WEAPONS[weapons[cur].id]

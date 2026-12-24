@@ -283,7 +283,9 @@ func used(from: int, k: String, p: Vector3) -> void:
 		"ambush": Net.ev("h_msg", ["Засада!", ""]); release(p, call_size(4.5), 5.0, 9.0)
 		"beacon": light(p)
 		"torg": Game.run.ct = float(Game.run.ct) + 120.0; Net.ev("h_clock", [Game.run.ct, false]); Net.ev("h_msg", ["Лихо довольно", "Поход стал опаснее на две минуты"])
-		"idol": if not idol_on and int(_obj.act) == 1 and is_instance_valid(idol): idol_on = true; idol_t = 0.0; siege(p, call_size(6.5), 7, 10.0, "idol", 16.0, 27.0); _obj.on = true; Net.ev("h_thing", ["idol", true]); _push(_obj); Net.ev("h_msg", ["Идол пробуждается", "Не подпускайте нечисть"])
+		"idol": if not idol_on and int(_obj.act) == 1:
+			if not is_instance_valid(idol) or idol.dead: idol = w.spawn("idol", w.level.at(pts()[0]), "", 1.0, 1.0 + 0.35 * ed())
+			idol_on = true; idol_t = 0.0; siege(p, call_size(6.5), 7, 10.0, "idol", 16.0, 27.0); _obj.on = true; Net.ev("h_thing", ["idol", true]); _push(_obj); Net.ev("h_msg", ["Идол пробуждается", "Не подпускайте нечисть"])
 		"gate": if int(_obj.get("act", 0)) == 2: _gate_start()
 		"portal": if done or w.desc.kind == "rest": Game.next_land()
 		"finish": if done: Game.finish("win")

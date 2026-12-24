@@ -147,8 +147,8 @@ func bolt(a: Vector3, b: Vector3, col: Color, w: float = 0.09, time: float = 0.1
 	im.surface_end()
 
 func explosion(pos: Vector3, r: float, col: Color, smoke: bool = true) -> void:
-	var s := r / 4.0
-	burst("big", pos, col, s); burst("spark", pos, col.lightened(0.4), 1.6 * s); ring(pos, r * 1.15, col, 0.45, 0, 2.2); light(pos + Vector3(0, 0.6, 0), col, 3.2, r * 3.0, 0.3); flare("p_soft", pos, col.lightened(0.2), r * 1.4, 0.13, 1.1)
+	var s := r / 4.0; var c := get_viewport().get_camera_3d(); var k := clampf(c.global_position.distance_to(pos) / (r * 1.6 + 2.0), 0.2, 1.0) if c else 1.0 # вплотную взрыв не должен слепить
+	burst("big", pos, col, s * lerpf(0.5, 1.0, k)); burst("spark", pos, col.lightened(0.4), 1.6 * s); ring(pos, r * 1.15, col, 0.45, 0, 2.2 * lerpf(0.5, 1.0, k)); light(pos + Vector3(0, 0.6, 0), col, 3.2 * k, r * 3.0, 0.3); flare("p_soft", pos, col.lightened(0.2), r * 1.4 * k, 0.13, 1.1 * k)
 	if smoke: burst("bigsmoke", pos, col.darkened(0.6).lerp(Color("3a3438"), 0.6), s)
 	Game.shake_at(pos, 0.5 * s + 0.15, r * 5.0)
 

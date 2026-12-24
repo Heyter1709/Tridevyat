@@ -72,13 +72,18 @@ func step(dt: float) -> void:
 		elif _free: vel.x *= 0.2; vel.z *= 0.2 # из самого сундука вылетает свободно, а дальше стен не проходит
 		global_position = p; mesh.rotation += _spin * dt
 	else:
+		if _roll != Vector2.INF:
+			var v := Vector2(p.x, p.z).move_toward(_roll, dt * 7.0); global_position = Vector3(v.x, maxf(w.level.height(v.x, v.y), w.level.water_y) + 0.02, v.y); if v.is_equal_approx(_roll): _roll = Vector2.INF
 		if big(): mesh.rotation = Vector3(0.0 if kind != "weapon" else 0.12, mesh.rotation.y + dt * 1.5, 0); mesh.position.y = lerpf(mesh.position.y, 0.95 + sin(age * 2.2) * 0.1, 0.12)
 		elif kind != "coin": mesh.rotation = Vector3(0, mesh.rotation.y + dt * 2.0, 0); mesh.position.y = lerpf(mesh.position.y, 0.4 + sin(age * 2.6) * 0.07, 0.15)
 	if age > delay and me.ok() and not big():
 		var d := me.global_position.distance_to(global_position); var need := kind == "coin" or kind == "ember" or (kind == "heart" and me.st.hp < me.st.max_hp() - 1.0) or kind == "potion"
 		if need and d < (5.0 if kind != "heart" else 3.4) or auto_home and age > 0.55: _home = true; age = 0.0
 var auto_home := false
+var _roll := Vector2.INF       ## вещь на круче скатывается туда, куда можно дойти
 func _land() -> void:
+	var v := Vector2(global_position.x, global_position.z)
+	if big() and w.desc.kind == "stage" and not w.level.walkable(v): var c := w.level._near(w.level.cell(v), 24); if c.x >= 0: _roll = w.level.grid.get_point_position(c)
 	mesh.rotation = Vector3(0, randf() * TAU, 0) if kind != "coin" else Vector3(PI * 0.5 * float(randi() % 2) + randf_range(-0.2, 0.2), randf() * TAU, 0)
 	if _beam: _beam.visible = true; Vfx.ring(global_position, 1.3 + 0.4 * rar(), col(), 0.45); Sfx.at("item%d" % clampi(rar(), 0, 3), global_position, -10.0, 1.3)
 

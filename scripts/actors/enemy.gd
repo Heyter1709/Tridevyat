@@ -286,6 +286,7 @@ func damage(d: float, from: int, st: Dictionary, push: Vector3, _part: int = 0) 
 	if shock > 0.0: d *= 1.18
 	if frozen > 0.0: d *= 1.25
 	d += _apply(st, from, d); hp -= d; last_hit = w.time
+	if type == "pech": hp = maxf(hp, 1.0) # печь глохнет, но не гибнет: иначе дело не закончить
 	if float(st.get("exec", 0.0)) > 0.0 and hp / max_hp < float(st.exec) and not is_boss() and def.ai != "static": hp = 0.0
 	if def.ai != "static" and not is_boss():
 		var mass := {"tank": 5.0, "golem": 7.0, "spitter": 4.0, "knight": 4.0, "shield": 3.2, "swarm": 0.6}.get(def.ai, 1.0) * big * big * (1.6 if elite != "" else 1.0) as float; knock += push / mass
@@ -555,7 +556,7 @@ func arc(reach: float, dot: float, d: float, o: Dictionary = {}) -> void:
 	if w.me.ok() and l < reach + 0.35 and dy < hgt * 0.8 + 0.6 and (l < 0.8 or p.normalized().dot(fwd()) > dot): w.me.hurt(d, global_position, o)
 	_idol(reach, d)
 func _idol(reach: float, d: float) -> void:
-	if Net.is_host() and w.director and w.director.idol and is_instance_valid(w.director.idol) and w.director.idol.near(global_position) < reach + 0.8: w.director.idol.damage(d, 0, {}, Vector3.ZERO)
+	if Net.is_host() and w.director and w.director.idol_on and is_instance_valid(w.director.idol) and w.director.idol.near(global_position) < reach + 0.8: w.director.idol.damage(d, 0, {}, Vector3.ZERO)
 
 func attack(k: String, a: Array) -> void:
 	var tp: Vector3 = a[0] if a.size() > 0 else Vector3.ZERO; var who: int = a[1] if a.size() > 1 else 0; var sd: int = a[2] if a.size() > 2 else 0; var d := dmg(); var bl := maxf(big, 1.0); var wn := float(def.get("wind", 0.6)); var sc: Color = (def.blood as Color).lightened(0.25) if elite == "" else Data.ELITES[elite].col; var rc := float(def.get("reach", 2.0)) * bl
