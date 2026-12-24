@@ -17,7 +17,7 @@ var _fx := 0.0
 var _mat: ShaderMaterial
 var _n: Node3D
 var _lit: OmniLight3D
-const BRIGHT := {"feast": 0.7, "song": 0.6, "heal": 1.0, "wall": 1.2}
+const BRIGHT := {"feast": 0.7, "song": 0.6, "heal": 1.0, "wall": 1.2, "aura": 0.5, "dance": 0.7, "arrows": 0.8}
 var dir := Vector3.FORWARD     ## куда смотрит помощник
 var hero: Hero                 ## чей он
 var tgt: Enemy
@@ -27,7 +27,7 @@ var _cd := 0.0
 var _hit := 0.0
 var _j := {}
 var _stp := 0.0
-const COL := {"whirl": Color("d8e2cf"), "chur": Color("ffd98a"), "heal": Color("7dff9a"), "bog": Color("9be24a"), "doll": Color("ff7ad0"), "foe_rot": Color("9be24a"), "foe_fire": Color("ff6a1e"), "foe_wet": Color("5fc8ff"), "wall": Color("ffc86a"), "turret": Color("ffb35a"), "song": Color("ffd98a"), "horse": Color("ff9a3a"), "bear": Color("7dffb0"), "feast": Color("ff9f7a"), "decoy": Color("7ff0ff"), "ice": Color("8fe0ff")}
+const COL := {"aura": Color("ffb050"), "arrows": Color("9fe8c0"), "dance": Color("ff9ae0"), "whirl": Color("d8e2cf"), "chur": Color("ffd98a"), "heal": Color("7dff9a"), "bog": Color("9be24a"), "doll": Color("ff7ad0"), "foe_rot": Color("9be24a"), "foe_fire": Color("ff6a1e"), "foe_wet": Color("5fc8ff"), "wall": Color("ffc86a"), "turret": Color("ffb35a"), "song": Color("ffd98a"), "horse": Color("ff9a3a"), "bear": Color("7dffb0"), "feast": Color("ff9f7a"), "decoy": Color("7ff0ff"), "ice": Color("8fe0ff")}
 
 func col() -> Color: return Data.ELEM[elem] if elem != "" else COL[kind]
 func build() -> void:
@@ -75,7 +75,7 @@ func step(dt: float) -> void:
 	if t >= dur: _finish(); return
 	var f := minf(minf(t * 4.0, (dur - t) * 3.0), 1.0)
 	if _mat: _mat.set_shader_parameter("fade", f)
-	_lit.light_energy = lerpf(_lit.light_energy, (4.0 if elem != "" else float(BRIGHT.get(kind, 1.8))) * f, 0.2); var mine := by == Net.me(); var h := Net.is_host()
+	_lit.light_energy = lerpf(_lit.light_energy, (4.0 if elem != "" and kind != "aura" else float(BRIGHT.get(kind, 1.8))) * f, 0.2); var mine := by == Net.me(); var h := Net.is_host()
 	match kind:
 		"whirl":
 			if h:
@@ -94,6 +94,20 @@ func step(dt: float) -> void:
 				_tk = 0.5; Vfx.burst("rise", pos, COL.heal, r * 0.7)
 				if inside(w.me.global_position): w.me.heal(4.5 * power)
 				if mine: for x: Hero in w.heroes.values(): if x.down and inside(x.global_position): Net.ev("revive", [x.peer])
+		"aura": # стихия ходит за героем и бьёт всех вокруг
+			_lit.light_color = Data.ELEM[elem]; if is_instance_valid(hero): pos = hero.global_position; global_position = pos
+			if mine and _tk <= 0.0: _tk = 0.5; Net.req("area", [pos + Vector3(0, 0.8, 0), r, power, {elem: power * 1.5} if elem != "frost" else {"frost": power * 1.5, "cold": 2}, 1.5])
+			if _fx <= 0.0:
+				_fx = 0.07; var a := randf() * TAU; var q := pos + Vector3(cos(a), 0, sin(a)) * r * sqrt(randf()); q.y = w.level.height(q.x, q.z) + 0.2
+				if elem == "storm": if randf() < 0.3: Vfx.bolt(pos + Vector3(0, 2.2, 0), q, Data.ELEM.storm, 0.16, 0.2, 0.05); Vfx.burst("spark", q, Color("d8ccff"), 1.0); Sfx.at("zap", q, -9.0, 1.3)
+				else: Vfx.burst("fire" if elem == "fire" else "frost", q, Data.ELEM[elem], 1.1)
+		"arrows":
+			if mine and _tk <= 0.0: _tk = 0.35; Net.req("area", [pos + Vector3(0, 0.8, 0), r, power, {}, 1.0])
+			if _fx <= 0.0: _fx = 0.045; var a := randf() * TAU; var q := pos + Vector3(cos(a), 0, sin(a)) * r * sqrt(randf()); var s := w.foe_shot(q + Vector3(2, 18, 0), Vector3(-2, -18, 0) / 0.35, 0.0, COL.arrows, 0.5, {"life": 0.35, "ghost": 1}); s.r = 0.0; Vfx.burst("chip", q, Color("d8c8a0"), 0.6); if randf() < 0.3: Sfx.at("arrow", q, -8.0)
+		"dance":
+			if is_instance_valid(hero): pos = hero.global_position; global_position = pos
+			if h: for e in w.in_radius(pos, r): if e.def.ai != "static" and not e.is_boss() and e.stun < 0.3: e.stun = 0.45
+			if _fx <= 0.0: _fx = 0.4; Vfx.ring(pos + Vector3(0, 0.1, 0), r, COL.dance, 0.8, 0, 0.8); Sfx.at("bells", pos, -4.0, randf_range(0.9, 1.2)); Vfx.burst("coin", pos + Vector3(0, 1.6, 0), COL.dance, 1.2)
 		"bog":
 			if mine and _tk <= 0.0: _tk = 0.7; Net.req("area", [pos, r, power, {"rot": power * 1.8, "cold": 0}, 0.0])
 			if _fx <= 0.0: _fx = 0.15; Vfx.burst("puff", pos + Vector3(randf_range(-r, r) * 0.7, 0.15, randf_range(-r, r) * 0.7), COL.bog, 0.9)

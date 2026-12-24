@@ -35,6 +35,7 @@ var _nt := 0.0
 var _ny := 0.0
 var _npi := 0.0
 
+var unseen := false             ## отвод глаз: нечисть не замечает
 func ok() -> bool: return not down and not dead
 func eye() -> Vector3: return global_position + Vector3(0, 1.55, 0)
 func threat() -> float: return 0.7 if cls in ["smith", "bogatyr"] else 1.0

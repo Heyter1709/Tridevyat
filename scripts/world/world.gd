@@ -247,7 +247,7 @@ func on_event(from: int, kind: String, a: Array) -> void:
 		"h_die": var e2: Enemy = enemies.get(int(a[0])); if e2: _died(e2, int(a[1]), a[2], int(a[3]), int(a[4]))
 		"h_nums":
 			for q: Array in a[0]:
-				var e3: Enemy = enemies.get(int(q[0])); if e3: me.st.damage += float(q[1]); e3.flash(); if Save.opt("dmgnum"): Game.ui.hud.number(e3.aim_point() + Vector3(0, 0.4, 0), float(q[1]), false, Data.ELEM.get(q[2], Color.WHITE) if q.size() > 2 else Color.WHITE)
+				me.st.damage += float(q[1]); var e3: Enemy = enemies.get(int(q[0])); if e3: e3.flash(); if Save.opt("dmgnum"): Game.ui.hud.number(e3.aim_point() + Vector3(0, 0.4, 0), float(q[1]), false, Data.ELEM.get(q[2], Color.WHITE) if q.size() > 2 else Color.WHITE)
 		"h_react": _react(int(a[0]), String(a[1]), a[2])
 		"h_obj": _objective(a[0])
 		"h_deed": if deeds: deeds.apply(int(a[0]), a[1])

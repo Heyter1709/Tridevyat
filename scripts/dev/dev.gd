@@ -59,6 +59,7 @@ func _process(dt: float) -> void:
 	while tl.size() > 0 and t >= tl[0][0]: _cmd(tl.pop_front()[1])
 	if a.has("--cmd") and t > float(arg("--cmdt", "2.0")): var c := arg("--cmd"); a.erase("--cmd"); _cmd(c)
 	if quit_t > 0.0 and t > quit_t: _report(); quit_t = 0.0; get_tree().quit()
+var _d0 := 0.0
 func _cmd(c: String) -> void:
 	print("CMD ", c)
 	for x in c.split(","):
@@ -88,6 +89,12 @@ func _cmd(c: String) -> void:
 		elif x == "keys": Panels.settings(Game.ui, 2)
 		elif x == "join": Panels.join(Game.ui)
 		elif x == "rich": Save.p.embers = 900
+		elif x.begins_with("pts:"): Drevo.state(Game.me.cls).lvl = int(x.substr(4))
+		elif x == "dmg0": _d0 = Game.me.damage
+		elif x.begins_with("dmg:"): print("УРОН %s %.0f" % [x.substr(4), (Game.me.damage) - _d0])
+		elif x == "grow": for i in 900: Drevo.add(Game.me.cls, Drevo.nodes(Game.me.cls).keys()[randi() % 97])
+		elif x.begins_with("take:"): for id in x.substr(5).split("+"): print("УЗЕЛ ", id, " ", Drevo.add(Game.me.cls, id))
+		elif x.begins_with("ab:"): Game.me.abil = x.substr(3); Game.world.me.acd = 0.0
 		elif x.begins_with("th:"):
 			for th in Game.world.things:
 				if th.kind != x.substr(3) or th.used: continue

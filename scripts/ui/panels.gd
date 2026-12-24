@@ -247,7 +247,30 @@ static func _embers(v: VBoxContainer) -> void: v.add_child(Deco.label("Угли:
 static func _renew() -> void: # на Заставе чур пересобирается сразу
 	Save.save(); if Game.state == "hub": Net.send_info(); Game.me = RunState.new(); Game.me.setup(Save.p.cls); if Game.world and Game.world.me: Game.world.me.st = Game.me; Game.world.me.equip()
 static func tree(ui: Ui) -> void:
-	var f := _frame("Древо рода"); var v: VBoxContainer = f[1]; _embers(v); var c := TreeView.new(); v.add_child(c); v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); c.changed.connect(func() -> void: _renew(); tree(ui)); ui.open(f[0], "tree")
+	var cls: String = Save.p.cls if Game.me == null else Game.me.cls; var S := Drevo.state(cls); var c: Dictionary = Data.CLASSES[cls]; var f := _frame(""); var v: VBoxContainer = f[1]; var lv := int(S.lvl); var hd := Deco.hbox(18); v.add_child(hd)
+	var pic := TextureRect.new(); pic.texture = Deco.icon("hero_" + cls); pic.custom_minimum_size = Vector2(84, 84); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hd.add_child(pic)
+	var q := Deco.vbox(2); hd.add_child(q); q.add_child(Deco.label("Древо: %s" % c.name, 36, Deco.CREAM, Deco.title())); q.add_child(Deco.label("Ступень %d из %d%s" % [lv, Drevo.CAP, "" if lv >= Drevo.CAP else " · до следующей %d опыта" % (Drevo.need(lv) - int(S.xp))], 19, Deco.DIM))
+	var pt := Deco.label("Свободных очков: %d" % Drevo.left(cls), 30, Color("ffcf6a") if Drevo.left(cls) > 0 else Deco.DIM, Deco.heavy(), 1); pt.size_flags_horizontal = Control.SIZE_EXPAND_FILL; pt.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hd.add_child(pt)
+	var again := func() -> void: _regrow(cls); tree(ui)
+	for i in 3: var b := Deco.btn("Лад %d" % (i + 1), func() -> void: S.cur = i; Sfx.play("swap"); again.call(), 96, 19); b.disabled = i == int(S.cur); b.tooltip_text = "Три расклада очков: переключайте под задачу"; b.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hd.add_child(b)
+	var rs := Deco.btn("Сбросить", func() -> void: Drevo.reset(cls); Sfx.play("curse", -6.0); again.call(), 130, 19); rs.disabled = Drevo.spent(cls) == 0; rs.tooltip_text = "Вернуть все очки этого расклада"; rs.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hd.add_child(rs)
+	var ex := int(S.extra); var bx := Deco.btn("Очко за %d углей" % Drevo.extra_cost(ex) if ex < Drevo.EXTRA else "Угли вложены", func() -> void: if Save.spend(Drevo.extra_cost(ex)): S.extra = ex + 1; Sfx.play("deed"); again.call() else: Sfx.play("deny"), 210, 19); bx.disabled = ex >= Drevo.EXTRA; bx.tooltip_text = "У вас углей: %d. Так можно взять %d очков на героя." % [int(Save.p.embers), Drevo.EXTRA]; bx.size_flags_vertical = Control.SIZE_SHRINK_CENTER; hd.add_child(bx)
+	var t := TreeView.new(); t.cls = cls; t.custom_minimum_size = Vector2(1490, 640); v.add_child(t); var ft := Deco.hbox(20); v.add_child(ft); var tip := RichTextLabel.new(); tip.bbcode_enabled = true; tip.custom_minimum_size = Vector2(1270, 92); tip.scroll_active = false; tip.add_theme_font_override("normal_font", Deco.text()); tip.add_theme_font_override("bold_font", Deco.bold()); tip.add_theme_font_size_override("normal_font_size", 22); tip.add_theme_font_size_override("bold_font_size", 25); tip.mouse_filter = Control.MOUSE_FILTER_IGNORE; ft.add_child(tip); t.tip = tip
+	var cl := Deco.btn("Закрыть", ui.close, 180); cl.size_flags_vertical = Control.SIZE_SHRINK_CENTER; ft.add_child(cl); t.changed.connect(again); ui.open(f[0], "tree"); t.told.connect(func(id: String) -> void: tip.text = _node_text(cls, id)); tip.text = _node_text(cls, t.sel)
+## Очки переложены: на Заставе герой собирается заново, в походе пересчитывается на ходу.
+static func _regrow(cls: String) -> void:
+	if Game.state == "hub" or Game.me == null: _renew(); return
+	Save.save(); if Game.me.cls == cls: Game.me.retree(); if Game.world and Game.world.me: Game.world.me.refresh_orbs()
+static func _node_text(cls: String, id: String) -> String:
+	var n: Dictionary = Drevo.nodes(cls)[id]; var r := Drevo.rank(cls, id); var kind: String = {"s": "", "n": " · знатный узел", "t": " · выгода и расплата", "a": " · новое умение", "k": " · завет ветви", "root": ""}[n.kind]; var s := "[b][color=#%s]%s[/color][/b][color=#b3a88f]%s%s[/color]\n%s" % [(n.col as Color).lightened(0.25).to_html(false), n.name, kind, " · вложено %d из %d" % [r, n.max] if int(n.max) > 1 else (" · взят" if r > 0 and id != "root" else ""), Drevo.text(cls, id)]
+	var act := Drevo.active(cls); if id == "root": return s + "  [color=#8fa0b8]%s[/color]" % ("Родное умение в деле." if act == "" else "Нажмите, чтобы вернуть родное умение.")
+	var K := Controls; var a := "Левая кнопка: вложить очко" if not K.pad else "A: вложить очко"; var b := "правая: вернуть" if not K.pad else "X: вернуть"; var h := ""
+	if n.abil != "" and r > 0: h = ("Умение в деле, нажмите снова, чтобы вернуть родное" if id == act else "Нажмите, чтобы взять это умение в дело") + (", " + b if Drevo.can_remove(cls, id) else "")
+	elif Drevo.can_add(cls, id): h = a + (", " + b if r > 0 else "")
+	elif r > 0: h = b.capitalize().replace("Вернуть", "вернуть") if Drevo.can_remove(cls, id) else "Через этот узел растут другие: сначала верните их"
+	elif not Drevo.open(cls, id): h = "Сначала дотянитесь до соседнего узла"
+	else: h = "Не хватает очков: их даёт опыт героя в походах"
+	return s + "  [color=#8fa0b8]%s.[/color]" % h
 static func _take_weapon(ui: Ui, id: String) -> void:
 	if id not in Save.p.weapons:
 		if not Save.spend(Data.WEAPON_UNLOCK[id]): Sfx.play("deny"); return
@@ -270,7 +293,7 @@ static func _take_spell(ui: Ui, id: String) -> void:
 	if Save.p.spell2 == id: Save.p.spell2 = ""
 	_renew(); yaga(ui)
 static func yaga(ui: Ui) -> void:
-	var f := _frame("Заговоры бабки Ёжки"); var v: VBoxContainer = f[1]; _embers(v); var two := Save.has_node_t("m7"); v.add_child(Deco.label("Первое слово для героя «%s».%s" % [Data.CLASSES[Save.p.cls].name, " Второе слово выбирается нижней кнопкой." if two else " Второе откроет узел «Второй заговор» на Древе рода."], 19, Deco.DIM, null, 1)); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); var cur := Save.cls_spell(Save.p.cls)
+	var f := _frame("Заговоры бабки Ёжки"); var v: VBoxContainer = f[1]; _embers(v); var two := bool(Drevo.sum(Save.p.cls).trig.has("spell2")); v.add_child(Deco.label("Первое слово для героя «%s».%s" % [Data.CLASSES[Save.p.cls].name, " Второе слово выбирается нижней кнопкой." if two else " Второе откроет узел «Второй заговор» в ветви Доля на Древе рода."], 19, Deco.DIM, null, 1)); var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); var cur := Save.cls_spell(Save.p.cls)
 	for id: String in Data.SPELLS:
 		var d: Dictionary = Data.SPELLS[id]; var own: bool = id in Save.p.spells; var q := Deco.vbox(6); q.add_child(card("sp_" + id, d.name, "готов за %d с" % int(d.cd), d.text, d.color if own else Deco.DIM, func() -> void: _take_spell(ui, id), Vector2(296, 272), "первое слово" if id == cur else ("выбрать" if own else "%d углей" % Data.SPELL_UNLOCK[id])))
 		if two: var b := Deco.btn("второе слово" if Save.p.spell2 == id else "сделать вторым", func() -> void: Save.p.spell2 = id; _renew(); yaga(ui), 296, 18); b.disabled = not own or id == cur or Save.p.spell2 == id; q.add_child(b)

@@ -3,7 +3,7 @@ extends Node
 const PATH := "user://profile.json"
 var p := {}
 const DEFAULT := {
-	"v": 1, "name": "", "embers": 0, "embers_total": 0, "tree": ["root"], "weapons": ["pishal", "samopal", "samostrel", "zharpero"], "spells": ["rooster", "storm", "whirl", "chur"], "mastery": {},
+	"v": 1, "name": "", "embers": 0, "embers_total": 0, "tree": ["root"], "hero": {}, "legacy": 0, "weapons": ["pishal", "samopal", "samostrel", "zharpero"], "spells": ["rooster", "storm", "whirl", "chur"], "mastery": {},
 	"cls": "smith", "classes": ["smith", "witch", "ranger", "jester"], "weapon": {}, "spell": {}, "spell2": "storm", "paint": {}, "paints": [0], "runs": 0, "wins": 0, "best": 0, "kills": 0, "heat_max": 0, "bosses": [], "seen_help": false, "hints": [], "last_ip": "127.0.0.1",
 	"set": {"master": 0.9, "music": 0.65, "sfx": 0.9, "voice": 1.0, "subs": true, "sens": 1.0, "fov": 90.0, "shake": 1.0, "flash": true, "invert": false, "quality": 2, "scale": 1.0, "vsync": true, "full": true, "fps": 0, "bright": 1.0, "dmgnum": true, "keys": {}},
 }
@@ -26,7 +26,7 @@ func load_profile() -> void:
 			var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(f))
 			if d is Dictionary:
 				_merge(p, d); break
-	p.tree = Array(p.tree); p.heat_max = int(p.heat_max); p.embers = int(p.embers)
+	_migrate(); p.tree = Array(p.tree); p.heat_max = int(p.heat_max); p.embers = int(p.embers)
 	if String(p.name) == "": p.name = "Чур-%d" % (randi() % 900 + 100)
 
 func _merge(dst: Dictionary, src: Dictionary) -> void:
@@ -43,13 +43,11 @@ func save() -> void:
 	if d.file_exists(path().get_file()): d.rename(path().get_file(), path().get_file() + ".bak")
 	d.rename(t.get_file(), path().get_file())
 
-func has_node_t(id: String) -> bool: return id in p.tree
-func tree_mods() -> Dictionary:
-	var m := {}
-	for id: String in p.tree:
-		if Data.TREE.has(id):
-			for k: String in Data.TREE[id].mods: m[k] = float(m.get(k, 0.0)) + float(Data.TREE[id].mods[k])
-	return m
+## Общее древо сменилось древами героев: угли за него возвращаются, а память рода даёт каждому герою очки сразу.
+func _migrate() -> void:
+	if int(p.v) >= 2: return
+	var back := 0; for id: String in p.tree: back += int(Data.OLD_TREE.get(id, 0))
+	p.embers = int(p.embers) + back; p.legacy = clampi((p.tree as Array).size() / 3, 0, 8); p.back = back; p.tree = ["root"]; p.v = 2
 func spend(n: int) -> bool:
 	if int(p.embers) < n: return false
 	p.embers = int(p.embers) - n; save(); return true

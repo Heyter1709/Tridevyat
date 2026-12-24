@@ -194,7 +194,7 @@ func prompt() -> String:
 		"bayun": return "Кот Баюн · как играть"
 		"yaga": return "Бабка Ёжка · заговоры"
 		"fox": return "Лиса Патрикеевна · герои и облик"
-		"tree": return "Древо рода"
+		"tree": return "Древо умений" if Game.me == null or Drevo.left(Game.me.cls) <= 0 else "Древо умений · свободных очков %d" % Drevo.left(Game.me.cls)
 		"board": return "Доска походов"
 	return ""
 func _clear() -> bool: return bool(info.get("clear", false))

@@ -117,13 +117,11 @@ func _ui(dt: float) -> void:
 		if Game.state == "stage" and Game.me and Game.me.gifts > 0: Panels.gift(ui)
 	elif ui.win_kind in ["choice", "gift", "vote"]: var l := []; _btns(ui.win, l); if l.size() > 0: (l[l.size() - 1 if ui.win_kind == "vote" and "--gohome" in OS.get_cmdline_user_args() else randi() % mini(maxi(l.size() - int(ui.win_kind == "vote"), 1), 3)] as Button).pressed.emit()
 var _need := 1
-## Тратит угли на первые доступные узлы Древа рода.
+## Вкладывает свободные очки древа куда попало, но по правилам.
 func _spend() -> void:
-	for i in 12:
-		for id: String in Data.TREE:
-			var t2: Dictionary = Data.TREE[id]
-			if Save.has_node_t(id) or String(t2.get("need", "")) != "" and not Save.has_node_t(t2.need): continue
-			if Save.spend(int(t2.cost)): Save.p.tree.append(id)
+	var c: String = Save.p.cls; var ids := Drevo.nodes(c).keys()
+	for i in 400: if Drevo.left(c) > 0: Drevo.add(c, ids[randi() % ids.size()])
+	if Game.me: Game.me.retree()
 func _btns(n: Node, l: Array) -> void:
 	for c in n.get_children():
 		if c is Button and not c.disabled: l.append(c)

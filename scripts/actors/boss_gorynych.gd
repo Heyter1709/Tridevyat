@@ -57,7 +57,7 @@ func play(k: String, a: Array) -> void:
 			seq(0.95, func() -> void: for i: int in use: _br[i] = 2.1; Sfx.at("breath", center(), 6.0))
 		"balls":
 			busy(2.4)
-			for r in 1 + phase: for i: int in hs: seq(0.55 + r * 0.42 + i * 0.12, func() -> void: if float(head_off[i]) > 0.0: return; var f := mouth(i); var t := hero_at(int(a[1])) + Vector3(0, 0.9, 0); Sfx.at("cast_foe", f, 3.0, 0.8); var s := w.foe_shot(f, (t - f).normalized() * 19.0, d * 0.8, HC[i], 1.3, {"blast": 2.6, "homing": 0.7, "trail": "puff", "burn": 1.0} if i == 0 else {"blast": 2.6, "homing": 0.7, "trail": "puff", "slow": 1.0}); s.target = w.heroes.get(int(a[1])))
+			for r in 1 + phase: for i: int in hs: seq(0.55 + r * 0.42 + i * 0.12, _ball.bind(i, int(a[1]), d))
 		"bite":
 			busy(1.7); if hs.is_empty(): return
 			var i: int = hs[g.randi() % hs.size()]; var p := at_ground(tp); Vfx.warn(p, 2.8, 0.75); seq(0.45, func() -> void: _lunge_h = i; _lunge_t = 0.55; _p2 = p); seq(0.75, func() -> void: rock(p, HC[i], 1.2); Sfx.at("slam", p, 3.0); w.foe_blast(p, 2.8, d * 1.1, {"tall": 2.4, "push": 9.0}))
@@ -110,3 +110,6 @@ func aim_point() -> Vector3: return part_pos(1) if float(head_off[1]) <= 0.0 els
 func _dying(dt: float) -> void:
 	for m in _fxn: m.visible = false
 	super._dying(dt); fly = move_toward(fly, 0.0, dt * 14.0); global_position.y = w.level.height(global_position.x, global_position.z) + fly
+func _ball(i: int, tid: int, d: float) -> void:
+	if float(head_off[i]) > 0.0: return
+	var f := mouth(i); var t := hero_at(tid) + Vector3(0, 0.9, 0); Sfx.at("cast_foe", f, 3.0, 0.8); var s := w.foe_shot(f, (t - f).normalized() * 19.0, d * 0.8, HC[i], 1.3, {"blast": 2.6, "homing": 0.7, "trail": "puff", "burn": 1.0} if i == 0 else {"blast": 2.6, "homing": 0.7, "trail": "puff", "slow": 1.0}); s.target = w.heroes.get(tid)

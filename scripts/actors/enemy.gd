@@ -363,7 +363,7 @@ func _pick_target() -> void:
 	for z in w.zones:
 		if z.kind in ["doll", "decoy"] and z.pos.distance_to(p) < 22.0 or z.kind == "bear" and z.pos.distance_to(p) < 9.0 and id % 3 > 0: target = z; return
 	for h: Hero in w.heroes.values():
-		if h.ok() and not w.haven(h.global_position): var d := h.global_position.distance_to(p) * h.threat(); if d < bd: bd = d; best = h
+		if h.ok() and not h.unseen and not w.haven(h.global_position): var d := h.global_position.distance_to(p) * h.threat(); if d < bd: bd = d; best = h
 	if w.director and w.director.idol and is_instance_valid(w.director.idol) and not w.director.idol.dead and w.director.idol_on and id % 3 != 0 and bd > 7.0: best = w.director.idol
 	target = best
 func tpos() -> Vector3: return target.global_position if is_instance_valid(target) else global_position

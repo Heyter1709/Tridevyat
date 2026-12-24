@@ -27,21 +27,29 @@ var found: Array = []         ## порядок находок для сводк
 var m := {}                   ## итог всех прибавок
 var trig := {}                ## особые свойства: имя -> числа
 var tree := {}
+var tree_t := {}              ## особые свойства от древа
+var abil := ""                ## умение из древа вместо родного
 var rng := RandomNumberGenerator.new()
 
 func setup(class_id: String) -> void:
-	cls = class_id; c = Data.CLASSES[cls]; rng.randomize(); tree = Save.tree_mods()
+	cls = class_id; c = Data.CLASSES[cls]; rng.randomize(); _tree()
 	weapons = [{"id": Save.cls_weapon(cls), "r": 0, "aff": []}]; ammo = [0]
 	spells = [{"id": Save.cls_spell(cls), "lvl": 0}]
-	if Save.has_node_t("m7"):
-		var s2: String = Save.p.spell2
-		if s2 == spells[0].id: s2 = "storm" if spells[0].id != "storm" else "rooster"
-		spells.append({"id": s2, "lvl": 0})
+	_second()
 	recompute(); hp = max_hp(); ammo[0] = mag(0); gold = int(s("start_gold")) + 20; potions = 1 + int(s("potions")); lives = int(s("lives")) + (1 if Net.mode == "solo" else 0);
 	rerolls = int(s("reroll"))
 	for i in int(s("start_item")): add_item(Data.roll_item(0.0, rng))
 
 var cur_offer: Array = [] ## уже показанные дары: закрыть окно и открыть заново — те же карты
+func _tree() -> void: var q := Drevo.sum(cls); tree = q.mods; tree_t = q.trig; abil = q.abil
+func _second() -> void:
+	if tree_t.has("spell2") and spells.size() < 2:
+		var s2: String = Save.p.spell2
+		if s2 == spells[0].id: s2 = "storm" if spells[0].id != "storm" else "rooster"
+		spells.append({"id": s2, "lvl": 0})
+	elif not tree_t.has("spell2") and spells.size() > 1: spells.resize(1)
+## Очки переложили посреди похода: всё пересчитать, а разовое (жизни, гроши, зелья) не выдавать снова.
+func retree() -> void: _tree(); _second(); recompute(); hp = minf(hp, max_hp()); barrier = minf(barrier, maxf(max_barrier(), barrier))
 func recompute() -> void:
 	m = {}; trig = {}; var full := max_hp() if hp > 0.0 else 0.0
 	for src: Dictionary in [c.mods, tree]: for k: String in src: m[k] = float(m.get(k, 0.0)) + float(src[k])
@@ -52,6 +60,7 @@ func recompute() -> void:
 			var v := []
 			for i in (it.p as Array).size(): v.append(Data.trig_val(id, i, n))
 			trig[it.t] = v
+	for k: String in tree_t: trig[k] = Drevo.join(trig[k], tree_t[k], k) if trig.has(k) else (tree_t[k] as Array).duplicate()
 	for id: String in boons:
 		var b: Dictionary = Data.BOONS[id]
 		if b.has("mods"): for k: String in b.mods: m[k] = float(m.get(k, 0.0)) + float(b.mods[k]) * int(boons[id])
@@ -90,9 +99,9 @@ func wmod(k: String, i: int = -1) -> float:
 	return v
 func mag(i: int) -> int:
 	var d: Dictionary = Data.WEAPONS[weapons[i].id]
-	return maxi(1, roundi(float(d.mag) * (1.0 + s("mag") + wmod("w_mag", i)))) if int(d.mag) > 0 else 0
-func rate(haste: float = 0.0) -> float: return float(w().rate) * (1.0 + s("rate") + wmod("w_rate") + haste)
-func reload_time() -> float: return float(w().reload) / (1.0 + s("reload") + wmod("w_reload"))
+	return maxi(1, roundi(float(d.mag) * maxf(1.0 + s("mag") + wmod("w_mag", i), 0.3))) if int(d.mag) > 0 else 0
+func rate(haste: float = 0.0) -> float: return float(w().rate) * maxf(1.0 + s("rate") + wmod("w_rate") + haste, 0.3)
+func reload_time() -> float: return float(w().reload) / maxf(1.0 + s("reload") + wmod("w_reload"), 0.35)
 func mastery(i: int = -1) -> int: return int((Save.p.mastery as Dictionary).get(weapons[cur if i < 0 else i].id, 0))
 func w_mult(i: int = -1) -> float:
 	var q := cur if i < 0 else i
@@ -106,10 +115,10 @@ func set_weapon(slot: int, wp: Dictionary) -> void:
 	ammo[slot] = mag(slot)
 
 # ---------- Заговоры ----------
-func spell_cd(i: int) -> float: return float(Data.SPELLS[spells[i].id].cd) * pow(0.9, int(spells[i].lvl)) / (1.0 + s("cdr"))
+func spell_cd(i: int) -> float: return float(Data.SPELLS[spells[i].id].cd) * pow(0.9, int(spells[i].lvl)) / maxf(1.0 + s("cdr"), 0.4)
 func spell_power(i: int) -> float: return (1.0 + s("spell")) * (1.0 + 0.3 * int(spells[i].lvl)) * (1.0 + (s("dmg") * 0.4))
 func area() -> float: return 1.0 + s("area")
-func ability_cd() -> float: return float(c.ability_cd) / (1.0 + s("cdr"))
+func ability_cd() -> float: return float(Drevo.ability(cls, abil)[2]) / maxf(1.0 + s("cdr") * 0.5 + s("acd"), 0.4)
 func ability_power() -> float: return 0.78 * (1.0 + s("abil") + 0.09 * (level - 1))
 
 # ---------- Рост ----------

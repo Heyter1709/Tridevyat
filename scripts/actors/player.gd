@@ -31,6 +31,12 @@ var combo := 0
 var spin_up := 0.0
 var acd := 0.0
 var eagle := 0.0
+var fury := 0.0                ## клич или волчья шкура: урон больше
+var fury_n := 0.35
+var fury_run := 0.0
+var brew := 0.0                ## кровь за слово: заговоры зреют втрое быстрее
+var wolf := 0.0                ## волчья шкура: удары лечат
+var veil := 0.0                ## отвод глаз: не видят и не ранят
 var haste := 0.0
 var slow_t := 0.0
 var burn_t := 0.0
@@ -129,7 +135,7 @@ func eye() -> Vector3: return global_position + Vector3(0, 1.62, 0)
 # ---------- Движение ----------
 func _physics_process(dt: float) -> void:
 	if w == null or not active: return
-	_prev = _cur; var mv: Vector2 = inp.mv if ok() else Vector2.ZERO; var dir := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y); var sp := st.speed() * (1.0 + haste * 0.01) * (0.62 if slow_t > 0.0 else 1.0) * (2.05 if mounted else 1.0) * (0.86 if carry != "" else 1.0) * (1.35 if boots > 0.0 else 1.0) * (1.15 if song > 0.0 else 1.0) * (1.0 - 0.32 * spin_up if gun == "kartech" else 1.0) * (1.0 - 0.25 * draw) * lerpf(1.0, 0.72, ads); var was := velocity.y
+	_prev = _cur; var mv: Vector2 = inp.mv if ok() else Vector2.ZERO; var dir := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y); var sp := st.speed() * (1.0 + haste * 0.01 + (fury_run if fury > 0.0 else 0.0) + (0.3 if veil > 0.0 else 0.0)) * (0.62 if slow_t > 0.0 else 1.0) * (2.05 if mounted else 1.0) * (0.86 if carry != "" else 1.0) * (1.35 if boots > 0.0 else 1.0) * (1.15 if song > 0.0 else 1.0) * (1.0 - 0.32 * spin_up if gun == "kartech" else 1.0) * (1.0 - 0.25 * draw) * lerpf(1.0, 0.72, ads); var was := velocity.y
 	var deep := w.level.water_y > -50.0 and global_position.y < w.level.water_y - 0.55
 	if deep and not mounted: sp *= 0.72
 	ground = is_on_floor(); coyote = 0.13 if ground else maxf(coyote - dt, 0.0); jbuf = maxf(jbuf - dt, 0.0)
@@ -182,8 +188,8 @@ func _frame(dt: float) -> void:
 	for k: String in ["jump", "dash", "fire_p", "reload", "s1", "s2", "abil", "use_p"]: if Game.bot: inp[k] = false
 
 func _timers(dt: float) -> void:
-	fcd -= dt; fbuf -= dt; inv -= dt; acd = maxf(acd - dt, 0.0); eagle = maxf(eagle - dt, 0.0); slow_t = maxf(slow_t - dt, 0.0); boots = maxf(boots - dt, 0.0); song = maxf(song - dt, 0.0); since_hurt += dt; mount_lock = maxf(mount_lock - dt, 0.0); _perun -= dt; haste = move_toward(haste, 0.0, dt * (0.0 if _hst > 0.0 else 40.0)); _hst -= dt
-	for i in 2: st.scd[i] = maxf(float(st.scd[i]) - dt, 0.0)
+	fcd -= dt; fbuf -= dt; inv -= dt; acd = maxf(acd - dt, 0.0); eagle = maxf(eagle - dt, 0.0); fury = maxf(fury - dt, 0.0); brew = maxf(brew - dt, 0.0); veil = maxf(veil - dt, 0.0); wolf = maxf(wolf - dt, 0.0); slow_t = maxf(slow_t - dt, 0.0); boots = maxf(boots - dt, 0.0); song = maxf(song - dt, 0.0); since_hurt += dt; mount_lock = maxf(mount_lock - dt, 0.0); _perun -= dt; haste = move_toward(haste, 0.0, dt * (0.0 if _hst > 0.0 else 40.0)); _hst -= dt
+	for i in 2: st.scd[i] = maxf(float(st.scd[i]) - dt * (3.0 if brew > 0.0 else 1.0), 0.0)
 	if dashes < max_dash(): dash_cd += dt / 2.1; if dash_cd >= 1.0: dash_cd = 0.0; dashes += 1
 	if not ok(): return
 	if burn_t > 0.0: burn_t -= dt; _raw_hurt(5.0 * w_mult() * dt)
@@ -345,9 +351,16 @@ func hit(e: Enemy, base: float, o: Dictionary) -> void:
 	if st.t("low_dmg") and st.hp < st.max_hp() * 0.4: m += st.tv("low_dmg") * 0.01
 	if st.t("gold_dmg"): m += minf(st.gold / 100.0 * st.tv("gold_dmg"), 40.0) * 0.01
 	if st.t("air_dmg") and not ground: m += st.tv("air_dmg") * 0.01
+	if st.hp < st.max_hp() * 0.4: m += st.s("low")
+	if st.hp >= st.max_hp() * 0.9: m += st.s("full")
+	if not ground: m += st.s("air")
+	m += st.s("still") if Vector2(velocity.x, velocity.z).length() < 1.0 else st.s("move")
+	var ed := e.global_position.distance_to(global_position); if ed < 8.0 + e.rad: m += st.s("near")
+	elif ed > 20.0: m += st.s("far")
+	if fury > 0.0: m += fury_n
 	if st.t("first_shot") and o.get("first", false): m += st.tv("first_shot") * 0.01
 	if o.get("src", "") == "spell": m = 1.0
-	m *= w.om("pdmg")
+	m = maxf(m, 0.2) * w.om("pdmg")
 	var d := base * m
 	if e.is_boss(): d *= 1.0 + st.s("boss")
 	elif e.elite != "": d *= 1.0 + st.s("elite")
@@ -368,6 +381,7 @@ func hit(e: Enemy, base: float, o: Dictionary) -> void:
 	var pos: Vector3 = o.get("pos", e.aim_point()); w.deal(e, d, crit or head, s, (o.get("dir", Vector3.UP) as Vector3) * float(o.get("push", 0.0)), pos, part); Game.ui.hud.hitmark(crit or head, part == 1 or d <= 0.0)
 	if part == 1: Vfx.burst("spark", pos, Color("ffe0a0"), 0.6); Sfx.play("clang", -8.0)
 	else: Vfx.burst("blood", pos, e.def.blood, 0.55 if not head else 0.9, -(o.get("dir", Vector3.DOWN) as Vector3)); Sfx.play("crit" if crit or head else "hit", -9.0 if not head else -5.0, 1.0, 0.1)
+	if wolf > 0.0: leech(d * 0.05)
 	if gunny and st.steal() > 0.0: leech(d * st.steal() * (0.35 if gun in ["samovarka", "gusli", "stuzhemet", "kartech"] else 1.0))
 	if gunny and st.w().has("leech"): leech(minf(d * float(st.w().leech), 6.0))
 	if crit and st.t("crit_bolt") and _perun <= 0.0: _perun = 0.35; var p := e.global_position; Spells.strike(w, p, 0.7); Net.req("area", [p + Vector3(0, 0.6, 0), 2.6, st.tv("crit_bolt") * (1.0 + st.s("dmg")) * el, {"storm": 40.0}, 3.0])
@@ -421,7 +435,7 @@ var draw := 0.0                ## натяжение лука 0..1
 var boots := 0.0               ## сапоги-скороходы: секунды бега
 var song := 0.0                ## под песней сказителя
 func _ability() -> void:
-	acd = st.ability_cd(); cast_t = 1.0; trauma = minf(trauma + 0.2, 0.7); Net.ev("abil", [cls, global_position, look(), st.ability_power(), randi() % 100000])
+	acd = st.ability_cd(); cast_t = 1.0; trauma = minf(trauma + 0.2, 0.7); Net.ev("abil", [cls if st.abil == "" else st.abil, global_position, look(), st.ability_power(), randi() % 100000])
 func drink() -> void:
 	if st.potions <= 0 or not ok() or st.hp >= st.max_hp() - 1.0: Sfx.play("deny", -10.0); return
 	st.potions -= 1; heal(st.max_hp() * 0.45); Sfx.play("potion"); Vfx.burst("rise", global_position, Color("ff7a8a"), 1.0)
@@ -435,7 +449,7 @@ var _sip := 0.0
 func leech(n: float) -> void: n = minf(n, _sip); _sip -= n; heal(n, true)
 func heal(n: float, quiet: bool = false) -> void:
 	if not ok() or n <= 0.0: return
-	if int(w.desc.heat) >= 4: n *= 0.6
+	n *= maxf(1.0 + st.s("healx"), 0.1); if int(w.desc.heat) >= 4: n *= 0.6
 	st.hp = minf(st.hp + n, st.max_hp()); if not quiet and n >= 2.0: Game.ui.hud.heal_flash()
 func armor() -> float:
 	var a := st.s("armor"); if cls == "smith": a += 4.0 * w.in_radius(global_position, 5.0).size()
@@ -443,7 +457,7 @@ func armor() -> float:
 	return a
 func hurt(d: float, from: Vector3, o: Dictionary = {}) -> void:
 	if not ok() or w.desc.kind in ["hub", "rest"] or Game.state != "stage" or w.haven(global_position): return
-	if inv > 0.0 and not o.has("dot"): return
+	if veil > 0.0 or inv > 0.0 and not o.has("dot"): return
 	if o.has("once"): if w.time < float(_once.get(o.once, 0.0)): return
 	if o.has("once"): _once[o.once] = w.time + 0.8
 	if st.t("dodge") and randf() * 100.0 < st.tv("dodge"): Game.ui.hud.word(eye() + look() * 2.0, "Мимо", Color("dfe8ff")); return
@@ -452,7 +466,7 @@ func hurt(d: float, from: Vector3, o: Dictionary = {}) -> void:
 		if block_t < 0.28: d = 0.0; Game.ui.hud.word(eye() + look() * 2.0, "Отбито!", Color("ffd98a")); Net.req("area", [eye() + look() * 1.5, 3.5, 60.0 * st.w_mult(), {"stun": 1.5}, 8.0]); return
 		d *= 0.25
 	for z in w.zones: if z.kind in ["chur", "wall"] and z.inside(global_position): d *= 0.4 if z.kind == "chur" else 0.5; break
-	d *= 100.0 / (100.0 + maxf(armor(), -50.0)); since_hurt = 0.0
+	d *= 100.0 / (100.0 + maxf(armor(), -50.0)) * maxf(1.0 + st.s("hurt"), 0.3); since_hurt = 0.0
 	if o.has("push") : var q := global_position - from; q.y = 0; velocity += q.normalized() * float(o.push) + Vector3(0, 3.5, 0)
 	if o.has("pull"): var q2 := from - global_position; q2.y = 0; velocity += q2.normalized() * float(o.pull) + Vector3(0, 4.0, 0)
 	if float(o.get("slow", 0.0)) > 0.0: slow_t = maxf(slow_t, float(o.slow))
@@ -486,6 +500,8 @@ func come_back() -> void:
 func gain(x: int, gold: int, pos: Vector3) -> void:
 	if gold > 0: var n := maxi(roundi(gold * (1.0 + st.s("gold"))), 1); st.gold += n; Vfx.burst("coin", pos, Color("ffd23f"), 0.7); Sfx.play("coin", -14.0); Game.ui.hud.gold_pop(n)
 	if x > 0: var up := st.add_xp(x); if up > 0: Sfx.play("level"); heal(st.max_hp() * 0.15); Vfx.burst("rise", global_position, Color("ffd98a"), 1.6); Game.ui.hud.level_up()
+	if x > 0 and w.desc.kind != "hub":
+		var g := Drevo.learn(cls, x); if g > 0: Sfx.play("deed", -2.0); Game.ui.toast("%s вырос до %d ступени. Очков древа: %d" % [Data.CLASSES[cls].name, int(Drevo.state(cls).lvl), Drevo.left(cls)])
 func reward(r: String) -> void:
 	match r:
 		"item": Game.ui.pick_items(st.rng.randi_range(0, 9999), 3, 0, "Награда за дело")
