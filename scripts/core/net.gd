@@ -6,7 +6,7 @@ signal failed(msg: String)
 signal joined
 const PORT := 27015
 const LAN_PORT := 27016
-const PROTO := 3          ## менять при несовместимых изменениях
+const PROTO := 4          ## менять при несовместимых изменениях
 const MAX := 4
 var players := {}          ## номер -> {name, cls, paint, weapon, ready, lvl}
 var mode := "none"         ## none, solo, host, client
@@ -33,10 +33,15 @@ signal link(state: String) ## back: связь восстановлена, lost:
 ## ожидания (5 секунд) в таком случае выкидывал товарища в меню, поэтому терпим до полутора минут.
 func _patience(id: int) -> void:
 	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if e == null: return
+	if e == null or (mode == "client" and id != 1): return # прямая связь у гостя только с хозяином
 	var q := e.get_peer(id)
 	if q: q.set_timeout(64, 45000, 90000)
-func me() -> int: return multiplayer.get_unique_id()
+## Пока связь восстанавливается, номер остаётся прежним: у закрытого соединения его не спросить.
+var _me := 1
+func me() -> int:
+	var e := multiplayer.multiplayer_peer
+	if e and e.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED: _me = multiplayer.get_unique_id()
+	return _me
 func is_host() -> bool: return mode != "client"
 func online() -> bool: return mode == "host" or mode == "client"
 func live() -> bool: return online() and _back <= 0.0

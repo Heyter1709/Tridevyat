@@ -55,6 +55,7 @@ var _fire := false
 func _process(dt: float) -> void:
 	if Game.bot and not a.has("--bot") and Game.world and Game.world.me: for k: String in ["s1", "s2", "abil", "dash", "reload", "use_p", "fire_p"]: Game.world.me.inp[k] = false
 	if _fire and Game.world and Game.world.me: var ip: Variant = Game.world.me.inp; ip.fire = Game.world.me.gun != "luk" or Game.world.me.draw < 1.0; ip.fire_p = int(t * 8.0) % 2 == 0
+	if Net.spectate: t += dt
 	if Game.state in ["stage", "hub", "menu", "over"] and (Game.world and (Game.world.ready_go or Game.world.backdrop and Game.world._cam)): t += dt; fps_log.append(dt); if t > 9.0 and a.has("--perf") and Game.world: _measure()
 	if shots.size() > 0 and t >= shots[0][1]: var s: Array = shots.pop_front(); _shot(s[0])
 	while tl.size() > 0 and t >= tl[0][0]: _cmd(tl.pop_front()[1])
@@ -79,6 +80,8 @@ func _cmd(c: String) -> void:
 		elif x == "spell": Game.ui.offer_spell()
 		elif x == "info": Panels.info(Game.ui)
 		elif x == "vote": Game.open_vote()
+		elif x == "next": Game.next_land()
+		elif x.begins_with("pick:"): Net.req("vote", [int(x.substr(5))])
 		elif x == "nav": _nav()
 		elif x == "over": Game.finish("lose")
 		elif x == "win": Game.finish("win")

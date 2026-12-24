@@ -139,7 +139,7 @@ func _process(dt: float) -> void:
 		3: _gate(dt)
 func _call_bosses() -> void:
 	_boss_spawned = true; var l: Array = w.desc.get("bosses", [Data.BIOMES[w.desc.biome].boss]); _bosses = l.size()
-	for i in l.size(): w.spawn(l[i], w.level.at(Vector2((i - (l.size() - 1) * 0.5) * 16.0, -8)))
+	for i in l.size(): w.spawn(l[i], w.level.at(Vector2((i - (l.size() - 1) * 0.5) * 16.0, -8)), "", 1.0, [1.0, 1.0, 0.65, 0.5][mini(l.size(), 3)]) # пара вместе крепче одного, но не вдвое
 ## Отставшая нечисть не тратит силы компьютера: исчезает вдали.
 func _cull(dt: float) -> void:
 	_tick -= dt

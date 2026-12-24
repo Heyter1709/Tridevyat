@@ -332,7 +332,7 @@ static func board(ui: Ui) -> void:
 	var f := _frame("Доска походов", 1180); var v: VBoxContainer = f[1]; var hm := int(Save.p.heat_max); var sel := [clampi(int(Save.p.get("heat", 0)), 0, hm)]; var cur := String(Save.p.get("mode", "path")); var cs := []
 	for id: String in Data.MODES:
 		var m: Dictionary = Data.MODES[id]; var sub := {"path": "рекорд: %d из 13" % int(Save.p.best), "endless": "рекорд: %d-я земля" % int(Save.p.get("best_far", 0)), "arena": "рекорд: %d натисков" % int(Save.p.get("best_night", 0)), "daily": "сегодня пройдена" if String(Save.p.get("daily", "")) == Time.get_date_string_from_system() else "сегодня ещё нет"}.get(id, "%d земли" % int(m.len)) as String
-		cs.append(card(m.icon, m.name, sub, m.text, Deco.GOLD if id == cur else Deco.CREAM, func() -> void: Save.p.mode = id; Save.save(); board(ui), Vector2(262, 372), "выбрано" if id == cur else ""))
+		cs.append(card(m.icon, m.name, sub, m.text, Deco.GOLD if id == cur else Deco.CREAM, func() -> void: Save.p.mode = id; Save.save(); board(ui), Vector2(234, 380), "выбрано" if id == cur else ""))
 	v.add_child(_row(cs)); v.add_child(Deco.label("Ступень Лиха", 24, Deco.GOLD, Deco.bold(), 1)); var tx := Deco.wrap("", 20, Deco.DIM, 1000, 1); var h := Deco.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); var bs := []; var upd := func() -> void:
 		for i in bs.size(): bs[i].disabled = i == sel[0] or i > hm; bs[i].modulate = Color(1.9, 1.6, 1.0) if i == sel[0] else Color.WHITE
 		var s := ""; for i in range(0 if sel[0] == 0 else 1, sel[0] + 1): s += Data.HEAT[i] + " "
