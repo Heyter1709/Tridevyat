@@ -123,7 +123,7 @@ func _slow() -> void:
 	if me.slow_t > 0.0: cv.draw_texture_rect(Deco.tex("vig_frost"), Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, minf(me.slow_t, 0.55)))
 	if heal_a > 0.0: cv.draw_texture_rect(Deco.tex("vig_hurt"), Rect2(Vector2.ZERO, s), false, Color(0.2, 3.0, 1.2, heal_a * 0.35))
 	_status(me, st, s); _guns(me, st, s); _skills(me, st, s); _top(w, me, st, s); _team(w, s)
-	if boss_e and is_instance_valid(boss_e): _boss(s)
+	if boss_e and is_instance_valid(boss_e): _boss(s); _bosses(s)
 	else: boss_e = null
 	if fight and w.level.map_tex: _minimap(w, me, s)
 	if Save.opt("subs"):
@@ -349,6 +349,13 @@ func _boss(s: Vector2) -> void:
 	bar(Rect2(c - W * 0.5 * boss_a, 66, W * boss_a, 18), v, boss_lag, Color("ff5a3a") if not im else Color("b99aff"), Color("8a1a18") if not im else Color("5a3aa8")); for q: float in [0.33, 0.66]: cv.draw_line(Vector2(c + W * (q - 0.5), 63), Vector2(c + W * (q - 0.5), 87), Color("ffe0a0"), 2.0)
 	var nt: String = (boss_e as Boss).hud_note() if boss_e is Boss else ""; if nt != "": tx(Vector2(c, 112), nt, 20, Color("d8b8ff"), B, 1)
 
+## Остальные вожаки, когда их несколько: полосы поменьше, одна под другой.
+var _bl := {}
+func _bosses(s: Vector2) -> void:
+	var y := 128.0; var c := s.x * 0.5; var W := 440.0
+	for e in Game.world.elist:
+		if e == boss_e or e.dead or not e.is_boss(): continue
+		var v := clampf(e.hp / e.max_hp, 0, 1); var g := maxf(move_toward(float(_bl.get(e.id, 1.0)), v, ldt * 0.18), v); _bl[e.id] = g; tx(Vector2(c, y), e.def.name, 22, Deco.CREAM, T, 1, 7); bar(Rect2(c - W * 0.5, y + 8, W, 11), v, g, Color("ff5a3a") if not e.immune else Color("b99aff"), Color("8a1a18")); y += 46.0
 func _enemy_bars(w: World) -> void:
 	for e in w.elist:
 		if e.dead or e.is_boss() or e.asleep: continue

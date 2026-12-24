@@ -26,7 +26,7 @@ func think(dt: float) -> void:
 	if _lung.length() > 0.5: global_position += _lung * dt; _lung *= exp(-dt * 5.0); global_position = Vector3(global_position.x, 0, global_position.z).limit_length(w.level.R - 5.0); global_position.y = w.level.height(global_position.x, global_position.z); return
 	if atk != "": vel *= exp(-dt * 6.0); speed_now = vel.length(); _face(tpos() - global_position, dt, 4.0); return
 	var l := walk_to(tpos(), float(def.speed) * (1.0 if phase == 1 else 1.2), dt, 3.4); cd -= dt
-	if cd <= 0.0: choose((["combo", "combo", "wave", "blink"] if l < 7.0 else ["blink", "spikes", "skulls", "dash", "needles"]) + (["wave", "combo"] if phase > 1 else []) + (["clock", "clock"] if phase > 2 else []))
+	if cd <= 0.0: choose((["combo", "combo", "wave", "blink"] if l < 7.0 else ["blink", "spikes", "skulls", "dash", "needles"]) + (["wave", "combo", "swords", "needle"] if phase > 1 else ["swords"]) + (["clock", "clock"] if phase > 2 else []))
 func breather() -> bool: return false # у него для этого яйца
 func _eggs() -> void:
 	eggs = []; var n := 2 + sets + (1 if Net.count() > 2 else 0); var a := randf() * TAU
@@ -47,6 +47,12 @@ func play(k: String, a: Array) -> void:
 		"blink":
 			busy(1.7); Vfx.burst("smoke", center(), Color("2a1f4a"), 1.8); Vfx.burst("magic", center(), vio, 1.8); Sfx.at("blink", center(), 5.0); if Net.is_host(): var h := hero_at(int(a[1])); var p := at_ground(h + Vector3(g.randf_range(-1, 1), 0, g.randf_range(-1, 1)).normalized() * 4.2); global_position = p; look_at_flat(h)
 			seq(0.2, func() -> void: _combo = 1.0; Vfx.burst("magic", center(), vio, 1.8); Vfx.warn(at_ground(global_position + fwd() * 2.0), 4.4, 0.6)); seq(0.8, func() -> void: Sfx.at("w_sword", center(), 5.0, 0.65); var p := at_ground(global_position + fwd() * 2.0); Vfx.ring(p, 5.0, vio, 0.35, 0, 2.6); w.foe_blast(p, 4.4, d * 1.1, {"push": 9.0, "tall": 4.0}))
+		"swords": # булатные мечи встают кольцом и летят по одному
+			busy(3.0); _cast = 2.2; var n := 8 + 4 * phase; var c := at_ground(tp); var o := g.randf() * TAU; Sfx.at("curse", center(), 4.0, 1.2)
+			for i in n: var an := o + i * TAU / n; var f := at_ground(c + Vector3(cos(an), 0, sin(an)) * 15.0) + Vector3(0, 1.2, 0); seq(0.2 + i * 0.05, func() -> void: Vfx.burst("magic", f, vio, 1.0)); seq(1.0 + i * 0.11, func() -> void: var q := hero_at(int(a[1])) + Vector3(0, 0.9, 0) - f; Sfx.at("w_throw", f, 0.0, 0.8); w.foe_shot(f, q.normalized() * 27.0, d * 0.65, vio, 0.9, {"life": 1.8}))
+		"needle": # игла: одна тонкая полоса через всю землю, бьёт страшно
+			busy(3.6); _cast = 3.0
+			for i in 3 + phase: seq(0.2 + i * 0.6, func() -> void: var h := hero_at(int(a[1])) + (w.me.velocity * 0.35 if i % 2 else Vector3.ZERO); var an := g.randf() * TAU; var dr := Vector3(-sin(an), 0, -cos(an)); ray(at_ground(h) - dr * 24.0, an, 48.0, 2.2, 0.8, d * 1.35, Color("f0e6ff")); seq(0.8, func() -> void: Sfx.at("zap", h, 4.0, 1.3)))
 		"spikes":
 			busy(2.2); _cast = 1.4; var dir := (tp - global_position); dir.y = 0; dir = dir.normalized(); var f0 := at_ground(global_position); var n := 5 if phase == 1 and not immune else 8
 			for r in n: for i in 9: var p := at_ground(f0 + dir.rotated(Vector3.UP, (r - (n - 1) * 0.5) * (0.3 if n == 5 else TAU / 8.0)) * (3.0 + i * 2.7)); seq(0.2 + i * 0.08, func() -> void: Vfx.warn(p, 1.25, 0.7, vio)); seq(0.9 + i * 0.08, func() -> void: _bone(p, d * 0.7))

@@ -30,7 +30,7 @@ const LOOK := {
 		"base": ["4a4a1e", "9a8636"], "path": ["5a4030", "a07c54"], "rock": ["5a4a3c", "b09878"], "sec": ["3a5a22", "7f9a3e"], "bch": 1, "pch": 0, "sch": 1, "wet": 0.0,
 		"g_low": "4a4a1c", "g_high": "b89a40", "g_alt": "e0cc88", "g_n": 1.25, "g_h": 1.35, "top_c": "c8b050", "top_a": 0.35, "fire_c": "ffb060", "wind": 1.6, "fl": "ff5a4a", "fx": ["p_soft", "fff0b0", 220, 0.05, Vector3(1.4, 0.2, 0.5), 0.9, 1.0]},
 	"rifei": {"top": "123a86", "mid": "5a92d8", "hor": "d8ecff", "ground": "2a3448", "ca": "8ea6c8", "cb": "ffffff", "clouds": 0.6, "stars": 0.0, "aurora": 0.0, "moon": 0.0, "mdir": Vector3(-0.55, 0.45, -0.7), "mcol": "ffffff",
-		"sun": "fff2dc", "sun_e": 2.3, "amb": "88a4d8", "amb_e": 1.05, "fog": "a8c0e0", "fog_d": 0.0034, "vfog": 0.0035, "valb": "d8e8ff", "rim": "a8d8ff", "exp": 0.98, "sat": 1.08,
+		"sun": "fff0d8", "sun_e": 1.75, "amb": "7c98cc", "amb_e": 0.8, "fog": "86a4cc", "fog_d": 0.0024, "vfog": 0.0018, "valb": "b8d0f0", "rim": "a8d8ff", "exp": 0.9, "sat": 1.08,
 		"base": ["3c4a34", "7d8a58"], "path": ["544a44", "9a8c7c"], "rock": ["39404e", "8791a2"], "sec": ["a8bcdc", "f2f7ff"], "bch": 1, "pch": 0, "sch": 4, "wet": 0.0, "srough": 0.7, "sparkle": 0.7,
 		"g_low": "2e4028", "g_high": "8a9a52", "g_alt": "c8d0a0", "g_n": 0.55, "g_h": 0.75, "top_c": "f0f6ff", "top_a": 0.75, "fire_c": "ffc070", "wind": 1.5, "fl": "a8c8ff", "fx": ["p_snow", "ffffff", 420, 0.06, Vector3(1.6, -1.3, 0.6), 0.8, 1.0]},
 	"luko": {"top": "0f4a7a", "mid": "3fa8b8", "hor": "ffd0a8", "ground": "1c3a40", "ca": "b88a9a", "cb": "ffe0c8", "clouds": 0.58, "stars": 0.0, "aurora": 0.0, "moon": 0.0, "mdir": Vector3(-0.7, 0.32, 0.55), "mcol": "ffe0b0",
@@ -613,7 +613,7 @@ func _grass() -> void:
 			if m.r > 0.3 + r1 * 0.35 or h < maxf(water_y - 0.05, lava_y + 0.9): continue
 			if biome in ["mines", "koschei"] and m.g > 0.4: continue
 			if n2.get_noise_2d(x * 1.4, z * 1.4) < -0.12 + (r1 - 0.5) * 0.3: continue
-			var s: float = (0.75 + r1 * 0.75) * look.g_h * 1.25; var co := cos(yw) * s; var si := sin(yw) * s; var row := PackedFloat32Array([co, 0, si, x, 0, s, 0, h - 0.03, -si, 0, co, z])
+			var s: float = (0.75 + r1 * 0.75) * look.g_h * 1.25 * (0.62 if desc.kind == "boss" else 1.0); var co := cos(yw) * s; var si := sin(yw) * s; var row := PackedFloat32Array([co, 0, si, x, 0, s, 0, h - 0.03, -si, 0, co, z])
 			if fl < 0.09: b1.append_array(row)
 			else: b0.append_array(row)
 		mx.lock(); out[ci] = [b0, b1]; mx.unlock())

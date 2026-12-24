@@ -28,7 +28,7 @@ func think(dt: float) -> void:
 	match _act:
 		"roam":
 			var q := global_position - tp; q.y = 0; var l := q.length(); want = (q.normalized().cross(Vector3.UP) * _side + q.normalized() * clampf((13.0 - l) * 0.18, -1.0, 1.0)).normalized(); _alt_to(0.9 + sin(w.time * 2.2) * 0.35, dt); sp *= 0.78
-			if cd <= 0.0 and atk == "": _side = -_side if randf() < 0.4 else _side; choose(["dive", "dive", "spit", "spikes", "charge"] + (["rain", "coil"] if phase > 1 else ["coil"]) + (["cage", "cage"] if phase > 2 else []))
+			if cd <= 0.0 and atk == "": _side = -_side if randf() < 0.4 else _side; choose(["dive", "dive", "spit", "spikes", "charge"] + (["rain", "coil", "shards", "breath"] if phase > 1 else ["coil", "breath"]) + (["cage", "cage"] if phase > 2 else []))
 		"charge": want = (_p - global_position).normalized() if _at < 0.25 else dirv; _alt_to(0.7, dt); sp *= 2.0; if _at > 1.25: _act = "roam"
 		"dive": _alt_to(-5.0, dt * 1.3); if alt < -3.6: hidden = true
 		"rise":
@@ -68,6 +68,13 @@ func play(k: String, a: Array) -> void:
 					var an := i * TAU / n
 					if absf(angle_difference(an, gap)) < 0.3 + 1.3 / rad: continue
 					var p := at_ground(c + Vector3(cos(an), 0, sin(an)) * rad); seq(0.3 + r * 0.6, func() -> void: Vfx.warn(p, 1.5, 0.95, Color("45e0a4"))); seq(1.25 + r * 0.6, func() -> void: _spike(p, d * 0.75))
+		"breath": # каменящий выдох веером, трижды
+			var n := 1 + phase; busy(1.0 + n * 0.95); _jaw = 1.0 + n * 0.95
+			for i in n: seq(i * 0.95, func() -> void: var c := at_ground(global_position); var q := hero_at(int(a[1])) - c; Sfx.at("inhale", c, 3.0, 1.2); cone(c, atan2(-q.x, -q.z), 0.36, 24.0, 0.85, d * 0.8, Color("45ffb0"), {"slow": 2.0, "fx": "frost", "once": 58}); seq(0.85, func() -> void: Sfx.at("breath", c, 5.0, 1.2)))
+		"shards": # самоцветы встают кругами от змея и рвутся наружу
+			busy(3.2); _jaw = 2.0; var c := at_ground(global_position); var o := g.randf(); Sfx.at("rumble", c, 6.0, 1.2)
+			for r in 6: var n := 7 + r * 4; for i in n: if (i + r) % 3 != 0: var an := (i + o) * TAU / n; var p := at_ground(c + Vector3(cos(an), 0, sin(an)) * (4.0 + r * 3.6)); seq(0.2 + r * 0.3, func() -> void: Vfx.warn(p, 1.5, 0.8, Color("45e0a4"))); seq(1.0 + r * 0.3, func() -> void: _spike(p, d * 0.7))
+			seq(2.6, func() -> void: w.wave(c, 30.0, 14.0, d * 0.55, Color("45e0a4")))
 		"rain":
 			busy(2.6); Sfx.at("roar", global_position, 4.0, 0.9)
 			for i in 16: seq(0.3 + i * 0.13, func() -> void: var p := at_ground(hero_at(int(a[1])) if i % 4 == 0 else tp + Vector3(g.randf_range(-13, 13), 0, g.randf_range(-13, 13))); Vfx.warn(p, 2.0, 1.0, Color("45e0a4")); w.foe_shot(p + Vector3(0, 24, 0), Vector3(0, -24, 0), 0.0, Color("45ffb0"), 1.1, {"life": 1.0, "ghost": 1, "trail": "puff"}); seq(1.0, func() -> void: _spike(p, d * 0.7)))

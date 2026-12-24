@@ -42,7 +42,7 @@ func think(dt: float) -> void:
 		var l := walk_to(tpos(), float(def.speed) * (1.0 if phase == 1 else 1.25), dt, 8.5); cd -= dt
 		if cd <= 0.0:
 			var near_l := ["bite", "tail", "breath", "gust"] if l < 9.0 else ["breath", "balls", "fly", "balls"]
-			choose(near_l + (["triple", "meteor"] if phase > 1 else []) + (["inferno", "inferno"] if phase > 2 else []))
+			choose(near_l + (["triple", "meteor", "elements"] if phase > 1 else ["stamp"]) + (["inferno", "inferno"] if phase > 2 else []))
 	global_position = Vector3(global_position.x, 0, global_position.z).limit_length(w.level.R - 6.0); global_position.y = w.level.height(global_position.x, global_position.z) + fly
 func mouth(i: int) -> Vector3: return (j["head_" + HN[i]] as Node3D).global_transform * Vector3(0, 0.0, -1.35)
 func play(k: String, a: Array) -> void:
@@ -63,6 +63,14 @@ func play(k: String, a: Array) -> void:
 			var i: int = hs[g.randi() % hs.size()]; var p := at_ground(tp); Vfx.warn(p, 2.8, 0.75); seq(0.45, func() -> void: _lunge_h = i; _lunge_t = 0.55; _p2 = p); seq(0.75, func() -> void: rock(p, HC[i], 1.2); Sfx.at("slam", p, 3.0); w.foe_blast(p, 2.8, d * 1.1, {"tall": 2.4, "push": 9.0}))
 		"tail":
 			busy(2.0); var p := at_ground(global_position); Vfx.warn(p, 9.0, 1.0); Sfx.at("creak", p, 3.0, 0.7); seq(0.75, func() -> void: _tail = 0.7; Sfx.at("swing", p, 6.0, 0.5)); seq(1.0, func() -> void: Vfx.ring(p, 10.0, Color("ffb347"), 0.4, 0, 2.4); Vfx.burst("dust", p, Color("8a6a5a"), 3.0); w.foe_blast(p, 9.0, d, {"tall": 1.5, "push": 15.0}); Game.shake_at(p, 0.7, 30.0))
+		"stamp": # топает, и по земле бегут три трещины огня
+			busy(2.6); var c := at_ground(global_position); var q := tp - c; q.y = 0; var b := atan2(-q.x, -q.z); Sfx.at("roar", center(), 4.0, 1.1)
+			for r in 2: seq(r * 0.9, func() -> void: for i in 3: ray(c, b + (i - 1) * 0.36 + (0.18 if r else 0.0), 32.0, 3.6, 1.0, d * 0.85, HC[i]); seq(1.0, func() -> void: Game.shake_at(c, 0.6, 36.0); Sfx.at("slam", c, 5.0, 0.7)))
+		"elements": # каждая голова бьёт своей стихией по-своему
+			busy(4.2); Sfx.at("roar", center(), 6.0, 0.9); _flap = 1.2; var c := at_ground(global_position)
+			if 0 in hs: for i in 8: seq(0.3 + i * 0.4, func() -> void: pound(at_ground(hero_at(int(a[1])) + Vector3(g.randf_range(-3, 3), 0, g.randf_range(-3, 3))), 2.6, 1.0, d * 0.7, "fire", HC[0], {"zone": "foe_fire", "burn": 1.0, "snd": "boom"}))
+			if 1 in hs: for i in 3: seq(0.6 + i * 1.1, func() -> void: for q in 4: ray(c, i * 0.4 + q * PI * 0.5, 34.0, 2.6, 0.9, d * 0.7, HC[1]); seq(0.9, func() -> void: Sfx.at("zap", c, 5.0, 0.8)))
+			if 2 in hs: for i in 6: seq(0.5 + i * 0.5, func() -> void: pound(at_ground(tp + Vector3(g.randf_range(-13, 13), 0, g.randf_range(-13, 13))), 3.2, 1.1, d * 0.6, "splash", HC[2], {"zone": "foe_rot", "stay": 5.0, "snd": "splash"}))
 		"gust":
 			busy(2.2); _flap = 2.0; Sfx.at("whirl", center(), 6.0); for i in 12: seq(0.4 + i * 0.12, func() -> void: var q := w.me.global_position - global_position; q.y = 0; if q.length() < 22.0 and w.me.ok(): w.me.velocity += q.normalized() * 5.2; Vfx.burst("dust", at_ground(global_position + fwd().rotated(Vector3.UP, randf_range(-0.8, 0.8)) * randf_range(4, 12)), Color("a8806a"), 1.6))
 			seq(1.7, func() -> void: w.wave(at_ground(global_position), 28.0, 14.0, d * 0.6, Color("ff8a4a")))

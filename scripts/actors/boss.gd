@@ -30,6 +30,36 @@ func ray(c: Vector3, an: float, ln: float, wd: float, t: float, d: float, col: C
 		var q := w.me.global_position - c; q.y = 0.0; var al := q.dot(dir)
 		if w.me.ok() and al > 0.0 and al < ln and absf(q.cross(dir).y) < wd * 0.5 + 0.25: w.me.hurt(d, c + dir * al, {"push": 8.0, "once": 41}))
 
+## Веер: расходящиеся полосы, потом удар по всему сектору.
+func cone(c: Vector3, an: float, half: float, ln: float, t: float, d: float, col: Color, o: Dictionary = {}) -> void:
+	var n := maxi(3, roundi(half * 2.0 / 0.27)); for i in n: var a := an + lerpf(-half, half, i / float(n - 1)) * 0.9; Vfx.warn_line(c, Vector3(-sin(a), 0, -cos(a)), ln, ln * half * 1.5 / n, t, Color("ff3b26"))
+	seq(t, func() -> void:
+		for i in 9: var a := an + randf_range(-half, half); Vfx.burst(String(o.get("fx", "puff")), at_ground(c + Vector3(-sin(a), 0, -cos(a)) * randf_range(3.0, ln)) + Vector3(0, 1.0, 0), col, 2.0)
+		var q := w.me.global_position - c; q.y = 0.0; if w.me.ok() and q.length() < ln and absf(angle_difference(atan2(-q.x, -q.z), an)) < half + 0.4 / maxf(q.length(), 1.0) and w.me.global_position.y - c.y < float(o.get("tall", 9.0)): w.me.hurt(d, c, o))
+## Нечто падает с неба или бьёт из-под земли в отмеченный круг.
+func pound(p: Vector3, r: float, t: float, d: float, fx: String, col: Color, o: Dictionary = {}) -> void:
+	Vfx.warn(p, r, t); if o.has("sky"): w.foe_shot(p + Vector3(5, 26, 2), Vector3(-5, -26, -2) / t, 0.0, col, r * 0.5, {"life": t, "ghost": 1, "trail": "puff"})
+	seq(t, func() -> void:
+		Vfx.burst(fx, p + Vector3(0, 0.3, 0), col, r * 0.75); Vfx.ring(p, r * 1.15, col, 0.35); Sfx.at(String(o.get("snd", "slam")), p, -5.0, randf_range(0.95, 1.25)); w.foe_blast(p, r, d, o); if o.has("zone"): w.add_zone(o.zone, p, r, float(o.get("stay", 3.5)), 0, d * 0.25, 0))
+## Земля помогает хозяину: со второй ступени раз в несколько секунд бьёт сама местность.
+func env(a: Array) -> void:
+	var g := RandomNumberGenerator.new(); g.seed = int(a[2]); var d := dmg() * 0.62; var ph := phase
+	var spots := func(n: int, gap: float, f: Callable) -> void:
+		for i in n: seq(i * gap, func() -> void: f.call(at_ground(hero_at(int(a[1])) + Vector3(g.randf_range(-2, 2), 0, g.randf_range(-2, 2)) if i % 3 == 0 else Vector3(g.randf_range(-26, 26), 0, g.randf_range(-26, 26)))))
+	match String(w.desc.biome):
+		"steppe": for i in ph - 1: var an := g.randf() * TAU; var p := at_ground(Vector3(cos(an), 0, sin(an)) * 34.0); Hazard.make(w, "twister", p, (hero_at(int(a[1])) - p).normalized() * 7.5, 2.3, 9.0, d, Color("d8c890"), {"curl": g.randf_range(-0.12, 0.12)})
+		"luko": for i in ph - 1: seq(i * 2.2, func() -> void: var an := g.randf() * TAU; var f := Vector3(cos(an), 0, sin(an)); Hazard.make(w, "tide", at_ground(-f * 36.0), f * 11.0, 1.0, 7.0, d, Color("4fb0d8"), {"gap": g.randf_range(-13, 13), "gw": 7.0}))
+		"swamp": spots.call(3 + ph * 2, 0.25, func(p: Vector3) -> void: pound(p, 2.6, 1.2, d, "splash", Color("9be24a"), {"zone": "foe_rot", "snd": "splash"}))
+		"mines": spots.call(4 + ph * 2, 0.2, func(p: Vector3) -> void: pound(p, 2.2, 1.15, d, "chip", Color("45e0a4"), {"sky": 1, "snd": "root"}))
+		"rifei": spots.call(4 + ph * 2, 0.22, func(p: Vector3) -> void: pound(p, 2.7, 1.25, d, "frost", Color("cfe8ff"), {"sky": 1, "slow": 1.5}))
+		"burnt": spots.call(3 + ph * 2, 0.25, func(p: Vector3) -> void: pound(p, 2.5, 1.15, d, "fire", Color("ff6a1e"), {"zone": "foe_fire", "burn": 1.0, "snd": "boom"}))
+		"nav": spots.call(5 + ph * 2, 0.16, func(p: Vector3) -> void: pound(p, 2.0, 1.0, d, "rise", Color("7dffa0"), {"slow": 1.8, "snd": "root"}))
+		_: spots.call(4 + ph * 2, 0.2, func(p: Vector3) -> void: pound(p, 2.2, 1.1, d, "magic", Color("b26bff"), {"snd": "root"}))
+var _env_t := 8.0
+## Шаг на двух ногах: общий для человекоподобных вожаков.
+func gait(ph: float, a: float, crouch: float = 0.0, st: float = 0.6) -> void:
+	var q := sin(ph); rig.s("thigh_l", q * st * a + 0.06 + 0.6 * crouch); rig.s("thigh_r", -q * st * a + 0.06 + 0.6 * crouch); rig.s("shin_l", -maxf(cos(ph), 0.0) * 0.9 * a - 0.1 - 1.1 * crouch); rig.s("shin_r", -maxf(-cos(ph), 0.0) * 0.9 * a - 0.1 - 1.1 * crouch); rig.s("foot_l", 0.5 * crouch); rig.s("foot_r", 0.5 * crouch)
+
 func build() -> void:
 	super.build(); st_t = intro; rage = (1.25 if int(w.desc.heat) >= 5 else 1.0) * (1.0 + 0.07 * (Net.count() - 1)); bound = 14.0; yaw = 0.0; var c := w.level.at(Vector2.ZERO); look_at_flat(w.me.global_position)
 	Game.ui.banner(def.name, def.sub); Sfx.play("boss", 0.0); w.later(0.4, func() -> void: Game.shake_at(c, 0.8, 80.0)); Sfx.heat = 1.0
@@ -68,23 +98,25 @@ func _brain(dt: float) -> void:
 	if _im > 0.0: _im -= dt; if _im <= 0.0: immune = false
 	if state == "spawn" or target == null: return
 	_add_t -= dt; if _add_t <= 0.0: _add_t = 27.0 - 4.0 * phase; adds(phase + Net.count())
+	if phase > 1: _env_t -= dt; if _env_t <= 0.0: _env_t = 13.0 - 2.5 * phase; Net.ev("h_atk", [id, "env", _args()])
 	think(dt)
 func think(_dt: float) -> void: pass
 func attack(k: String, a: Array) -> void:
 	if k == "phase": phase = a[0]; Game.ui.banner("", ("%s в ярости" if phase == 2 else "%s бьётся насмерть") % def.name); w.wave(at_ground(global_position), 30.0, 12.0, dmg() * 0.6, def.blood); Sfx.at("roar", center(), 6.0, 0.85); Vfx.ring(global_position, 18.0, def.blood, 1.2); Game.shake_at(center(), 0.9, 60.0)
 	elif k == "cancel": pass
+	elif k == "env": env(a)
 	else: play(k, a)
 func play(_k: String, _a: Array) -> void: pass
 ## Выбрать удар, не повторяя прошлый.
 func choose(l: Array) -> void:
 	var o := l.filter(func(x: String) -> bool: return x != last); if o.is_empty(): o = l
 	last = o[randi() % o.size()]; Net.ev("h_atk", [id, last, _args()])
-func busy(t: float) -> void: rest_t = t / (rage * [1.0, 1.15, 1.28][clampi(phase, 1, 3) - 1]); atk = "x"; wind = 0.0; wind_t = 99.0
+func busy(t: float) -> void: rest_t = t / (rage * [1.08, 1.25, 1.42][clampi(phase, 1, 3) - 1]); atk = "x"; wind = 0.0; wind_t = 99.0
 func _run_attack(dt: float) -> void: if atk != "": wind += dt; if wind >= rest_t: atk = ""; cd = randf_range(0.7, 1.3) / rage * [1.0, 0.7, 0.55][clampi(phase, 1, 3) - 1]; if randf() < [0.0, 0.3, 0.5][clampi(phase, 1, 3) - 1]: cd = 0.05
 func at_ground(p: Vector3) -> Vector3: p = Vector3(p.x, 0, p.z).limit_length(w.level.R - 8.0); p.y = w.level.height(p.x, p.z); return p
 func seq(t: float, f: Callable) -> void: w.later(t, func() -> void: if not dead: f.call())
 func die(dir: Vector3) -> void:
-	dead = true; knock = Vector3.ZERO; vy = 0.0; _dir = dir; Sfx.at("roar", center(), 6.0, 0.7); Sfx.heat = 0.0; w.waves.clear()
+	dead = true; knock = Vector3.ZERO; vy = 0.0; _dir = dir; Sfx.at("roar", center(), 6.0, 0.7); Sfx.heat = 0.0; w.waves.clear(); get_tree().call_group("hazard", "fade")
 	for i in 9: w.later(i * 0.22, func() -> void: var c := part_pos(randi() % parts.size()) if is_instance_valid(self) and not gone else global_position; Vfx.explosion(c, randf_range(2.5, 5.0), def.blood); Sfx.at("boom", c, 0.0, randf_range(0.8, 1.2)))
 	Game.slow(0.25, 1.1)
 var _dir := Vector3.ZERO

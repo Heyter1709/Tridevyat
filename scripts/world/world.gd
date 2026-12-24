@@ -285,6 +285,10 @@ func spawn_enemy(a: Array) -> Enemy:
 		"poloz": e = BossPoloz.new()
 		"gorynych": e = BossGorynych.new()
 		"koschei": e = BossKoschei.new()
+		"solovey": e = BossSolovey.new()
+		"liho": e = BossLiho.new()
+		"chudo": e = BossChudo.new()
+		"viy": e = BossViy.new()
 		_: e = Enemy.new()
 	e.w = self; e.id = id; e.type = type; e.elite = String(a[3]); e.big = float(a[4]); e.max_hp = float(a[5]); e.hp = e.max_hp; e.dmg_mult = float(a[6]); e.flags = int(a[7]) if a.size() > 7 else 0; add_child(e); e.global_position = a[2]; e.build(); enemies[id] = e; elist.append(e)
 	if Data.BOSSES.has(type): boss = e
@@ -316,7 +320,8 @@ func haven(p: Vector3) -> bool:
 func _died(e: Enemy, by: int, dir: Vector3, xp: int, gold: int) -> void:
 	if e.dead: return
 	e.die(dir); enemies.erase(e.id)
-	if e == boss: boss = null
+	if e == boss:
+		boss = null; for x in elist: if x.is_boss() and not x.dead: boss = x; Game.ui.hud.set_boss(x)
 	if e.def.ai != "static": Game.run.kills = int(Game.run.get("kills", 0)) + 1
 	if moon > 0.0: gold *= 2
 	if xp > 0 or gold > 0: me.gain(xp, 0, e.center())

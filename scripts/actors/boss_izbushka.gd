@@ -26,8 +26,8 @@ func think(dt: float) -> void:
 	if atk != "": vel *= exp(-dt * 6.0); speed_now = vel.length(); return
 	var l := walk_to(tpos(), float(def.speed) * (1.0 if phase == 1 else 1.3), dt, 6.0); cd -= dt
 	if cd <= 0.0:
-		if l < 7.5: choose(["stomp", "stomp", "door", "leap"] + (["spin"] if phase > 1 else []) + (["firering", "firering"] if phase > 2 else []))
-		else: choose(["leap", "mortar", "kick", "door"] + (["spin", "mortar"] if phase > 1 else []) + (["firering", "firering"] if phase > 2 else []))
+		if l < 7.5: choose(["stomp", "stomp", "door", "leap", "eggs"] + (["spin", "yaga"] if phase > 1 else []) + (["firering", "firering"] if phase > 2 else []))
+		else: choose(["leap", "mortar", "kick", "eggs"] + (["spin", "yaga", "yaga"] if phase > 1 else []) + (["firering", "firering"] if phase > 2 else []))
 func play(k: String, a: Array) -> void:
 	var tp: Vector3 = a[0]; var d := dmg()
 	match k:
@@ -55,6 +55,16 @@ func play(k: String, a: Array) -> void:
 				if absf(angle_difference(an, gap)) < 0.42: continue
 				var p := at_ground(c + Vector3(cos(an), 0, sin(an)) * 9.0); Vfx.warn(p, 1.9, 1.0); seq(1.0, func() -> void: Vfx.explosion(p, 1.8, Color("ff7a26"), false); w.foe_blast(p, 1.9, d * 0.6, {"burn": 1.0}); w.add_zone("foe_fire", p, 1.9, 5.5, 0, d * 0.25, 0))
 			for i in 7: seq(1.5 + i * 0.42, func() -> void: var p := at_ground(hero_at(int(a[1])) if i % 2 == 0 else c + Vector3(g.randf_range(-6, 6), 0, g.randf_range(-6, 6))); Vfx.warn(p, 2.5, 0.95); seq(0.95, func() -> void: Vfx.explosion(p, 2.6, Color("ff7a26"), false); Sfx.at("boom", p, -4.0, 1.2); w.foe_blast(p, 2.5, d * 0.8, {"burn": 1.0})))
+		"eggs": # несёт яйца: через три секунды каждое рвётся, успейте уйти
+			busy(2.4); _squash = 1.0; var g := RandomNumberGenerator.new(); g.seed = int(a[2]); Sfx.at("rooster", center(), 5.0, 0.8)
+			for i in 4 + 2 * phase: seq(0.3 + i * 0.2, func() -> void:
+				var p := at_ground((hero_at(int(a[1])) if i % 3 == 0 else tp) + Vector3(g.randf_range(-7, 7), 0, g.randf_range(-7, 7))); var m := MeshInstance3D.new(); m.mesh = Models.mesh_of("p_rock_c"); m.material_override = w.level.prop_mat; w.add_child(m); m.global_position = global_position + Vector3(0, 3.0, 0); m.scale = Vector3(1.3, 1.9, 1.3); var t := m.create_tween(); t.tween_property(m, "global_position", p, 0.45); t.tween_interval(2.15); t.tween_callback(m.queue_free)
+				seq(1.4, func() -> void: Vfx.warn(p, 4.2, 1.2)); seq(2.6, func() -> void: Vfx.explosion(p, 4.2, Color("ffb347")); Sfx.at("boom", p, 1.0, 1.1); w.foe_blast(p, 4.2, d, {"burn": 1.0, "push": 9.0}); w.add_zone("foe_fire", p, 2.2, 3.5, 0, d * 0.22, 0)))
+		"yaga": # хозяйка пролетает в ступе и метёт полосами огня
+			busy(3.6); var c := at_ground(tp); var b0 := float(a[2]) * 0.01; Sfx.at("wail", center(), 7.0, 0.7); Game.ui.hud.word(center() + Vector3(0, 3.5, 0), "Фу-фу-фу!", Color("ffb347"))
+			for i in 2 + phase: seq(0.2 + i * 0.75, func() -> void:
+				var dr := Vector3(cos(b0 + i * 1.3), 0, sin(b0 + i * 1.3)); var o := at_ground(hero_at(int(a[1])) if i % 2 else c) - dr * 17.0; ray(o, atan2(-dr.x, -dr.z), 34.0, 4.0, 1.0, d * 0.9, Color("ff7a26"))
+				var f := w.foe_shot(o + Vector3(0, 6.0, 0), dr * 30.0, 0.0, Color("ffb347"), 2.2, {"life": 1.2, "ghost": 1, "trail": "fire"}); f.r = 0.0; seq(1.0, func() -> void: for q in 5: w.add_zone("foe_fire", at_ground(o + dr * (4.0 + q * 6.5)), 1.8, 3.0, 0, d * 0.2, 0)))
 		"door":
 			busy(3.6); _door = 3.4; Sfx.at("creak", center(), 4.0, 0.7); seq(0.5, func() -> void: Sfx.at("growl", center(), 0.0, 1.5))
 			if Net.is_host(): for i in 3 + phase + Net.count(): seq(0.6 + i * 0.25, func() -> void: if w.elist.size() < 26: w.spawn("zlyden", at_ground(global_position + fwd() * 3.5 + Vector3(randf_range(-1.5, 1.5), 0, randf_range(-1.5, 1.5)))))
