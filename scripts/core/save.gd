@@ -46,6 +46,7 @@ func save() -> void:
 ## Общее древо сменилось древами героев: угли за него возвращаются, а память рода даёт каждому герою очки сразу.
 func _migrate() -> void:
 	if int(p.v) >= 2: return
+	var u := DirAccess.open("user://"); var n := path().get_file(); if u and u.file_exists(n): u.copy("user://" + n, "user://" + n.replace(".json", "_v1.json")) # старое сохранение остаётся рядом
 	var back := 0; for id: String in p.tree: back += int(Data.OLD_TREE.get(id, 0))
 	p.embers = int(p.embers) + back; p.legacy = clampi((p.tree as Array).size() / 3, 0, 8); p.back = back; p.tree = ["root"]; p.v = 2
 func spend(n: int) -> bool:

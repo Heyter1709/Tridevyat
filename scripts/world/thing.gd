@@ -210,7 +210,9 @@ func use() -> void:
 			_burst()
 		"trophy":
 			if not _clear(): _no("Стража ещё жива"); return
-			_used(); Sfx.play("chest"); _prize = {"coin": 7, "gold": roundi(30 * (1.0 + d * 0.22)), "item": [Data.roll_item(st.luck() + 0.6, st.rng)]}
+			_used(); Sfx.play("chest"); _prize = {"coin": 7, "gold": roundi(30 * (1.0 + d * 0.22))}
+			if st.rng.randf() < 0.35 + 0.25 * st.dry: st.dry = 0; _prize.item = [Data.roll_item(st.luck() + 0.6, st.rng)] # пустые короба подряд копят удачу
+			else: st.dry += 1; _prize.gold = roundi(float(_prize.gold) * 1.5)
 			if st.rng.randf() < 0.35: _prize.weapon = [_wp(1.0)]
 			if st.rng.randf() < 0.3: _prize.potion = 1
 			_burst()

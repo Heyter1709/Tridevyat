@@ -146,7 +146,8 @@ func _hints(w: World, me: Player, st: RunState, s: Vector2, fight: bool) -> void
 			["potion", fight and st.hp < st.max_hp() * 0.5 and st.potions > 0, "Здоровья мало. %s: выпить зелье" % L.call("potion")],
 			["loot", fight and w.loots.size() > 0, "Гроши сами летят к вам вблизи. Обереги и оружие берут клавишей %s" % L.call("use")],
 			["map", fight and w.time > 14.0, "%s: карта земли. На ней видны найденные места" % L.call("map")],
-			["portal", fight and w.portal_open, "Дело сделано. Откройте сундуки и идите во Врата"]]
+			["rest", w.desc.kind == "rest", "Привал: нечисти хода нет. Торгуйтесь, лечитесь, меняйте древо, а как будете готовы, идите во Врата"],
+			["portal", fight and w.portal_open and w.desc.kind != "rest", "Дело сделано. Откройте сундуки и идите во Врата"]]
 		for q: Array in all:
 			if q[1] and q[0] not in Save.p.hints: hint = q[2]; hint_end = t + 8.0; (Save.p.hints as Array).append(q[0]); break
 	elif t > hint_end: hint = ""

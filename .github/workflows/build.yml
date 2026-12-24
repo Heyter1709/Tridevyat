@@ -1,0 +1,56 @@
+# Собирает игру для Windows и выкладывает архив в раздел Releases.
+name: Сборка игры
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build
+  cancel-in-progress: true
+env:
+  GODOT: 4.8-stable
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Godot и шаблоны сборки
+        run: |
+          set -e
+          U=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -fsSL --retry 4 -o /tmp/g.zip $U/Godot_v${GODOT}_linux.x86_64.zip
+          curl -fsSL --retry 4 -o /tmp/t.tpz $U/Godot_v${GODOT}_export_templates.tpz
+          unzip -q /tmp/g.zip -d /tmp/godot && mv /tmp/godot/Godot_v${GODOT}_linux.x86_64 /tmp/godot/godot && chmod +x /tmp/godot/godot
+          D=$HOME/.local/share/godot/export_templates/${GODOT/-/.}
+          mkdir -p "$D" && unzip -q -j /tmp/t.tpz 'templates/windows_*x86_64*' 'templates/version.txt' -d "$D" && ls "$D"
+      - name: Загрузка моделей, картинок и звуков в проект
+        run: |
+          timeout 1500 /tmp/godot/godot --headless --path . --import 2>&1 | tail -n 40
+          test -d .godot/imported
+      - name: Сборка
+        run: |
+          mkdir -p build
+          timeout 900 /tmp/godot/godot --headless --path . --export-release Windows build/Tridevyat.exe 2>&1 | tee /tmp/export.log | tail -n 40
+          ! grep -E 'SCRIPT ERROR|Parse Error' /tmp/export.log
+          test $(stat -c %s build/Tridevyat.exe) -gt 50000000
+          test $(stat -c %s build/Tridevyat.pck) -gt 50000000
+      - name: Архив
+        run: |
+          python3 - <<'PY'
+          import zipfile, re, os
+          v = re.search(r'config/version="([^"]+)"', open('project.godot', encoding='utf-8').read()).group(1)
+          z = zipfile.ZipFile('Tridevyat-windows.zip', 'w', zipfile.ZIP_DEFLATED, compresslevel=6)
+          for a, b in (('build/Tridevyat.exe', 'Tridevyat.exe'), ('build/Tridevyat.pck', 'Tridevyat.pck'), ('ПРОЧТИ.md', 'ПРОЧТИ.md'), ('ЗВУКИ.md', 'ЗВУКИ.md')): z.write(a, 'Tridevyat/' + b)
+          z.close(); open(os.environ['GITHUB_ENV'], 'a').write('VER=%s\n' % v); print(v, os.path.getsize('Tridevyat-windows.zip'))
+          PY
+      - name: Выкладка
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T=v$VER
+          if gh release view $T > /dev/null 2>&1; then gh release upload $T Tridevyat-windows.zip --clobber
+          else gh release create $T Tridevyat-windows.zip --target "$GITHUB_SHA" --title "Тридевять $VER" --notes-file docs/НОВОЕ.md; fi

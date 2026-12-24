@@ -69,6 +69,9 @@ func go() -> void:
 	ready_go = true
 	if me: me.active = true
 	if director: director.begin()
+	if desc.kind == "rest": # с привала уходят, когда захотят: врата открыты сразу
+		portal_open = true
+		for th in things: if th.kind == "portal": th.open()
 	if desc.kind != "hub" and me: later(2.2, func() -> void: me.talk("boss" if desc.kind == "boss" else "start", 1.0 / Net.count()))
 
 func _roster() -> void:

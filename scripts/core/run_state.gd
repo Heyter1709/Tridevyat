@@ -13,6 +13,7 @@ var boons := {}
 var gold := 0
 var xp := 0
 var level := 1
+var dry := 0                  ## коробов подряд без оберега
 var gifts := 0                ## сколько даров ещё не выбрано
 var rerolls := 0
 var potions := 1

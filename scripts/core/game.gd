@@ -99,6 +99,9 @@ func _link(s: String) -> void:
 func _go() -> void:
 	if world == null: return
 	state = "hub" if _desc.kind == "hub" else "stage"; ui.hide_loading(); world.go(); Sfx.place(_desc.biome); Sfx.music(Data.BIOMES[_desc.biome].music if _desc.kind != "boss" else "boss"); Sfx.heat = 0.0
+	if state == "hub" and Save.p.has("back"):
+		var bk := int(Save.p.back); Save.p.erase("back"); Save.save()
+		if bk > 0: ui.queue.append(func() -> void: ui.notice("Древо рода сменилось древами героев: теперь у каждого своё, на 97 узлов.\nУгли за старое древо вернулись: %d. На память о нём у каждого героя уже есть очков: %d." % [bk, int(Save.p.legacy)]))
 	if state == "stage" and _desc.get("first", false): Save.p.runs = int(Save.p.runs) + 1; Save.save()
 
 func _process(dt: float) -> void:
