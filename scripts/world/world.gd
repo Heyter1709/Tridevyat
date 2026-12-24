@@ -56,7 +56,7 @@ func _warm() -> void:
 	for k: String in Data.ENEMIES: l.append(["m", Data.ENEMIES[k].model]); l.append(["s", "a_" + k]); l.append(["s", "die_" + k])
 	for k: String in Data.WEAPONS: l.append(["m", String(Data.WEAPONS[k].get("model", "w_" + k))]); l.append(["s", "w_" + String(Data.WEAPONS[k].sfx)])
 	for k: String in ["hit", "crit", "kill", "coin", "step", "step_snow", "step_water", "spawn", "chest", "pop", "boom", "hurt", "dash", "wind", "found", "deed"]: l.append(["s", k])
-	if desc.kind == "boss": l.append(["m", "boss_" + String(Data.BIOMES[desc.biome].boss)])
+	if desc.kind == "boss": for k: String in desc.get("bosses", []): l.append(["m", "boss_" + k])
 	for q: Array in l:
 		if _warmed.has(q[1]): continue
 		_warmed[q[1]] = true

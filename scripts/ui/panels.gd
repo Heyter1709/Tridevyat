@@ -170,7 +170,8 @@ static func vote(ui: Ui, opts: Array) -> void:
 			c = card("it_lapti", "На Заставу", "уйти с добычей", "Все найденные угли ваши. Если погаснете в пути, пропадёт треть.", Color("8fe0ff"), pick, Vector2(250, 420), "Угли: %d" % int(Game.run.get("embers", 0)))
 		else:
 			var b: Dictionary = Data.BIOMES[o.biome]; var ob: Dictionary = Data.OBJECTIVES[o.objective]; var boss: bool = o.kind == "boss"; var om: Dictionary = Data.OMENS.get(String(o.get("omen", "")), {})
-			c = card("it_needle" if boss else ob.icon, Data.BOSSES[b.boss].name if boss else ob.name, b.name, "Вожак ждёт. Подготовьтесь." if boss else ob.text + ".", Color("ff8a6a") if boss else Deco.GOLD, pick, Vector2(300, 420), "Добыча вожака" if boss else "Награда: " + String(Data.REWARDS[o.reward].name).to_lower())
+			var who := ", ".join((o.get("bosses", [b.boss]) as Array).map(func(k: String) -> String: return Data.BOSSES[k].name)); var land := String(b.name) + ("" if boss or String(o.get("relief", "")) == "" else " · " + String(Level.RELIEF_NAME.get(o.relief, "")))
+			c = card("it_needle" if boss else ob.icon, who if boss else ob.name, land, ("Вожак ждёт. Подготовьтесь." if (o.get("bosses", []) as Array).size() < 2 else "Они выйдут вместе.") if boss else ob.text + ".", Color("ff8a6a") if boss else Deco.GOLD, pick, Vector2(300, 420), "Добыча вожака" if boss else "Награда: " + String(Data.REWARDS[o.reward].name).to_lower())
 			if not om.is_empty():
 				var box := c.get_child(0) as VBoxContainer; var h := Deco.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.mouse_filter = Control.MOUSE_FILTER_IGNORE; h.add_child(Deco.pic(om.icon, 40)); h.add_child(Deco.label(om.name, 20, om.col, Deco.bold())); box.add_child(h); box.move_child(h, 4); var tx := Deco.wrap(om.text, 17, om.col, 268, 1); box.add_child(tx); box.move_child(tx, 5)
 				for x: Control in [h, h.get_child(0), h.get_child(1), tx]: x.mouse_filter = Control.MOUSE_FILTER_IGNORE

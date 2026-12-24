@@ -34,7 +34,11 @@ func _go() -> void:
 		Game.enter_hub()
 		while Net.players.size() < need or Game.state != "hub": await get_tree().create_timer(0.3).timeout
 		await get_tree().create_timer(2.0).timeout
-	Game.run = {}; var dp := int(arg("--depth", "0")); var d := Game._stage_desc(dp, int(arg("--seed", "12345")), arg("--obj", "slay"), arg("--rew", "item"), int(arg("--heat", "0")))
+	Game.run = {}; var dp := int(arg("--depth", "0")); var d := Game._stage_desc(dp, int(arg("--seed", "12345")), arg("--obj", "slay"), arg("--rew", "item"), int(arg("--heat", "0")), arg("--biome", ""))
+	if a.has("--relief"): d.relief = arg("--relief")
+	if a.has("--boss"): d.bosses = Array(arg("--boss").split("+")); d.kind = "boss"; d.objective = "boss"
+	if a.has("--rest"): Game.run = {"depth": dp, "heat": 0, "num": dp}; Game._desc = d; d = Game._rest_desc()
+	Game._plan = [0, 1, 2, "r", 3, 4, 5, "r", 6, 7, 8, "r", 9, 10, "r", 11, 12]; d.step = Game._plan.find(dp); d.num = dp
 	if dp > 0: Game.me = RunState.new(); Game.me.setup(Save.p.cls); Game.run = {"on": true, "t": 0.0, "ct": float(arg("--ct", str(dp * 300.0 / 0.917))), "kills": 0, "embers": 0, "heat": int(d.heat), "bosses": dp / 3}; if not a.has("--bare"): _gear(dp)
 	Game.load_level(d)
 ## Снаряжение, похожее на то, с чем игрок приходит на эту глубину.

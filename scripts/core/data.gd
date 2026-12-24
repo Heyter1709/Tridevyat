@@ -230,9 +230,23 @@ const BIOMES := {
 		"enemies": {"zharnik": 8, "volkolak": 7, "strelec": 6, "penek": 3.5, "anchutka": 5, "upyr": 5, "zmeenysh": 4, "vorozheya": 1.8}},
 	"koschei": {"name": "Кощеево Царство", "boss": "koschei", "sub": "За Калиновым мостом нет утра", "music": "koschei",
 		"enemies": {"mara": 8, "strelec": 8, "volkolak": 6, "rudokop": 2.5, "upyr": 7, "zharnik": 3, "kikimora": 3, "voevoda": 3.5, "vorozheya": 2.2, "zmeenysh": 1.5}},
+	"steppe": {"name": "Ковыльная Степь", "boss": "solovey", "sub": "Здесь ветер свистит чужим голосом", "music": "steppe", "beast": "volkolak",
+		"enemies": {"zlyden": 8, "volkolak": 6, "strelec": 6, "upyr": 6, "anchutka": 4, "kikimora": 3, "penek": 2, "vorozheya": 1.5}},
+	"rifei": {"name": "Рифейские Горы", "boss": "liho", "sub": "За перевалом спит великан, и лучше бы ему не просыпаться", "music": "rifei", "beast": "kamenets",
+		"enemies": {"volkolak": 8, "rudokop": 5, "strelec": 6, "mara": 5, "kamenets": 4, "zlyden": 6, "anchutka": 4, "vorozheya": 1.8}},
+	"luko": {"name": "Лукоморье", "boss": "chudo", "sub": "Дуб зелёный стоит, а кот ушёл. И не зря", "music": "luko", "beast": "vodyanoy",
+		"enemies": {"vodyanoy": 6, "kikimora": 7, "upyr": 7, "anchutka": 5, "strelec": 5, "penek": 3.5, "zmeenysh": 3.5, "vorozheya": 2}},
+	"nav": {"name": "Навь", "boss": "viy", "sub": "Сюда приходят те, кого никто не помнит", "music": "nav", "beast": "voevoda",
+		"enemies": {"mara": 8, "upyr": 8, "voevoda": 3, "strelec": 6, "vorozheya": 3, "volkolak": 5, "kikimora": 4, "zlyden": 5}},
 	"hub": {"name": "Застава", "boss": "", "sub": "Последний огонь по эту сторону", "music": "hub", "enemies": {}},
 }
-const BIOME_ORDER := ["swamp", "mines", "burnt", "koschei"]
+## Царства похода по порядку: в каждом выпадает одна из местностей. Земли считаются подряд, вожак последний в царстве.
+const ACTS := [["swamp", "steppe"], ["mines", "rifei"], ["burnt", "luko"], ["nav"], ["koschei"]]
+const ACT_OF := [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4]
+const BOSS_AT := [2, 5, 8, 10, 12]
+const WILD := ["swamp", "steppe", "mines", "rifei", "burnt", "luko", "nav", "koschei"]
+static func act_of(d: int) -> int: return ACT_OF[clampi(d, 0, 12)]
+static func boss_land(d: int) -> bool: return d in BOSS_AT
 const OBJECTIVES := {
 	"slay": {"name": "Разорить станы", "text": "Перебейте нечисть в трёх станах", "icon": "it_axe"},
 	"hearts": {"name": "Чёрные сердца", "text": "Найдите и разбейте три чёрных сердца", "icon": "it_doll"},
@@ -301,10 +315,11 @@ const PAINTS := [
 ]
 ## Как можно выйти с Заставы. len 0: пока держитесь.
 const MODES := {
-	"path": {"name": "Дорога за тридевять", "icon": "it_needle", "len": 12, "text": "Четыре царства, восемь вылазок, четыре вожака. Полный поход, больше часа."},
+	"path": {"name": "Дорога за тридевять", "icon": "it_needle", "len": 13, "text": "Пять царств, восемь вылазок, пять вожаков и перекрёстки между ними. Полный поход, больше часа."},
 	"short": {"name": "Вылазка", "icon": "it_lapti", "len": 3, "text": "Две вылазки и вожак в случайном царстве. Снаряжение под стать земле. Минут двадцать пять."},
 	"arena": {"name": "Ночь без рассвета", "icon": "it_hourglass", "len": 0, "text": "Натиск за натиском. После каждых пяти решайте: дальше или домой с добычей."},
-	"bosses": {"name": "Охота на вожаков", "icon": "it_tooth", "len": 4, "text": "Четыре вожака подряд. Перед первым вас снарядят, между ними только добыча."},
+	"bosses": {"name": "Охота на вожаков", "icon": "it_tooth", "len": 5, "text": "Пять вожаков подряд. Перед первым вас снарядят, между ними только добыча."},
+	"endless": {"name": "Без конца и края", "icon": "it_carpet", "len": 0, "text": "Случайные царства без последней земли. Лихо только растёт, вожаки выходят парами, потом стаей. Уйти можно на любой развилке."},
 	"daily": {"name": "Дорога дня", "icon": "it_sun", "len": 6, "text": "Одна и та же для всех, меняется каждый день. Шесть земель, на каждой примета. Первая победа дня: 60 углей."},
 }
 ## Приметы земли: меняют правила одной вылазки.

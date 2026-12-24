@@ -75,10 +75,11 @@ func _load(d: Dictionary) -> void:
 	_free_world(); await get_tree().process_frame
 	if d.kind == "hub": me = RunState.new(); me.setup(Save.p.cls); run = {}
 	elif d.get("first", false) or not run.get("on", false):
-		me = RunState.new(); me.setup(Save.p.cls); run = {"on": true, "t": 0.0, "kills": 0, "embers": 0, "heat": int(d.heat), "players": int(d.players), "ct": int(d.depth) * 300.0 / 0.917, "bosses": 0, "mode": String(d.get("mode", "path")), "len": int(d.get("len", 12)), "waves": 0}
+		me = RunState.new(); me.setup(Save.p.cls); run = {"on": true, "t": 0.0, "kills": 0, "embers": 0, "heat": int(d.heat), "players": int(d.players), "ct": int(d.depth) * 300.0 / 0.917, "bosses": 0, "mode": String(d.get("mode", "path")), "len": int(d.get("len", 13)), "waves": 0}
 		me.prep(int(d.depth), {"bosses": 1, "arena": 0}.get(run.mode, 0))
-	elif String(run.get("mode", "")) == "bosses": me.grow(3); for q: Dictionary in me.weapons: q.r = mini(int(q.r) + 1, 3)
-	run.depth = int(d.depth); run.num = int(d.get("num", int(d.depth))); me.barrier = me.max_barrier()
+	elif String(run.get("mode", "")) == "bosses" and d.kind == "boss": me.grow(3); for q: Dictionary in me.weapons: q.r = mini(int(q.r) + 1, 3)
+	run.depth = int(d.depth); run.num = int(d.get("num", int(d.depth))); run.step = int(d.get("step", 0)); if d.has("len"): run.len = int(d.len); run.mode = String(d.get("mode", "path")) 
+	me.barrier = me.max_barrier()
 	var w := World.new(); world = w; root.add_child(w); await w.build(d, ui.set_loading)
 	if world != w: return
 	Net.req("loaded")
@@ -114,45 +115,59 @@ func _process(dt: float) -> void:
 		if vote.t <= 0.0: _count_vote()
 
 # ---------- Поход ----------
+## Поход складывается из шагов: "s" вылазка, "b" вожак, "r" перекрёсток. Каждая вылазка и вожак делают землю глубже на одну.
 var _plan := []
 func start_run(heat: int, mode: String = "path") -> void:
-	run = {"mode": mode}; var sd := randi() % 1000000; var L: int = Data.MODES[mode].len; _plan = []
+	run = {"mode": mode}; var sd := randi() % 1000000; _plan = []; var d0 := 0
 	match mode:
-		"short": var b := randi() % 4 if int(Save.p.best) >= 3 else 0; _plan = [b * 3, b * 3 + 1, b * 3 + 2]
-		"bosses": _plan = [2, 5, 8, 11]
-		"daily": var dt := Time.get_date_dict_from_system(); sd = (int(dt.year) * 372 + int(dt.month) * 31 + int(dt.day)) * 7919 % 1000000; _plan = [0, 1, 2, 3, 4, 5]
-		"arena": _plan = [0]
-		_: _plan = range(12)
+		"short": var b := randi() % 3 if int(Save.p.best) >= 3 else 0; d0 = b * 3; _plan = [d0, d0 + 1, "r", d0 + 2]
+		"bosses": _plan = Data.BOSS_AT.duplicate()
+		"daily": var dt := Time.get_date_dict_from_system(); sd = (int(dt.year) * 372 + int(dt.month) * 31 + int(dt.day)) * 7919 % 1000000; _plan = [0, 1, 2, "r", 3, 4, 5]
+		"arena", "endless": _plan = [0]
+		_: _plan = [0, 1, 2, "r", 3, 4, 5, "r", 6, 7, 8, "r", 9, 10, "r", 11, 12]
 	seed(sd); var d := _stage_desc(int(_plan[0]), sd, _first_obj(mode), "item", heat); randomize()
-	d.merge({"mode": mode, "len": L, "num": 0, "first": true}, true); load_level(d)
+	d.merge({"mode": mode, "len": int(Data.MODES[mode].len), "num": 0, "step": 0, "first": true}, true); load_level(d)
 func _first_obj(mode: String) -> String: return "arena" if mode == "arena" else ["slay", "hearts", "feathers"][randi() % 3]
-func _stage_desc(depth: int, sd: int, obj: String, rew: String, heat: int) -> Dictionary:
-	var arena := obj == "arena"; var b: String = Data.BIOME_ORDER[clampi(depth / 3, 0, 3)] if not arena else Data.BIOME_ORDER[randi() % 4]; var boss := depth % 3 == 2 and not arena
-	var om := ""; var mode := String(run.get("mode", "")); if not boss and (mode == "daily" or depth > 0 and randf() < 0.5): om = Data.OMENS.keys()[randi() % Data.OMENS.size()]
-	return {"kind": "boss" if boss else "stage", "biome": b, "seed": sd + depth * 101, "objective": "boss" if boss else obj, "reward": rew, "depth": depth, "heat": heat, "omen": om}
+## Глубина считается и дальше тринадцатой: в бесконечном походе каждая третья земля с вожаками.
+func _stage_desc(depth: int, sd: int, obj: String, rew: String, heat: int, bio: String = "") -> Dictionary:
+	var arena := obj == "arena"; var mode := String(run.get("mode", "")); var wild := mode == "endless" or depth > 12 or arena; var boss := (depth % 3 == 2 if wild else Data.boss_land(depth)) and not arena
+	var pool: Array = Data.WILD if wild else Data.ACTS[Data.act_of(depth)]; var b: String = bio if bio != "" else pool[randi() % pool.size()]; var om := ""
+	if not boss and (mode == "daily" or depth > 0 and randf() < 0.5): om = Data.OMENS.keys()[randi() % Data.OMENS.size()]
+	var d := {"kind": "boss" if boss else "stage", "biome": b, "seed": sd + depth * 101, "objective": "boss" if boss else obj, "reward": rew, "depth": depth, "heat": heat, "omen": om}
+	d.relief = Level.relief_of(b, int(d.seed))
+	if boss:
+		var l := [String(Data.BIOMES[b].boss)]; var all := Data.BOSSES.keys(); all.erase(l[0]); all.shuffle()
+		if wild: for i in mini(depth / 6, 2): l.append(all[i])
+		d.bosses = l
+	return d
+## Перекрёсток: нечисти нет, время лиха стоит. Лавка, наковальня, котёл мены, камень умений.
+func _rest_desc() -> Dictionary:
+	var b: String = _desc.biome; return {"kind": "rest", "biome": b, "seed": randi() % 1000000, "objective": "rest", "reward": "item", "depth": int(run.depth), "heat": int(run.heat), "omen": "", "num": int(run.num)}
 
-## Врата открыты и кто-то в них вошёл: предложить тропы.
 ## Последняя земля похода кончается победой, прочие выбором тропы.
-func last_land() -> bool: return int(run.get("len", 12)) > 0 and int(run.get("num", 0)) + 1 >= int(run.get("len", 12))
+func last_land() -> bool: return _desc.kind != "rest" and int(run.get("len", 13)) > 0 and int(run.get("num", 0)) + 1 >= int(run.get("len", 13))
 func next_land() -> void:
-	if last_land(): finish("win")
+	if last_land(): finish("win"); return
+	var mode := String(run.get("mode", "path")); var st := int(run.get("step", 0)) + 1; var rest: bool = _desc.kind == "boss" if mode == "endless" or st >= _plan.size() else _plan[st] is String
+	if rest and mode != "arena" and _desc.kind != "rest": var d := _rest_desc(); d.merge({"mode": mode, "len": int(run.get("len", 13)), "step": st}, true); load_level(d)
 	else: open_vote()
 func open_vote() -> void:
 	if not vote.is_empty(): return
-	var mode := String(run.get("mode", "path")); var n: int = int(run.get("num", 0)) + 1; var L := int(run.get("len", 12))
+	var mode := String(run.get("mode", "path")); var n: int = int(run.get("num", 0)) + 1; var L := int(run.get("len", 13)); var st := int(run.get("step", 0)) + 1
 	if L > 0 and n >= L: return
 	if mode == "daily": var dt := Time.get_date_dict_from_system(); seed((int(dt.year) * 372 + int(dt.month) * 31 + int(dt.day)) * 104729 + n) # у всех одни и те же развилки
 	var opts := []; var ht := int(run.heat); var rw := Data.REWARDS.keys(); rw.shuffle()
 	if mode == "arena":
 		for i in 2: opts.append(_stage_desc(n * 2, randi() % 1000000, "arena", rw[i], ht))
 	else:
-		var d: int = _plan[n] if n < _plan.size() else int(run.depth) + 1
-		if d % 3 == 2: opts = [_stage_desc(d, randi() % 1000000, "boss", "item", ht)]
+		var d: int = int(_plan[st]) if st < _plan.size() and not _plan[st] is String else int(run.depth) + 1; var wild := mode == "endless" or d > 12; var bl: Array = (Data.WILD if wild else Data.ACTS[Data.act_of(d)] as Array).duplicate(); bl.shuffle()
+		if d % 3 == 2 if wild else Data.boss_land(d):
+			for i in mini(bl.size(), 2): opts.append(_stage_desc(d, randi() % 1000000, "boss", "item", ht, bl[i]))
 		else:
 			var objs := ["slay", "hearts", "defend", "feathers", "hunt", "seals", "coals", "escort"]; objs.erase(_desc.objective); objs.shuffle()
-			for i in 3: opts.append(_stage_desc(d, randi() % 1000000, objs[i], rw[i], ht))
+			for i in 3: opts.append(_stage_desc(d, randi() % 1000000, objs[i], rw[i], ht, bl[i % bl.size()]))
 			if opts[0].omen != "" and opts[1].omen != "" and opts[2].omen != "" and mode != "daily": opts[randi() % 3].omen = ""
-	for o: Dictionary in opts: o.merge({"mode": mode, "len": L, "num": n}, true)
+	for o: Dictionary in opts: o.merge({"mode": mode, "len": L, "num": n, "step": st}, true)
 	if mode == "daily": randomize()
 	opts.append({"kind": "home"}); vote = {"opts": opts, "v": {}, "t": 60.0}; Net.ev("h_vote", [opts])
 func _count_vote() -> void:
@@ -233,4 +248,5 @@ func _check_vote() -> void:
 ## Как назвать нынешнюю землю в углу экрана.
 func stage_label() -> String:
 	if String(run.get("mode", "")) == "arena": return "ночь %d" % (int(run.get("num", 0)) + 1)
-	return "%d из %d" % [int(run.get("num", 0)) + 1, int(run.get("len", 12))]
+	if _desc.get("kind", "") == "rest": return "перекрёсток"
+	return "%d из %d" % [int(run.get("num", 0)) + 1, int(run.get("len", 13))] if int(run.get("len", 13)) > 0 else "земля %d" % (int(run.get("num", 0)) + 1)
