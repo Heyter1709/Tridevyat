@@ -100,6 +100,10 @@ func show_loading(d: Dictionary) -> void:
 	var b: Dictionary = Data.BIOMES[d.biome]; v.add_child(Deco.label(b.name, 78, Deco.CREAM, Deco.title(), 1)); v.add_child(Deco.label(b.sub if d.kind != "boss" else Data.BOSSES[b.boss].name, 25, Deco.GOLD, null, 1)); var st := Deco.strip(480); st.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(st)
 	if d.kind != "hub": v.add_child(Deco.label("%s · %s" % [Data.OBJECTIVES[d.objective].name, Data.OBJECTIVES[d.objective].text], 22, Deco.CREAM, null, 1))
 	_bar = ProgressBar.new(); _bar.show_percentage = false; _bar.max_value = 1.0; _bar.step = 0.001; _bar.custom_minimum_size = Vector2(480, 10); _bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var f := StyleBoxFlat.new(); f.bg_color = Color("c8502f"); var g := StyleBoxFlat.new(); g.bg_color = Color("1c2233"); _bar.add_theme_stylebox_override("fill", f); _bar.add_theme_stylebox_override("background", g); v.add_child(_bar); v.add_child(Deco.gap(16)); var tip := Deco.wrap(TIPS[randi() % TIPS.size()], 20, Deco.DIM, 640, 1); v.add_child(tip)
+## Ждём хозяина игры: связь прервалась или артель ещё в прошлой земле.
+func show_wait(a: String, b: String) -> void:
+	close(); hide_menu(); hide_loading(); queue.clear(); loading = ColorRect.new(); (loading as ColorRect).color = Color("0a0d17f0"); loading.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(loading); var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); loading.add_child(cc); var v := Deco.vbox(18); cc.add_child(v)
+	v.add_child(Deco.label(a, 60, Deco.CREAM, Deco.title(), 1)); v.add_child(Deco.label(b, 25, Deco.GOLD, null, 1)); var st := Deco.strip(420); st.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(st); var q := Deco.btn("Выйти в меню", func() -> void: Game.to_menu(), 240); q.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(q)
 func set_loading(f: float) -> void: _prog = f
 func hide_loading() -> void:
 	_bar = null

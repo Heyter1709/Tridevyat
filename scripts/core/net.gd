@@ -6,7 +6,7 @@ signal failed(msg: String)
 signal joined
 const PORT := 27015
 const LAN_PORT := 27016
-const PROTO := 2          ## менять при несовместимых изменениях
+const PROTO := 3          ## менять при несовместимых изменениях
 const MAX := 4
 var players := {}          ## номер -> {name, cls, paint, weapon, ready, lvl}
 var mode := "none"         ## none, solo, host, client
@@ -19,18 +19,50 @@ var _tt := 0.0
 var _thread: Thread
 var _upnp: UPNP
 var _join_t := 0.0
+var waiting := {}          ## у хозяина: кто пришёл посреди похода и войдёт на следующей земле
+var spectate := false      ## у гостя: ждём, пока артель перейдёт в новую землю
+var _key := 0              ## по нему хозяин узнаёт вернувшегося после обрыва
+var _keys := {}            ## номер -> ключ
+var _addr := ["", 0]
+var _back := 0.0           ## сколько ещё пытаемся вернуться
+var _retry := 0.0
+var _heard := 0.0          ## сколько секунд от хозяина ни слова
+signal link(state: String) ## back: связь восстановлена, lost: возвращаемся, wait: ждём следующей земли
 
+## Слабый компьютер может грузить землю дольше полминуты и всё это время молчать. Обычный срок
+## ожидания (5 секунд) в таком случае выкидывал товарища в меню, поэтому терпим до полутора минут.
+func _patience(id: int) -> void:
+	var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if e == null: return
+	var q := e.get_peer(id)
+	if q: q.set_timeout(64, 45000, 90000)
 func me() -> int: return multiplayer.get_unique_id()
 func is_host() -> bool: return mode != "client"
 func online() -> bool: return mode == "host" or mode == "client"
+func live() -> bool: return online() and _back <= 0.0
 func count() -> int: return maxi(players.size(), 1)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	multiplayer.peer_disconnected.connect(_on_gone)
-	multiplayer.connected_to_server.connect(func() -> void: _join_t = 0.0; _register.rpc_id(1, PROTO, my_info()))
-	multiplayer.connection_failed.connect(func() -> void: leave(); failed.emit("Не удалось подключиться. Проверьте адрес и порт %d у хозяина игры." % port))
-	multiplayer.server_disconnected.connect(func() -> void: var m := mode; leave(); if m == "client": failed.emit("Хозяин игры отключился."))
+	multiplayer.peer_connected.connect(_patience)
+	multiplayer.connected_to_server.connect(func() -> void: _join_t = 0.0; _heard = 0.0; _patience(1); _register.rpc_id(1, PROTO, my_info(), _key, _back > 0.0))
+	multiplayer.connection_failed.connect(_no_way)
+	multiplayer.server_disconnected.connect(_lost)
+func _no_way() -> void:
+	if _back > 0.0: _retry = 1.5; return
+	leave(); failed.emit("Не удалось подключиться. Проверьте адрес и порт %d у хозяина игры." % port)
+## Связь пропала, но хозяин не прощался: возвращаемся сами, меню тут ни при чём.
+func _lost() -> void:
+	if mode != "client": return
+	if players.is_empty(): leave(); failed.emit("Хозяин игры отключился."); return
+	if _back <= 0.0: _back = 40.0; link.emit("lost")
+	_retry = 1.0
+func _again() -> void:
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer: multiplayer.multiplayer_peer.close()
+	var e := ENetMultiplayerPeer.new()
+	if e.create_client(_addr[0], _addr[1]) == OK: multiplayer.multiplayer_peer = e
+	_retry = 6.0
 
 func my_info() -> Dictionary:
 	var c: String = Save.p.cls; var pa := Save.paint_of(c)
@@ -49,14 +81,17 @@ func host(p: int, upnp: bool) -> Error:
 func join(ip: String, p: int) -> Error:
 	_close(); port = p; var e := ENetMultiplayerPeer.new(); var err := e.create_client(ip, p)
 	if err != OK: return err
-	multiplayer.multiplayer_peer = e; mode = "client"; _join_t = 8.0; return OK
+	multiplayer.multiplayer_peer = e; mode = "client"; _join_t = 8.0; _addr = [ip, p]; _key = randi() | 1; _patience(1); return OK
 
 func leave() -> void:
 	_close(); mode = "none"; players = {}; roster_changed.emit()
 
 func _close() -> void:
-	_join_t = 0.0
-	if multiplayer.multiplayer_peer is ENetMultiplayerPeer: multiplayer.multiplayer_peer.close()
+	_join_t = 0.0; _back = 0.0; _retry = 0.0; spectate = false; waiting = {}; _keys = {}
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		var e := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+		if mode == "host" and e.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED and multiplayer.get_peers().size() > 0: _refuse.rpc("Хозяин игры закрыл Заставу."); e.host.flush()
+		e.close()
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	if _tx: _tx.close(); _tx = null
 	if _upnp and upnp_state.begins_with("ok"): _upnp.delete_port_mapping(port, "UDP")
@@ -89,6 +124,14 @@ func _process(dt: float) -> void:
 	if _join_t > 0.0:
 		_join_t -= dt
 		if _join_t <= 0.0 and mode == "client": leave(); failed.emit("Хозяин игры не отвечает. Проверьте адрес, порт и брандмауэр.")
+	if _back > 0.0:
+		_back -= dt; _retry -= dt
+		if _back <= 0.0: leave(); failed.emit("Связь с хозяином игры потеряна."); return
+		if _retry <= 0.0: _again()
+	elif mode == "client" and players.size() > 0: _heard += dt
+	if mode == "host":
+		_pulse -= dt
+		if _pulse <= 0.0: _pulse = 1.0; _beat.rpc()
 	if _tx:
 		_tt -= dt
 		if _tt <= 0.0: _tt = 1.0; _tx.put_packet(JSON.stringify({"g": "tridevyat", "v": PROTO, "n": players[1].name, "c": players.size(), "p": port, "run": Game.in_run()}).to_utf8_buffer())
@@ -99,22 +142,36 @@ func _process(dt: float) -> void:
 		for k: String in lan.keys():
 			if Time.get_ticks_msec() - int(lan[k].t) > 3500: lan.erase(k)
 
+var _pulse := 0.0
+@rpc("authority", "call_remote", "unreliable") func _beat() -> void: _heard = 0.0
+func silence() -> float: return _heard if mode == "client" and _back <= 0.0 else 0.0
+
 # ---------- Состав артели ----------
 func _clean(i: Dictionary) -> Dictionary:
 	var c := String(i.get("cls", "smith")); var w := String(i.get("w", "pishal"))
 	return {"name": String(i.get("name", "Чур")).strip_edges().left(18), "cls": c if Data.CLASSES.has(c) else "smith", "pa": String(i.get("pa", "ffffff")).left(8), "pb": String(i.get("pb", "ffffff")).left(8), "w": w if Data.WEAPONS.has(w) else "pishal", "lvl": int(i.get("lvl", 1))}
 
-@rpc("any_peer", "call_remote", "reliable") func _register(proto: int, info: Dictionary) -> void:
+@rpc("any_peer", "call_remote", "reliable") func _register(proto: int, info: Dictionary, key: int = 0, again: bool = false) -> void:
 	if not multiplayer.is_server(): return
 	var id := multiplayer.get_remote_sender_id(); var why := ""
 	if proto != PROTO: why = "Версии игры не совпадают. Обновите игру у всех участников."
-	elif Game.in_run(): why = "Артель уже в походе. Дождитесь возвращения на Заставу."
-	elif players.size() >= MAX: why = "Артель уже полная: четверо."
+	if why == "" and key != 0: # вернулся после обрыва: прежнюю его тень убираем
+		for o: int in _keys.keys(): if int(_keys[o]) == key and o != id: _keys.erase(o); waiting.erase(o); _on_gone(o); if o in multiplayer.get_peers(): multiplayer.multiplayer_peer.disconnect_peer(o)
+	if why == "" and players.size() + waiting.size() >= MAX: why = "Артель уже полная: четверо."
 	if why != "":
 		_refuse.rpc_id(id, why); await get_tree().create_timer(0.6).timeout
 		if multiplayer.multiplayer_peer is ENetMultiplayerPeer and id in multiplayer.get_peers(): multiplayer.multiplayer_peer.disconnect_peer(id)
 		return
-	players[id] = _clean(info); _roster.rpc(players); roster_changed.emit(); Game.on_peer_joined(id)
+	_keys[id] = key
+	if Game.in_run(): waiting[id] = _clean(info); _roster.rpc_id(id, players); _wait.rpc_id(id); Game.ui.toast("%s ждёт у ворот: войдёт на следующей земле" % waiting[id].name); return
+	players[id] = _clean(info); _roster.rpc(players); roster_changed.emit(); _hello.rpc_id(id); Game.on_peer_joined(id)
+## Перед каждой новой землёй хозяин впускает ожидающих.
+func admit() -> void:
+	if waiting.is_empty(): return
+	for id: int in waiting: players[id] = waiting[id]; _hello.rpc_id(id)
+	waiting = {}; _roster.rpc(players); roster_changed.emit()
+@rpc("authority", "call_remote", "reliable") func _hello() -> void: spectate = false; var b := _back > 0.0; _back = 0.0; _heard = 0.0; link.emit("back") if b else null
+@rpc("authority", "call_remote", "reliable") func _wait() -> void: _back = 0.0; _heard = 0.0; spectate = true; link.emit("wait")
 
 @rpc("authority", "call_remote", "reliable") func _refuse(msg: String) -> void: leave(); failed.emit(msg)
 @rpc("authority", "call_remote", "reliable") func _roster(p: Dictionary) -> void:
@@ -133,28 +190,29 @@ func send_info(extra: Dictionary = {}) -> void:
 	if multiplayer.is_server() and players.has(id): players[id] = _clean(i); _roster.rpc(players); roster_changed.emit()
 
 func _on_gone(id: int) -> void:
-	if not players.has(id): return
+	waiting.erase(id)
+	if not multiplayer.is_server() and id == 1 or not players.has(id): return
 	var n: String = players[id].name; players.erase(id); roster_changed.emit(); Game.on_peer_left(id, n)
 	if multiplayer.is_server(): _roster.rpc(players)
 
 # ---------- Общие события ----------
 ## Событие видят все, включая отправителя. Имена на h_ разрешены только хозяину.
 func ev(kind: String, a: Array = []) -> void:
-	if online(): _ev.rpc(kind, a)
+	if live(): _ev.rpc(kind, a)
 	Game.on_event(me(), kind, a)
 func ev_fast(kind: String, a: Array = []) -> void:
-	if online(): _evf.rpc(kind, a)
+	if live(): _evf.rpc(kind, a)
 	Game.on_event(me(), kind, a)
 func req(kind: String, a: Array = []) -> void:
 	if is_host(): Game.on_request(me(), kind, a)
-	else: _rq.rpc_id(1, kind, a)
+	elif live(): _rq.rpc_id(1, kind, a)
 func to(peer: int, kind: String, a: Array = []) -> void:
 	if peer == me(): Game.on_event(me(), kind, a)
 	elif players.has(peer): _ev.rpc_id(peer, kind, a)
 func snap(b: PackedByteArray) -> void:
-	if online(): _snap.rpc(b)
+	if live(): _snap.rpc(b)
 func my_state(b: PackedByteArray) -> void:
-	if online(): _st.rpc(b)
+	if live(): _st.rpc(b)
 
 @rpc("any_peer", "call_remote", "reliable") func _ev(kind: String, a: Array) -> void: _dispatch(kind, a)
 @rpc("any_peer", "call_remote", "unreliable", 2) func _evf(kind: String, a: Array) -> void: _dispatch(kind, a)

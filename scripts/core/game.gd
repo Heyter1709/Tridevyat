@@ -23,7 +23,7 @@ func player() -> Player: return world.me if world else null
 func shake_at(pos: Vector3, amount: float, reach: float) -> void:
 	if world and world.me: world.me.shake(amount * clampf(1.0 - world.me.global_position.distance_to(pos) / maxf(reach, 1.0), 0.0, 1.0))
 
-func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS
+func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS; Net.link.connect(_link)
 
 ## Настройки картинки: масштаб, синхронизация, окно.
 func apply_view() -> void:
@@ -66,7 +66,7 @@ func _free_world() -> void:
 ## Вызывает только хозяин: рассылает описание, каждый строит землю сам из одного зерна.
 func load_level(d: Dictionary) -> void:
 	if dev: print("LEVEL %s %s глубина %d дело %s примета %s номер %s из %s" % [d.get("mode", ""), d.biome, d.depth, d.objective, d.get("omen", ""), d.get("num", 0), d.get("len", 0)]); if me and d.kind != "hub": print("ПУТЬ t=%d ступень %d оберегов %d грошей %d оружие %s урон/с %d жизнь %d получено %d падений %d" % [int(run.get("t", 0)), me.level, me.items.size(), me.gold, str(me.weapons.map(func(q: Dictionary) -> String: return "%s+%d" % [q.id, q.r])), int(me.damage / maxf(float(run.get("t", 1)), 1.0)), int(me.max_hp()), int(me.taken), int(me.get_meta("falls", 0))])
-	d.players = Net.count(); Net.ev("h_load", [d])
+	Net.admit(); d.players = Net.count(); Net.ev("h_load", [d])
 
 func _load(d: Dictionary) -> void:
 	_desc = d; state = "load"; _loaded = {}; _load_t = 0.0; paused = false; ui.show_loading(d); await get_tree().process_frame; await get_tree().process_frame
@@ -82,6 +82,16 @@ func _load(d: Dictionary) -> void:
 	Net.req("loaded")
 	if Net.is_host(): _load_t = 0.001
 
+## После похода артель возвращается на Заставу вместе: когда готовы все или вышло время.
+var home_t := 0.0
+var homers := {}
+func _check_home() -> void:
+	if Net.is_host() and state == "over" and homers.size() >= Net.players.size(): home_t = minf(home_t, 0.6)
+func _link(s: String) -> void:
+	match s:
+		"lost": ui.show_wait("Связь прервалась", "Возвращаемся к артели…")
+		"wait": state = "load"; _desc = {"kind": "stage"}; vote = {}; _free_world(); ui.show_wait("Артель в походе", "Вы войдёте вместе с ней в следующую землю")
+		"back": ui.toast("Связь восстановлена")
 func _go() -> void:
 	if world == null: return
 	state = "hub" if _desc.kind == "hub" else "stage"; ui.hide_loading(); world.go(); Sfx.place(_desc.biome); Sfx.music(Data.BIOMES[_desc.biome].music if _desc.kind != "boss" else "boss"); Sfx.heat = 0.0
@@ -90,6 +100,9 @@ func _go() -> void:
 func _process(dt: float) -> void:
 	time += dt
 	if state == "stage" and not get_tree().paused: run.t = float(run.get("t", 0.0)) + dt
+	if state == "over" and home_t > 0.0:
+		home_t -= dt
+		if home_t <= 0.0 and Net.is_host(): enter_hub()
 	if state == "load" and Net.is_host() and _load_t > 0.0:
 		_load_t += dt; var all := true
 		for id: int in Net.players: if not _loaded.has(id): all = false
@@ -176,11 +189,12 @@ func on_peer_joined(id: int) -> void:
 	if Net.is_host() and state in ["hub", "load"]: Net.to(id, "h_load", [_desc])
 	ui.toast("%s приходит на Заставу" % Net.players[id].name)
 func on_peer_left(id: int, n: String) -> void:
-	ui.toast("%s уходит" % n); _loaded.erase(id)
+	ui.toast("%s уходит" % n); _loaded.erase(id); homers.erase(id); _check_home()
 	if world: world.drop_player(id)
 	if not vote.is_empty() and vote.has("v"): (vote.v as Dictionary).erase(id); _check_vote()
 
 func on_event(from: int, kind: String, a: Array) -> void:
+	if Net.spectate and kind not in ["h_load", "chat"]: return
 	match kind:
 		"h_load": _load(a[0])
 		"h_go": _go()
@@ -189,9 +203,10 @@ func on_event(from: int, kind: String, a: Array) -> void:
 			if not Net.is_host(): vote = {"opts": a[0], "v": {}}
 			ui.show_vote(a[0])
 		"h_votes": ui.set_votes(a[0])
+		"h_ready": homers = a[0]
 		"h_over":
 			if state != "stage": return
-			state = "over"; var r := _bank(String(a[0])); Sfx.music(""); Sfx.place(""); Sfx.play("win" if a[0] != "lose" else "lose"); if world and world.me: world.me._said = -99.0; world.me.speak("win") if a[0] != "lose" else null
+			state = "over"; home_t = 45.0; homers = {}; var r := _bank(String(a[0])); Sfx.music(""); Sfx.place(""); Sfx.play("win" if a[0] != "lose" else "lose"); if world and world.me: world.me._said = -99.0; world.me.speak("win") if a[0] != "lose" else null
 			run.on = false; ui.show_results(r)
 		"chat": ui.chat(Net.players[from].name, String(a[0]).left(140))
 		_: if world and world.ready_go or kind.begins_with("h_spawn"): if world: world.on_event(from, kind, a)
@@ -206,6 +221,7 @@ func on_request(from: int, kind: String, a: Array) -> void:
 			vote.v[from] = clampi(int(a[0]), 0, (vote.opts as Array).size() - 1); Net.ev("h_votes", [vote.v]); _check_vote()
 		"start_run": if state == "hub" and from == 1: start_run(clampi(int(a[0]), 0, 5), String(a[1]) if a.size() > 1 and Data.MODES.has(a[1]) else "path")
 		"to_hub": if from == 1 and state in ["over", "stage"]: enter_hub()
+		"home_ready": if state == "over": homers[from] = true; Net.ev("h_ready", [homers]); _check_home()
 		_: if world and world.ready_go: world.on_request(from, kind, a)
 func _check_vote() -> void:
 	if not Net.is_host() or vote.is_empty(): return

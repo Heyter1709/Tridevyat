@@ -112,7 +112,7 @@ func _ui(dt: float) -> void:
 	ui_t -= dt; if ui_t > 0.0: return
 	ui_t = 0.7; var ui := Game.ui
 	if Game.state == "hub" and Net.is_host() and ui.win == null and Game.world and Game.world.time > 4.0 and Net.players.size() >= _need: print("BOTRUN Застава: угли %d, рекорд %d, побед %d" % [Save.p.embers, Save.p.best, Save.p.wins]); _spend(); Game.start_run(0, OS.get_environment("TRI_MODE") if OS.get_environment("TRI_MODE") != "" else "path"); ui_t = 5.0; return
-	if ui.win_kind == "results": var bl := []; _btns(ui.win, bl); print("BOTRUN итог: ступень похода %d, время %.0f, убито %d, урон %d" % [int(Game.run.get("depth", 0)) + 1, float(Game.run.get("t", 0.0)), Game.me.kills, Game.me.damage]); if bl.size() > 0 and Net.is_host(): (bl[-1] as Button).pressed.emit()
+	if ui.win_kind == "results": var bl := []; _btns(ui.win, bl); print("BOTRUN итог: ступень похода %d, время %.0f, убито %d, урон %d" % [int(Game.run.get("depth", 0)) + 1, float(Game.run.get("t", 0.0)), Game.me.kills, Game.me.damage]); if bl.size() > 0: (bl[-1] as Button).pressed.emit()
 	if ui.win == null:
 		if Game.state == "stage" and Game.me and Game.me.gifts > 0: Panels.gift(ui)
 	elif ui.win_kind in ["choice", "gift", "vote"]: var l := []; _btns(ui.win, l); if l.size() > 0: (l[l.size() - 1 if ui.win_kind == "vote" and "--gohome" in OS.get_cmdline_user_args() else randi() % mini(maxi(l.size() - int(ui.win_kind == "vote"), 1), 3)] as Button).pressed.emit()

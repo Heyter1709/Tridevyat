@@ -46,7 +46,7 @@ static func join(ui: Ui) -> void:
 		var k := JSON.stringify(Net.lan.values().map(func(g: Dictionary) -> Array: return [g.ip, g.port, g.count, g.run, g.name])); if k == seen[0]: return
 		seen[0] = k; for x in l.get_children(): x.queue_free()
 		if Net.lan.is_empty(): l.add_child(Deco.label("Пока никого. Ищем…", 20, Deco.DIM))
-		for g: Dictionary in Net.lan.values(): var b := Deco.btn("%s · %d из 4 · %s%s" % [g.name, g.count, g.ip, "  (в походе)" if g.run else ("  (другая версия)" if g.v != Net.PROTO else "")], func() -> void: go.call(g.ip, g.port), 600, 20); b.disabled = g.run or g.v != Net.PROTO or int(g.count) >= 4; l.add_child(b)
+		for g: Dictionary in Net.lan.values(): var b := Deco.btn("%s · %d из 4 · %s%s" % [g.name, g.count, g.ip, "  (в походе: войдёте на следующей земле)" if g.run else ("  (другая версия)" if g.v != Net.PROTO else "")], func() -> void: go.call(g.ip, g.port), 600, 20); b.disabled = g.v != Net.PROTO or int(g.count) >= 4; l.add_child(b)
 	tm.timeout.connect(fill); fill.call(); v.add_child(Deco.label("По адресу", 22, Deco.GOLD, Deco.bold())); var h := Deco.hbox(10); v.add_child(h); var e := LineEdit.new(); e.text = Save.p.last_ip; e.placeholder_text = "192.168.0.10"; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e); var pe := LineEdit.new(); pe.text = str(Net.PORT); pe.custom_minimum_size.x = 110; h.add_child(pe); h.add_child(Deco.btn("Войти", func() -> void: go.call(e.text.strip_edges(), clampi(int(pe.text), 1024, 65535)), 130)); v.add_child(er); v.add_child(_center(Deco.btn("Назад", func() -> void: Net.scan(false); ui.close(), 160))); ui.open(f[0], "join")
 
 # ---------- Настройки ----------
@@ -203,8 +203,14 @@ static func results(ui: Ui, r: Dictionary) -> void:
 	v.add_child(Deco.label("Угли: +%d" % r.embers, 38, Color("ff9a4a"), Deco.heavy(), 1)); var g := GridContainer.new(); g.columns = 11; g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for id: String in st.items: g.add_child(_chip("it_" + id, int(st.items[id]), Data.RARITY_COL[int(Data.ITEMS[id].r)], "%s\n%s" % [Data.ITEMS[id].name, Data.item_text(id, st.items[id])]))
 	v.add_child(g)
-	if Net.is_host(): v.add_child(_center(Deco.btn("На Заставу", func() -> void: ui.close(); Net.req("to_hub"), 260, 25)))
-	else: v.add_child(Deco.label("Ждём хозяина игры…", 20, Deco.DIM, null, 1)); v.add_child(_center(Deco.btn("Выйти в меню", func() -> void: ui.close(); Game.to_menu(), 220)))
+	var solo: bool = Net.count() < 2; var note := Deco.label("", 20, Deco.DIM, null, 1); var go: Button
+	go = Deco.btn("На Заставу", func() -> void:
+		if solo: ui.close(); Net.req("to_hub"); return
+		go.disabled = true; go.text = "Ждём остальных"; Net.req("home_ready"), 260, 25)
+	v.add_child(_center(go))
+	if not solo:
+		v.add_child(note); var tick := Timer.new(); tick.wait_time = 0.25; tick.autostart = true; note.add_child(tick)
+		tick.timeout.connect(func() -> void: note.text = "Готовы %d из %d · вернёмся вместе через %d с" % [Game.homers.size(), Net.count(), maxi(ceili(Game.home_t), 0)])
 	ui.open(f[0], "results", 0.72)
 
 # ---------- Застава ----------
