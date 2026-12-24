@@ -108,7 +108,8 @@ func setup(d: Dictionary) -> void:
 
 func build(progress: Callable) -> void:
 	_place_pois(); progress.call(0.08); await get_tree().process_frame
-	await _heights(); _reach(); if kind == "stage": _spots()
+	await _heights(); if kind == "stage": await _ramps()
+	_reach(); if kind == "stage": _spots()
 	progress.call(0.35); await get_tree().process_frame
 	_terrain(); progress.call(0.5); await get_tree().process_frame
 	_atmosphere()
@@ -304,9 +305,59 @@ func _heights() -> void:
 	for q: Dictionary in pois.get("site", []): _stain(q.p, q.r * 0.75)
 	for q: Vector2 in pois.get("haven", []): _stain(q, 7.0)
 	if stage: _stain(pois.portal, 11.0); _stain(pois.spawn, 6.0)
+## Подъёмы из ям. Дно ущелья или котловина без выхода соединяется с остальной землёй пологой тропой.
+var ramps := 0
+var left := 0
+var _ok := PackedByteArray()
+var _mk := PackedInt32Array()
+func _ramps() -> void:
+	var g := RandomNumberGenerator.new(); g.seed = int(desc.seed) + 4242
+	for turn in 3:
+		var rows := []; rows.resize(GN); var mx := Mutex.new()
+		await _parallel(GN, func(y: int) -> void:
+			var b := PackedByteArray(); b.resize(GN); var z := -HALF + (y + 0.5) * CELL
+			for x in GN: var px := -HALF + (x + 0.5) * CELL; b[x] = 1 if px * px + z * z < (R + 2.0) * (R + 2.0) and height(px, z) > lava_y + 0.35 and not _too_steep(px, z) else 0
+			mx.lock(); rows[y] = b; mx.unlock())
+		if not is_inside_tree(): return
+		_ok = PackedByteArray(); for b: PackedByteArray in rows: _ok.append_array(b)
+		_mk.resize(GN * GN); _mk.fill(0); var s := cell(pois.spawn); _fill(s.y * GN + s.x, 1); var pits := []
+		for k in GN * GN:
+			if _ok[k] == 1 and _mk[k] == 0: var l := _fill(k, 2); if l.size() >= 20: pits.append(l)
+		left = pits.reduce(func(acc: int, x: PackedInt32Array) -> int: return acc + x.size(), 0); if Game.dev: print("ЯМА проход %d: %d ям, %d клеток, самая большая %d" % [turn, pits.size(), left, pits.reduce(func(acc: int, x: PackedInt32Array) -> int: return maxi(acc, x.size()), 0)])
+		if pits.is_empty(): break
+		for l: PackedInt32Array in pits: _ramp(l, g)
+	_ok = PackedByteArray(); _mk = PackedInt32Array()
+func _fill(k0: int, id: int) -> PackedInt32Array:
+	var q := PackedInt32Array([k0]); _mk[k0] = id; var h := 0
+	while h < q.size():
+		var k := q[h]; h += 1; var x := k % GN
+		for n: int in [k + 1 if x < GN - 1 else -1, k - 1 if x > 0 else -1, k + GN, k - GN]:
+			if n >= 0 and n < GN * GN and _mk[n] == 0 and _ok[n] == 1: _mk[n] = id; q.append(n)
+	return q
+## Из многих прямых берётся та, где копать меньше всего. Чужие дороги и поляны не трогаем.
+func _ramp(l: PackedInt32Array, g: RandomNumberGenerator) -> void:
+	var best := []; var bc := 1e9
+	for i in 700:
+		var k := l[g.randi() % l.size()]; var a := Vector2(-HALF + (k % GN + 0.5) * CELL, -HALF + (k / GN + 0.5) * CELL); var b := a + Vector2.from_angle(g.randf() * TAU) * g.randf_range(7.0, 56.0); var c := cell(b)
+		if c.x < 0 or c.y < 0 or c.x >= GN or c.y >= GN or _mk[c.y * GN + c.x] != 1: continue
+		var ha := height(a.x, a.y); var hb := height(b.x, b.y); var ln := a.distance_to(b); if absf(hb - ha) > ln * 0.6: continue
+		var cost := ln * 0.8; var n := int(ln / 1.5)
+		for j in n + 1:
+			var t := float(j) / n; var p := a.lerp(b, t); var dh := absf(lerpf(ha, hb, t) - height(p.x, p.y)); cost += dh * 1.5
+			if dh > 0.7 and (mask(p.x, p.y).r > 0.25 or flats.any(func(f: Array) -> bool: return p.distance_to(f[0]) < float(f[1]) + 6.0)): cost = 1e9; break
+			if cost > bc: break
+		if cost < bc: bc = cost; best = [a, b, ha, hb]
+	if best.is_empty(): return
+	ramps += 1; var A: Vector2 = best[0]; var B: Vector2 = best[1]; var ab := B - A; const W := 9.0
+	for j in range(maxi(int((minf(A.y, B.y) - W + HALF) / STEP), 0), mini(int((maxf(A.y, B.y) + W + HALF) / STEP) + 1, N - 1) + 1):
+		for i in range(maxi(int((minf(A.x, B.x) - W + HALF) / STEP), 0), mini(int((maxf(A.x, B.x) + W + HALF) / STEP) + 1, N - 1) + 1):
+			var v := Vector2(i * STEP - HALF, j * STEP - HALF); var t := clampf((v - A).dot(ab) / ab.length_squared(), 0.0, 1.0); var d := v.distance_to(A + ab * t); if d > W: continue
+			var k := j * N + i; var rh := lerpf(best[2], best[3], t); var w := 1.0 - smoothstep(2.6, clampf(4.5 + absf(rh - hs[k]) * 0.6, 5.5, W), d); if w <= 0.0: continue
+			if masks[k].r > 0.25: w *= 0.15
+			hs[k] = lerpf(hs[k], rh, w); var m := masks[k]; m.r = maxf(m.r, 0.62 * smoothstep(0.75, 1.0, w)); masks[k] = m
 ## Куда можно дойти пешком от начала: только туда ставим сундуки и святыни.
 var reach := PackedByteArray()
-func _slope_ok(x: float, z: float) -> bool: return x * x + z * z < (R + 2.0) * (R + 2.0) and height(x, z) > lava_y + 0.5 and normal(x, z).y > 0.72
+func _slope_ok(x: float, z: float) -> bool: return x * x + z * z < (R + 2.0) * (R + 2.0) and height(x, z) > lava_y + 0.5 and normal(x, z).y > 0.72 and not _too_steep(x, z)
 func _reach() -> void:
 	reach.resize(GN * GN); reach.fill(0); var s := cell(pois.spawn); var q: Array[Vector2i] = [s]; reach[s.y * GN + s.x] = 1; var h := 0
 	while h < q.size():
@@ -625,12 +676,19 @@ func _grass() -> void:
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = [44.0, 54.0, 68.0, 88.0][q]; mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED; add_child(mi)
 
 # ---------- Сетка путей ----------
+## Крутизна самой грани земли под точкой, а не сглаженной: по ней ходит физика.
+func _facet(x: float, z: float) -> float:
+	var i := clampi(int((x + HALF) / STEP), 0, N - 2); var j := clampi(int((z + HALF) / STEP), 0, N - 2); var k := j * N + i; var a := hs[k]; var b := hs[k + 1]; var c := hs[k + N]; var d := hs[k + N + 1]
+	return Vector2(maxf(absf(b - a), absf(d - c)), maxf(absf(c - a), absf(d - b))).length() / STEP
+func _too_steep(x: float, z: float) -> bool:
+	for o: Vector2 in [Vector2.ZERO, Vector2(0.6, 0.6), Vector2(-0.6, 0.6), Vector2(0.6, -0.6), Vector2(-0.6, -0.6)]: if _facet(x + o.x, z + o.y) > 1.25: return true
+	return false
 func _grid() -> void:
 	grid.region = Rect2i(0, 0, GN, GN); grid.cell_size = Vector2(CELL, CELL); grid.offset = Vector2(-HALF + CELL * 0.5, -HALF + CELL * 0.5); grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES; grid.update()
 	for j in GN:
 		for i in GN:
 			var x := -HALF + (i + 0.5) * CELL; var z := -HALF + (j + 0.5) * CELL
-			if x * x + z * z > (R + 5.0) * (R + 5.0) or height(x, z) < lava_y + 0.35 or normal(x, z).y < 0.62: grid.set_point_solid(Vector2i(i, j))
+			if x * x + z * z > (R + 5.0) * (R + 5.0) or height(x, z) < lava_y + 0.35 or _too_steep(x, z): grid.set_point_solid(Vector2i(i, j))
 	for t: Array in taken:
 		var p: Vector2 = t[0]; var r: float = t[1] + 0.35; var c0 := cell(p - Vector2(r, r)); var c1 := cell(p + Vector2(r, r))
 		for j in range(c0.y, c1.y + 1):
@@ -648,6 +706,8 @@ func refine(sp: PhysicsDirectSpaceState3D) -> void:
 	_flood()
 ## Закрытые карманы не в счёт: пути и враги держатся земли, куда можно дойти от начала.
 var pockets := 0
+var pit := PackedByteArray()   ## глухие ямы: упасть можно, выйти нельзя
+func in_pit(p: Vector2) -> bool: var c := cell(p); return pit.size() > 0 and c.x >= 0 and c.y >= 0 and c.x < GN and c.y < GN and pit[c.y * GN + c.x] == 1
 func _flood() -> void:
 	var seen := PackedByteArray(); seen.resize(GN * GN); var s := _near(cell(pois.spawn)); if s.x < 0: return
 	var q: Array[Vector2i] = [s]; seen[s.y * GN + s.x] = 1; var h := 0
@@ -657,8 +717,9 @@ func _flood() -> void:
 			var n := c + d
 			if n.x < 0 or n.y < 0 or n.x >= GN or n.y >= GN or seen[n.y * GN + n.x] == 1 or grid.is_point_solid(n): continue
 			seen[n.y * GN + n.x] = 1; q.append(n)
-	pockets = 0
-	for y in GN: for x in GN: if seen[y * GN + x] == 0 and not grid.is_point_solid(Vector2i(x, y)): grid.set_point_solid(Vector2i(x, y)); pockets += 1
+	pockets = 0; pit.resize(GN * GN); pit.fill(0)
+	for y in GN: for x in GN:
+		if seen[y * GN + x] == 0 and not grid.is_point_solid(Vector2i(x, y)): grid.set_point_solid(Vector2i(x, y)); pockets += 1; pit[y * GN + x] = 1
 
 func cell(p: Vector2) -> Vector2i: return Vector2i(int((p.x + HALF) / CELL), int((p.y + HALF) / CELL))
 func walkable(p: Vector2) -> bool:
@@ -672,8 +733,8 @@ func path(a: Vector2, b: Vector2) -> PackedVector2Array:
 	var ca := _near(cell(a)); var cb := _near(cell(b))
 	if ca.x < 0 or cb.x < 0: return PackedVector2Array()
 	return grid.get_point_path(ca, cb, true)
-func _near(c: Vector2i) -> Vector2i:
-	for r in 6:
+func _near(c: Vector2i, far: int = 6) -> Vector2i:
+	for r in far:
 		for y in range(-r, r + 1):
 			for x in range(-r, r + 1):
 				if maxi(absi(x), absi(y)) == r and grid.is_in_bounds(c.x + x, c.y + y) and not grid.is_point_solid(c + Vector2i(x, y)): return c + Vector2i(x, y)

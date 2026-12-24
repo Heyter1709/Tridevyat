@@ -40,6 +40,7 @@ func _go() -> void:
 	if a.has("--rest"): Game.run = {"depth": dp, "heat": 0, "num": dp}; Game._desc = d; d = Game._rest_desc()
 	Game._plan = [0, 1, 2, "r", 3, 4, 5, "r", 6, 7, 8, "r", 9, 10, "r", 11, 12]; d.step = Game._plan.find(dp); d.num = dp
 	if dp > 0: Game.me = RunState.new(); Game.me.setup(Save.p.cls); Game.run = {"on": true, "t": 0.0, "ct": float(arg("--ct", str(dp * 300.0 / 0.917))), "kills": 0, "embers": 0, "heat": int(d.heat), "bosses": dp / 3}; if not a.has("--bare"): _gear(dp)
+	var md := arg("--mode", "path"); d.merge({"mode": md, "len": int(Data.MODES[md].len)}, true); Game.run.merge({"mode": md, "len": int(Data.MODES[md].len)}, true)
 	Game.load_level(d)
 ## Снаряжение, похожее на то, с чем игрок приходит на эту глубину.
 static func _gear(dp: int) -> void:
@@ -175,7 +176,7 @@ func _nav() -> void:
 	var lost := []; var a: Vector2 = Vector2(Game.world.me.global_position.x, Game.world.me.global_position.z)
 	for k: String in l.pois: for p: Variant in (l.pois[k] if l.pois[k] is Array else [l.pois[k]]): if p is Vector2: var w := l.path(a, p); if w.size() == 0 or w[-1].distance_to(p) > 4.0: lost.append([k, p.round(), w[-1].distance_to(p) if w.size() > 0 else -1.0])
 	for th in Game.world.things: var p := Vector2(th.global_position.x, th.global_position.z); var w := l.path(a, p); if w.size() == 0 or w[-1].distance_to(p) > 4.5: if th.kind != "urn": lost.append([th.key, p.round(), w[-1].distance_to(p) if w.size() > 0 else -1.0])
-	print("NAV %s свободно %d, не пройти %d (%.1f%%), круто %d, виновники %s, недостижимы %s" % [Game.world.desc.biome, free, bad, 100.0 * bad / maxi(free, 1), steep, who, lost])
+	print("ЯМЫ %d клеток из %d, подъёмов %d" % [l.pockets, l.GN * l.GN, l.ramps]); print("NAV %s свободно %d, не пройти %d (%.1f%%), круто %d, виновники %s, недостижимы %s" % [Game.world.desc.biome, free, bad, 100.0 * bad / maxi(free, 1), steep, who, lost])
 ## Пройти побочное дело так, как это сделал бы игрок: начать, выполнить, дождаться награды.
 func _deed(k: String) -> void:
 	var w := Game.world; var D: Deeds = w.deeds; var pl := w.me; var d := {}

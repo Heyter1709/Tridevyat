@@ -74,7 +74,7 @@ var _rot := Vector2.ZERO
 func _process(dt: float) -> void: _frame(minf(dt, 0.06))
 
 func build() -> void:
-	st = Game.me; collision_layer = 2; collision_mask = 1; floor_max_angle = deg_to_rad(52.0); floor_snap_length = 0.45; var cs := CollisionShape3D.new(); var c := CapsuleShape3D.new(); c.radius = 0.38; c.height = 1.75; cs.shape = c; cs.position.y = 0.88; add_child(cs)
+	st = Game.me; collision_layer = 2; collision_mask = 1; floor_max_angle = deg_to_rad(55.0); floor_snap_length = 0.45; var cs := CollisionShape3D.new(); var c := CapsuleShape3D.new(); c.radius = 0.38; c.height = 1.75; cs.shape = c; cs.position.y = 0.88; add_child(cs)
 	cls = st.cls; hname = Net.players[peer].name; cam = Camera3D.new(); cam.top_level = true; cam.near = 0.04; cam.far = 420.0; add_child(cam); cam.current = true; fpm = ShaderMaterial.new(); fpm.shader = load("res://shaders/char_fp.gdshader"); fpm.set_shader_parameter("detail_tex", load("res://assets/textures/detail.png")); fpm.set_shader_parameter("noise_tex", Vfx.noise)
 	vm = Node3D.new(); cam.add_child(vm); var vl := OmniLight3D.new(); vl.light_color = Color("ffe6c8"); vl.light_energy = 0.9; vl.omni_range = 2.2; vl.light_cull_mask = 1 << 10; vl.light_volumetric_fog_energy = 0.0; vl.position = Vector3(-0.35, 0.45, 0.25); cam.add_child(vl); arm_r = Models.inst("fp_arm_r", fpm); arm_l = Models.inst("fp_arm_l", fpm); vm.add_child(arm_r); vm.add_child(arm_l); refresh_info(); equip(); _prev = global_position; _cur = _prev; dashes = max_dash(); refresh_orbs()
 func refresh_info() -> void:
@@ -133,6 +133,12 @@ func look() -> Vector3: return Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pit
 func eye() -> Vector3: return global_position + Vector3(0, 1.62, 0)
 
 # ---------- Движение ----------
+var _pit := 0.0
+## Из глухой ямы героя вытаскивает Чур: пешком оттуда не выбраться.
+func _haul() -> void:
+	_pit = 0.0; var c := w.level._near(w.level.cell(Vector2(global_position.x, global_position.z)), 40); if c.x < 0: return
+	Vfx.burst("magic", eye(), Color("ffd98a"), 1.4); global_position = w.level.at(w.level.grid.get_point_position(c), 0.4); velocity = Vector3.ZERO; _cur = global_position; _prev = _cur
+	Vfx.ring(global_position, 3.0, Color("ffd98a"), 0.6); Sfx.play("phoenix", -8.0, 1.3); Game.ui.toast("Чур вытащил вас из ямы")
 func _physics_process(dt: float) -> void:
 	if w == null or not active: return
 	_prev = _cur; var mv: Vector2 = inp.mv if ok() else Vector2.ZERO; var dir := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y); var sp := st.speed() * (1.0 + haste * 0.01 + (fury_run if fury > 0.0 else 0.0) + (0.3 if veil > 0.0 else 0.0)) * (0.62 if slow_t > 0.0 else 1.0) * (2.05 if mounted else 1.0) * (0.86 if carry != "" else 1.0) * (1.35 if boots > 0.0 else 1.0) * (1.15 if song > 0.0 else 1.0) * (1.0 - 0.32 * spin_up if gun == "kartech" else 1.0) * (1.0 - 0.25 * draw) * lerpf(1.0, 0.72, ads); var was := velocity.y
@@ -155,6 +161,8 @@ func _physics_process(dt: float) -> void:
 		q.y = 0; var m := e.rad + 0.72; var l := q.length(); if l < m and l > 0.01: velocity += q / l * (m - l) * 60.0 * dt * 6.0
 	move_and_slide(); _cur = global_position
 	if is_on_floor() and not ground and was < -7.0: land = clampf(-was / 26.0, 0.0, 1.0); Sfx.play("land", -8.0 + land * 8.0); if was < -13.0: Vfx.burst("dust", global_position, Color("8a7a66"), 0.8)
+	_pit = _pit + dt if ground and w.level.in_pit(Vector2(global_position.x, global_position.z)) else maxf(_pit - dt * 0.5, 0.0)
+	if _pit > 5.0 and _pit - dt <= 5.0: Game.ui.toast("Не выбраться? Удерживайте %s: Чур вытащит" % Controls.label("use"))
 	if global_position.y < -30.0 or global_position.y < w.level.height(global_position.x, global_position.z) - 3.0: global_position = w.level.at(Vector2(global_position.x, global_position.z).limit_length(w.level.R), 0.5); velocity = Vector3.ZERO; _cur = global_position; _prev = _cur
 	if w.level.lava_y > -50.0 and global_position.y < w.level.lava_y + 0.25 and ok(): velocity.y = 11.5; hurt(16.0, global_position, {"dot": 1, "burn": 1.0}); Vfx.burst("fire", global_position, Color("ff6a1e"), 1.2); Sfx.play("lava")
 	var v2 := Vector2(velocity.x, velocity.z).length()
@@ -531,6 +539,8 @@ func _find_use(dt: float) -> void:
 				if l < bd and (l < 1.4 or fit > 0.45): bd = l; use_t = t
 	if use_h and inp.use:
 		hold += dt / (3.0 / (1.0 + st.s("revive"))); if hold >= 1.0: hold = 0.0; st.revives += 1; Net.ev("revive", [use_h.peer])
+	elif use_t == null and _pit > 5.0 and inp.use:
+		hold += dt / 1.2; if hold >= 1.0: hold = 0.0; _haul()
 	elif use_t and inp.use and use_t.hold_time() > 0.0:
 		hold += dt / use_t.hold_time(); if hold >= 1.0: hold = 0.0; use_t.use()
 	else:

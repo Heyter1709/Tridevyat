@@ -56,6 +56,7 @@ func _process(dt: float) -> void:
 	last = pos; if p.st.hp < p.st.max_hp() * 0.4 and p.st.potions > 0: p.drink()
 	if p.st.weapons.size() > 1 and p.rel > 0.0 and randf() < dt * 0.6: p.switch_to(1 - p.st.cur)
 	if w.boss and melee and p.st.weapons.size() > 1 and Data.WEAPONS[p.st.weapons[1 - p.st.cur].id].mode != "melee" and randf() < dt: p.switch_to(1 - p.st.cur)
+	if p._pit > 5.0 and p.use_t == null: inp.use = true
 	if p.use_h: inp.use = true; inp.mv = Vector2.ZERO
 	elif p.use_t and _wants(w, p, p.use_t): inp.use = true; inp.use_p = int(t * 5.0) % 3 == 0; inp.mv = Vector2.ZERO
 func _wants(w: World, p: Player, x: Node3D) -> bool:
