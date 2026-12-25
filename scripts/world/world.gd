@@ -72,7 +72,7 @@ func go() -> void:
 	if desc.kind == "rest": # с привала уходят, когда захотят: врата открыты сразу
 		portal_open = true
 		for th in things: if th.kind == "portal": th.open()
-	if desc.kind != "hub" and me: later(2.2, func() -> void: me.talk("boss" if desc.kind == "boss" else "start", 1.0 / Net.count()))
+	if desc.kind != "hub" and me: later(2.2, func() -> void: me.talk({"boss": "boss", "rest": "haven"}.get(desc.kind, "start"), 1.0 / Net.count()))
 
 func _roster() -> void:
 	if closing: return
@@ -85,33 +85,39 @@ func drop(kind: String, p: Vector3, data: Dictionary, vel: Vector3, auto: bool =
 	var l := Loot.new(); l.w = self; l.kind = kind; l.vel = vel; l.auto_home = auto
 	for k: String in data: l.set(k, data[k])
 	add_child(l); l.global_position = p; l.build(); loots.append(l); return l
-## Высыпать добычу: {coin: сколько монет, gold: на какую сумму, item: [...], weapon: [...], potion, heart, ember}
-func spill(p: Vector3, pr: Dictionary, to: Vector3 = Vector3.ZERO, auto: bool = false) -> void:
-	var big := []; for q: String in pr.get("item", []): big.append(["item", {"id": q}])
+## Высыпать свои гроши: их видит и поднимает только этот игрок.
+func spill(p: Vector3, g: int, c: int, auto: bool = false) -> void:
+	if loots.size() > 90: me.st.gold += g; Game.ui.hud.gold_pop(g); return
+	c = clampi(c, 1, maxi(g, 1)); for i in c: var a := randf() * TAU; var s := randf_range(1.2, 3.6); drop("coin", p, {"n": g / c + (1 if i < g % c else 0)}, Vector3(cos(a) * s, randf_range(4.5, 7.5), sin(a) * s), auto)
+var dry := 0                   ## коробов подряд без оберега
+var _lid := 0
+var _ground := {}              ## что ещё лежит: знает хозяин
+## Хозяин кладёт на землю общую добычу: {item: [...], weapon: [...], spell: [...], potion, heart, ember}
+func give(p: Vector3, pr: Dictionary, to: Vector3 = Vector3.ZERO) -> void:
+	var l := []; var big := []; for q: String in pr.get("item", []): big.append(["item", {"id": q}])
 	for q: Dictionary in pr.get("weapon", []): big.append(["weapon", {"wp": q}])
 	for q: String in pr.get("spell", []): big.append(["spell", {"id": q}])
-	var base := atan2(-to.x, -to.z) if to.length() > 0.1 else randf() * TAU
-	var hv := clampf(Vector2(to.x, to.z).length() * 0.62, 1.4, 3.0) if to.length() > 0.1 else 2.4 # ложится между сундуком и героем
-	for i in big.size(): var a := base + (i - (big.size() - 1) * 0.5) * 0.75 + randf_range(-0.12, 0.12); drop(big[i][0], p, big[i][1], Vector3(-sin(a) * hv, 6.0, -cos(a) * hv))
-	var small := []; var c := int(pr.get("coin", 0)); var g := int(pr.get("gold", 0))
-	if loots.size() > 90 and g > 0: me.st.gold += g; Game.ui.hud.gold_pop(g); c = 0
-	for i in c: small.append(["coin", {"n": maxi(g / c + (1 if i < g % c else 0), 1)}])
-	for k: String in ["heart", "potion"]: for i in int(pr.get(k, 0)): small.append([k, {}])
-	if int(pr.get("ember", 0)) > 0: small.append(["ember", {"n": int(pr.ember)}])
-	for q: Array in small: var a := randf() * TAU; var s := randf_range(1.2, 3.6); drop(q[0], p, q[1], Vector3(cos(a) * s, randf_range(4.5, 7.5), sin(a) * s), auto and q[0] == "coin")
-## Награда за дело, у каждого своя: 1 мелочь, 2 вещь, 3 хорошая вещь, 4 княжья.
+	var base := atan2(-to.x, -to.z) if to.length() > 0.1 else rng.randf() * TAU; var hv := clampf(Vector2(to.x, to.z).length() * 0.62, 1.4, 3.0) if to.length() > 0.1 else 2.4 # ложится между сундуком и героем
+	for i in big.size(): var a := base + (i - (big.size() - 1) * 0.5) * 0.75 + rng.randf_range(-0.12, 0.12); l.append(big[i] + [Vector3(-sin(a) * hv, 6.0, -cos(a) * hv)])
+	for k: String in ["heart", "potion", "ember"]:
+		var c := int(pr.get(k, 0)); if k == "ember" and c > 0: pr.ember_n = c; c = 1
+		for i in c: var a := rng.randf() * TAU; var s := rng.randf_range(1.2, 3.0); l.append([k, {"n": int(pr.ember_n)} if k == "ember" else {}, Vector3(cos(a) * s, rng.randf_range(4.5, 7.0), sin(a) * s)])
+	for q: Array in l: _lid += 1; q.append(_lid); _ground[_lid] = true
+	if not l.is_empty(): Net.ev("h_drop", [p, l])
+## Награда за дело, одна на всех: 1 мелочь, 2 вещь, 3 хорошая вещь, 4 княжья. Грошей нет.
 func reward_drop(p: Vector3, tier: int) -> void:
-	var st := me.st; var d := int(desc.depth); var g := 1.0 + d * 0.22; var pr := {}
+	var l := me.st.luck(); var n := Net.count(); var pr := {}; var no := me.st.full() if n == 1 else []
 	match tier:
-		1: pr = {"coin": 6, "gold": roundi(18 * g)}; if st.rng.randf() < 0.2: pr.item = [Data.roll_item(st.luck(), st.rng)]
+		1:
+			if rng.randf() < 0.3: pr.item = [Data.roll_item(l, rng, 0, no)]
+			else: pr[["potion", "heart"][rng.randi() % 2]] = 1
 		2:
-			pr = {"coin": 7, "gold": roundi(26 * g)}
-			if st.rng.randf() < 0.65: pr.item = [Data.roll_item(st.luck() + 0.6, st.rng)]
-			if st.rng.randf() < 0.3: pr.potion = 1
-		3: pr = {"coin": 9, "gold": roundi(36 * g), "item": [Data.roll_item(st.luck() + 1.0, st.rng, 1)], "ember": 2}
-		_: pr = {"coin": 12, "gold": roundi(70 * g), "item": [Data.roll_item(st.luck() + 1.0, st.rng, 1), Data.roll_item(st.luck() + 1.0, st.rng)], "weapon": [Data.roll_weapon(st.luck() + 2.0, d + 1, st.rng, st.weapons.map(func(x: Dictionary) -> String: return x.id))], "ember": 4}
-	if me.global_position.distance_to(p) > 45.0: p = me.global_position + Vector3(0, 1.4, 0) + me.look() * 2.0
-	Vfx.light(p, Color("ffd98a"), 5.0, 10.0, 0.6); Vfx.burst("coin", p, Color("ffd23f"), 2.0); spill(p, pr, me.global_position - p)
+			if rng.randf() < 0.7: pr.item = [Data.roll_item(l + 0.4, rng, 0, no)]
+			else: pr.potion = 1
+		3: pr = {"item": [Data.roll_item(l + 0.8, rng, 1, no)], "ember": 2}
+		_: pr = {"item": [Data.roll_item(l + 0.8, rng, 1, no), Data.roll_item(l + 0.5, rng, 0, no)], "weapon": [Data.roll_weapon(l + 1.5, int(desc.depth) + 1, rng, me.st.weapons.map(func(x: Dictionary) -> String: return x.id))], "ember": 4}
+	if tier > 1: for i in n - 1: if rng.randf() < 0.45: pr.item = pr.get("item", []) + [Data.roll_item(l, rng)]
+	Net.ev("h_shine", [p]); give(p, pr)
 
 func _add_hero(id: int) -> void:
 	var h: Hero
@@ -230,13 +236,18 @@ func on_request(from: int, kind: String, a: Array) -> void:
 				if e and not e.dead: e.damage(clampf(float(h[1]), 0.0, 1e6), from, h[2], h[3], int(h[4]))
 		"area": area(from, a[0], float(a[1]), clampf(float(a[2]), 0.0, 1e6), a[3], float(a[4]))
 		"use": if director: director.used(from, String(a[0]), a[1])
+		"open": for th in things: if th.key == a[0]: th.serve(from, a[1], a[2]); break
+		"take": if _ground.has(int(a[0])): _ground.erase(int(a[0])); Net.ev("h_take", [int(a[0]), from])
+		"drop": _lid += 1; _ground[_lid] = true; Net.ev("h_drop", [a[0], [["weapon", {"wp": a[1]}, a[2], _lid]]])
 		"foe_hit": pass
 
 ## Урон по кругу, считает хозяин. st может нести stun и pull.
 func area(from: int, pos: Vector3, r: float, dmg: float, st: Dictionary, push: float) -> void:
 	var nums := []
-	for e in in_radius(pos, r):
-		var d := e.near(pos); var f := 1.0 - 0.45 * clampf(d / r, 0.0, 1.0); var dir := (e.center() - pos); dir.y = maxf(dir.y, 0.0) + 0.6; dir = dir.normalized(); var q := e.damage(dmg * f, from, st, dir * push, -1)
+	var l := in_radius(pos, r); l.sort_custom(func(x: Enemy, y: Enemy) -> bool: return x.near(pos) - (99.0 if x.is_boss() else 0.0) < y.near(pos) - (99.0 if y.is_boss() else 0.0)); var k := -1
+	for e in l:
+		if e.def.ai != "static": k += 1
+		var d := e.near(pos); var f := (1.0 - 0.45 * clampf(d / r, 0.0, 1.0)) * Data.wide(maxi(k, 0)); var dir := (e.center() - pos); dir.y = maxf(dir.y, 0.0) + 0.6; dir = dir.normalized(); var q := e.damage(dmg * f, from, st, dir * push, -1)
 		if q > 0.5: nums.append([e.id, q])
 	if nums.size() > 0: Net.to(from, "h_nums", [nums])
 
@@ -245,6 +256,7 @@ func on_event(from: int, kind: String, a: Array) -> void:
 	var h: Hero = heroes.get(from)
 	match kind:
 		"talk": if h: h.speak(String(a[0]))
+		"emote": if h: h.emote(String(a[0]))
 		"h_spawn": spawn_enemy(a)
 		"h_atk": var e: Enemy = enemies.get(int(a[0])); if e and not e.dead: e.attack(String(a[1]), a[2])
 		"h_die": var e2: Enemy = enemies.get(int(a[0])); if e2: _died(e2, int(a[1]), a[2], int(a[3]), int(a[4]))
@@ -254,7 +266,15 @@ func on_event(from: int, kind: String, a: Array) -> void:
 		"h_react": _react(int(a[0]), String(a[1]), a[2])
 		"h_obj": _objective(a[0])
 		"h_deed": if deeds: deeds.apply(int(a[0]), a[1])
-		"h_loot": reward_drop(a[0], int(a[1]))
+		"h_drop": for q: Array in a[1]: drop(q[0], a[0], (q[1] as Dictionary).merged({"lid": int(q[3])}), q[2])
+		"h_take":
+			for l in loots:
+				if l.lid != int(a[0]) or l.used: continue
+				if int(a[1]) == Net.me(): l.got()
+				else: l.lost(heroes.get(int(a[1])))
+				break
+		"h_open": for th in things: if th.key == a[0]: th.opened(int(a[1]), a[2]); break
+		"h_shine": Vfx.light(a[0], Color("ffd98a"), 5.0, 10.0, 0.6); Vfx.burst("coin", a[0], Color("ffd23f"), 2.0)
 		"h_bolt": _sky(a[0])
 		"h_done":
 			if a[0]: Game.run.bosses = int(Game.run.get("bosses", 0)) + 1
@@ -264,10 +284,14 @@ func on_event(from: int, kind: String, a: Array) -> void:
 		"h_fill": for th in things: if th.kind == "seal" and int(th.info.get("i", -1)) == int(a[0]) and not th.used: th.fill = float(a[1])
 		"h_wake": for q: Variant in a[0]: var e5: Enemy = enemies.get(int(q)); if e5: e5.rouse(false)
 		"h_clock": Game.run.ct = float(a[0]); Game.run.ease = a[1]
-		"h_moon": moon = float(a[0]); Game.ui.banner("Кровавый месяц", "Нечисть лютует, но и грошей вдвое"); Sfx.play("curse", 2.0, 0.6)
+		"h_moon": moon = float(a[0]); Game.ui.banner("Кровавый месяц", "Нечисть лютует, зато гроши звенят чаще"); Sfx.play("curse", 2.0, 0.6)
 		"h_thing": for th in things: if th.key == a[0]: th.remote(a[1])
 		"h_msg": Game.ui.banner(a[0], a[1])
 		"h_reward": me.reward(a[0])
+		"h_say": Voice.note(String(a[0]))
+		"h_steam":
+			Vfx.burst("bigsmoke", a[0], Color("f2eee4"), 1.6); Sfx.at("steam", a[0], 4.0)
+			if me.ok() and me.global_position.distance_to(a[0]) < 9.0: me.st.temper += 1; me.st.recompute(); me.heal(me.st.max_hp() * 0.6); Game.ui.toast("Пропарились: здоровья и брони прибавилось до конца похода")
 		"h_revive_all": for x: Hero in heroes.values(): x.come_back()
 		"h_zone_el": for z in zones: if z.key == int(a[0]): z.set_elem(a[1])
 		"shot": if h and from != Net.me(): h.see_shot(a)
@@ -276,6 +300,7 @@ func on_event(from: int, kind: String, a: Array) -> void:
 		"swing": if h and from != Net.me(): h.see_swing(a)
 		"hero": if h: h.on_hero(String(a[0]), a.slice(1))
 		"revive": if int(a[0]) == Net.me(): me.revived(from)
+		"sip": if from != Net.me() and me.ok() and me.global_position.distance_to(a[0]) < 9.0: me.heal(me.st.max_hp() * 0.17); Game.ui.toast("Медовар угостил всю артель")
 		"ally": if h: var z := add_zone("bear", a[0], 3.0, 170.0, from, 1.0 + 0.16 * Game.ed(), 0); z.hero = h; Sfx.at("growl", a[0], 3.0, 0.8)
 		"boom": if from != Net.me(): Vfx.explosion(a[0], a[1], a[2]); Sfx.at("boom", a[0], 0.0)
 		"ping": Game.ui.hud.add_ping(a[0], Net.players[from].name, a[1])
@@ -292,6 +317,9 @@ func spawn_enemy(a: Array) -> Enemy:
 		"liho": e = BossLiho.new()
 		"chudo": e = BossChudo.new()
 		"viy": e = BossViy.new()
+		"morskoy": e = BossMorskoy.new()
+		"zhar": e = BossZhar.new()
+		"idolishe": e = BossIdolishe.new()
 		_: e = Enemy.new()
 	e.w = self; e.id = id; e.type = type; e.elite = String(a[3]); e.big = float(a[4]); e.max_hp = float(a[5]); e.hp = e.max_hp; e.dmg_mult = float(a[6]); e.flags = int(a[7]) if a.size() > 7 else 0; add_child(e); e.global_position = a[2]; e.build(); enemies[id] = e; elist.append(e)
 	if Data.BOSSES.has(type): boss = e
@@ -302,7 +330,7 @@ func spawn_enemy(a: Array) -> Enemy:
 func spawn(type: String, pos: Vector3, elite: String = "", big: float = 1.0, hp_mul: float = 1.0, fl: int = 0) -> Enemy:
 	var id := _next; _next = _next % 60000 + 1; var df: Dictionary = Data.ENEMIES.get(type, Data.BOSSES.get(type, Enemy.EXTRA.get(type, {}))); var n := Net.count(); var is_boss := Data.BOSSES.has(type)
 	var hp: float = float(df.hp) * hp_mul
-	if is_boss: hp *= Data.boss_hp_mult(int(desc.depth), Game.ed(), n, int(desc.heat)) * (1.4 if String(desc.get("mode", "")) == "bosses" else 1.0)
+	if is_boss: hp *= Data.boss_hp_mult(int(desc.depth), Game.ed(), n, int(desc.heat)) * (1.2 if String(desc.get("mode", "")) == "bosses" else 1.0)
 	elif not df.has("flat"): hp *= Data.enemy_hp_mult(Game.ed(), n, int(desc.heat)) * om("hp")
 	if elite != "": hp *= 2.6
 	Net.ev("h_spawn", [id, type, pos, elite, big, hp, Data.enemy_dmg_mult(Game.ed(), int(desc.heat), n) * (1.25 if elite != "" else 1.0) * om("dmg"), fl]); return enemies.get(id)
@@ -325,17 +353,14 @@ func _died(e: Enemy, by: int, dir: Vector3, xp: int, gold: int) -> void:
 	e.die(dir); enemies.erase(e.id)
 	if e == boss:
 		boss = null; for x in elist: if x.is_boss() and not x.dead: boss = x; Game.ui.hud.set_boss(x)
+		if boss == null: later(1.6, func() -> void: Voice.note("boss_win", heroes.get(by)))
 	if e.def.ai != "static": Game.run.kills = int(Game.run.get("kills", 0)) + 1
 	if moon > 0.0: gold *= 2
 	if xp > 0 or gold > 0: me.gain(xp, 0, e.center())
-	var c := e.center(); var close := me.global_position.distance_to(c) < 42.0; var pr := {}
-	if gold > 0:
-		gold = me.st.gold_of(gold)
-		if close: pr = {"coin": clampi(1 + gold / 5, 1, 7), "gold": gold}
+	if gold > 0: # гроши роняет только нечисть, и помалу
+		gold = me.st.gold_of(gold); var c := e.center()
+		if me.global_position.distance_to(c) < 42.0: spill(c, gold, clampi(1 + gold / 4, 1, 12 if e.is_boss() else 3), true)
 		else: me.st.gold += gold; Game.ui.hud.gold_pop(gold)
-	if e.elite != "" and close and me.st.rng.randf() < (0.16 if e.elite != "gold" else 0.6): pr.item = [Data.roll_item(me.st.luck(), me.st.rng)]
-	if e.def.ai != "static" and close and me.st.rng.randf() < 0.022: pr.heart = 1
-	if not pr.is_empty(): spill(c, pr, Vector3.ZERO, true)
 	if by == Net.me(): me.on_kill(e)
 
 ## Сухая гроза: круг на земле, через миг молния. Бьёт всех без разбора.
@@ -384,8 +409,8 @@ func shoot(sh: Shot) -> void: shots.append(sh); if sh.node: add_child(sh.node); 
 func orb(col: Color, size: float, model: String = "") -> Node3D:
 	var n := Node3D.new()
 	if model != "": n.add_child(Models.inst(model))
-	var m := MeshInstance3D.new(); m.mesh = Vfx.quad(size, "p_soft", col, 3.0); m.material_override = Vfx.mat("p_soft", col, 1.7, true, BaseMaterial3D.BILLBOARD_ENABLED); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m)
-	var m2 := MeshInstance3D.new(); m2.mesh = Vfx.quad(size * 0.45, "p_soft", Color.WHITE, 3.0); m2.material_override = Vfx.mat("p_soft", Color.WHITE, 1.5, true, BaseMaterial3D.BILLBOARD_ENABLED); m2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m2); return n
+	var m := MeshInstance3D.new(); m.mesh = Vfx.quad(size, "p_soft", col, 3.0); m.material_override = Vfx.mat("p_soft", col, 1.35, true, BaseMaterial3D.BILLBOARD_ENABLED); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m)
+	var m2 := MeshInstance3D.new(); m2.mesh = Vfx.quad(size * 0.34, "p_soft", Color.WHITE, 3.0); m2.material_override = Vfx.mat("p_soft", Color.WHITE, 1.15, true, BaseMaterial3D.BILLBOARD_ENABLED); m2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m2); return n
 
 ## Вражеский снаряд: летит у каждого, попадание каждый проверяет на себе.
 func foe_shot(pos: Vector3, vel: Vector3, dmg: float, col: Color, size: float, o: Dictionary = {}) -> Shot:
@@ -424,7 +449,7 @@ func _shots(dt: float) -> void:
 				if q.size() > 0:
 					s.seen[e.id] = true; var hp2 := a + dir * float(q[0])
 					if s.blast > 0.0: _end(s, hp2, -dir, true); stop = true; break
-					me.hit(e, s.dmg, s.o.merged({"head": q[1], "part": q[2], "dir": dir, "pos": hp2}, true))
+					me.hit(e, s.dmg, s.o.merged({"head": q[1], "part": q[2], "dir": dir, "pos": hp2, "nth": s.seen.size() - 1}, true))
 					if s.o.has("hops"):
 						s.o.hops -= 1; var nx := nearest(e.aim_point(), 13.0, false, Vector3.ZERO, 0.0, s.seen)
 						if s.o.hops <= 0 or nx == null: _end(s, hp2, -dir, true); stop = true; break

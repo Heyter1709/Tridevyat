@@ -81,6 +81,7 @@ var asleep := false
 var pack := -1                  ## чья стая (у хозяина)
 var rec := 0.55                 ## сколько длится провод удара
 var ward := 0.0                 ## защита знахарки
+var drunk := 0.0                ## хмелён: бьёт вполсилы и еле бредёт
 var rage_t := 0.0
 var home := Vector3.ZERO
 var _wk := randf() * 0.5
@@ -153,6 +154,7 @@ func step(dt: float) -> void:
 	if dead: _dying(dt); return
 	if asleep:
 		_sleep(dt); return
+	if drunk > 0.0: drunk -= dt; if randf() < dt * 3.0: Vfx.burst("puff", head_pos(), Color("ffd98a"), 0.4)
 	if Net.is_host(): _statuses(dt); _brain(dt)
 	else: _follow(dt)
 	_run_attack(dt); _look(dt)
@@ -304,7 +306,8 @@ func _kill(from: int, push: Vector3) -> void:
 	if rot_ and int(rot_.n) >= 1:
 		for e in w.in_radius(center(), 4.5): if e != self: e._apply({"rot": float(rot_.dps) * 2.5}, int(rot_.by), 0.0)
 	var g := 0.38 * float(def.gold) * (6.0 if elite == "gold" else (2.5 if elite != "" else 1.0)) * (big * 2.0 if big > 1.3 else 1.0) * (1.0 + 0.2 * Game.ed()); var x := float(def.xp) * (2.5 if elite != "" else 1.0) * (3.0 if big > 1.3 else 1.0) * (1.0 + 0.1 * Game.ed())
-	Net.ev("h_die", [id, from, push.limit_length(9.0), roundi(x * crew), int(g * crew + randf())])
+	if flags & 8: g = 0.0; x = 0.0; crew = 0.0 # лишняя нечисть у врат: ни грошей, ни опыта
+	Net.ev("h_die", [id, from, push.limit_length(9.0), roundi(x * crew), int(g * crew + (randf() if g > 0.0 else 0.0))])
 	if type == "keg": var kp := center(); w.later(0.1, func() -> void: w.area(from, kp, 5.4, 150.0 * (1.0 + 0.32 * int(w.desc.depth)), {"fire": 40.0}, 12.0))
 	if w.director: w.director.on_death(self)
 
@@ -368,10 +371,11 @@ func _pick_target() -> void:
 	if w.director and w.director.idol and is_instance_valid(w.director.idol) and not w.director.idol.dead and w.director.idol_on and id % 3 != 0 and bd > 7.0: best = w.director.idol
 	target = best
 func tpos() -> Vector3: return target.global_position if is_instance_valid(target) else global_position
-func dmg() -> float: return float(def.dmg) * dmg_mult
+func dmg() -> float: return float(def.dmg) * dmg_mult * (1.0 if drunk <= 0.0 else (0.8 if is_boss() else 0.5))
 func slow() -> float:
 	var v := 0.6 if chill > 0.0 and not is_boss() else 1.0
-	for z in w.zones: if z.kind in ["bog", "ice"] and z.pos.distance_to(global_position) < z.r: v *= 0.55; break
+	if drunk > 0.0 and not is_boss(): v *= 0.6
+	for z in w.zones: if z.kind in ["bog", "ice", "mead", "goo"] and z.pos.distance_to(global_position) < z.r: v *= 0.55; break
 	return v * (1.3 if rage_t > 0.0 else 1.0)
 
 func _brain(dt: float) -> void:
@@ -425,11 +429,11 @@ func _far_choice(d: float) -> void:
 			if _see: act("volley" if d > 13.0 and randf() < 0.35 else "shot")
 			else: cd = 0.4
 		"caster":
-			if _see: act(["lob", "lob", "hex"][randi() % 3])
+			if _see: act(["lob", "lob", "hex"][randi() % 3] if type != "rusalka" else ("song" if d < 12.0 and randf() < 0.45 else ["lob", "bubbles"][randi() % 2]))
 			else: cd = 0.4
 		"flyer": act("dive" if randf() < 0.4 and d < 14.0 else "fireball")
 		"drake": act("breathe" if randf() < 0.5 and d < 17.0 else "fan3")
-		"ghost": act(["shards", "shards", "wail", "blink"][randi() % 4])
+		"ghost": act(["shards", "shards", "wail", "blink"][randi() % 4] if type != "polud" else ["reap", "reap", "heat", "blink"][randi() % 4])
 		"spitter":
 			if d < 4.6: act("belly")
 			elif d > 5.0 and d < 13.0 and _see and randf() < 0.4: act("tongue")
@@ -456,6 +460,7 @@ func _melee_choice(d: float) -> void:
 		"tank", "golem":
 			var side := fwd().dot((tpos() - global_position).normalized())
 			if d < rch + 0.6: act("slam" if r < 0.6 and side > 0.4 else "backhand")
+			elif type == "istukan" and d < 21.0 and r < 0.4: act("gaze")
 			elif d < 19.0 and r < 0.6: act("roots" if def.ai == "tank" and r < 0.32 else ("spikes" if def.ai == "golem" and r < 0.32 else "toss"))
 			else: cd = 0.6
 		"shield":
@@ -497,8 +502,8 @@ func _move(dt: float, want: Vector3) -> void:
 					if l < m * m and l > 0.0001: _sep += q / sqrt(l) * (m - sqrt(l)) * 3.5
 	var mv := vel + knock + (_sep if def.ai != "static" else Vector3.ZERO); mv.y = 0; knock *= exp(-dt * 5.0); var p := global_position; var n := p + mv * dt
 	if target is Hero and def.ai != "static": # не лезть лицом в камеру: держать длину руки
-		var h := target as Hero; var q := Vector2(n.x - h.global_position.x, n.z - h.global_position.z); var gap := rad + (0.95 if atk == "" else 0.55); var l := q.length()
-		if l < gap and l > 0.01 and absf(h.global_position.y - n.y) < hgt: q *= (gap - l) / l * minf(dt * 9.0, 1.0); n += Vector3(q.x, 0, q.y)
+		var h := target as Hero; var q := Vector2(n.x - h.global_position.x, n.z - h.global_position.z); var gap := rad + absf((def.head as Vector3).z if def.has("head") else 0.0) * maxf(big, 1.0) * 0.7 + (0.95 if atk == "" else 0.6); var l := q.length()
+		if l < gap and l > 0.01 and absf(h.global_position.y - n.y) < hgt: q *= (gap - l) / l * minf(dt * 14.0, 1.0); n += Vector3(q.x, 0, q.y)
 	var fly: bool = def.ai in ["flyer", "ghost", "drake"]
 	if fly:
 		if Vector2(n.x, n.z).length() > w.level.R + 3.0: n = p.move_toward(Vector3(0, p.y, 0), 3.0 * dt)
@@ -615,8 +620,30 @@ func attack(k: String, a: Array) -> void:
 			var dir := (tp - global_position); dir.y = 0; var l := minf(dir.length() + 6.0, 18.0); dir = dir.normalized(); var f0 := Vector3(global_position.x, w.level.height(global_position.x, global_position.z), global_position.z); Vfx.warn_line(f0, dir, l, 3.0, 0.9, Color("ff7a26"))
 			begin("dive", 0.9, func() -> void: _lunge(dir * l * 4.4); Sfx.at("breath", center(), -3.0, 1.3); for i in 6: var p := f0 + dir * (l * (i + 0.6) / 6.0); p.y = w.level.height(p.x, p.z); w.later(i * 0.09, func() -> void: Vfx.burst("fire", p + Vector3(0, 0.6, 0), Color("ff7a26"), 1.2); w.foe_blast(p, 1.7, d * 0.8, {"burn": 1.0, "once": id}); if i % 2 == 0: w.add_zone("foe_fire", p, 1.5, 3.0, 0, d * 0.25, 0)), "inhale", 0.9)
 		"lob":
-			var p := Vector3(tp.x, w.level.height(tp.x, tp.z), tp.z); Vfx.warn(p, 2.8, 1.45, Color("a8e03a"))
-			begin("hurl", 0.55, func() -> void: _glob(p, 0.9, d, 2.8, "foe_rot", Color("9be24a")))
+			var p := Vector3(tp.x, w.level.height(tp.x, tp.z), tp.z); var wet := type == "rusalka"; Vfx.warn(p, 2.8, 1.45, Color("6fd8ff") if wet else Color("a8e03a"))
+			begin("hurl", 0.55, func() -> void: _glob(p, 0.9, d, 2.8, "foe_wet" if wet else "foe_rot", Color("6fd8ff") if wet else Color("9be24a")))
+		"song": # зовёт к себе: ноги сами идут
+			begin("chant", 0.8, func() -> void:
+				Sfx.at("song", center(), 2.0, 1.5); for i in 8: w.later(i * 0.18, func() -> void:
+					if dead or atk != "chant": return
+					Vfx.ring(global_position, 13.0, Color("7fe8ff"), 0.5, 0, 0.9); var q := global_position - w.me.global_position; q.y = 0.0
+					if w.me.ok() and q.length() < 13.0 and q.length() > 1.6: w.me.velocity += q.normalized() * 4.2; w.me.slow_t = maxf(w.me.slow_t, 0.3)), "wind", 1.7)
+			w.later(2.35, func() -> void: if not dead: Vfx.burst("splash", global_position, Color("cdeeff"), 2.4); Vfx.ring(global_position, 4.4, Color("7fe8ff"), 0.4); Sfx.at("splash", global_position, 3.0); w.foe_blast(global_position, 4.0, d * 1.2, {"push": 9.0, "e": id}))
+		"bubbles":
+			begin("chant", 0.7, func() -> void: Sfx.at("splash", center(), 0.0, 1.5); var f := head_pos(); var b := (hero_at(who) - global_position).normalized(); for i in 4: var s := w.foe_shot(f, b.rotated(Vector3.UP, (i - 1.5) * 0.35) * 7.0, d * 0.7, Color("8fe8ff"), 0.95, _opts().merged({"homing": 0.9, "life": 4.0, "slow": 1.5})); s.target = w.heroes.get(who), "wind", 0.7)
+		"reap": # шаг из марева и взмах косой
+			var p := Vector3(tp.x, w.level.height(tp.x, tp.z), tp.z); Vfx.warn(p, 3.1 * bl, 0.8, Color("ffd23f")); Vfx.burst("fire", center(), Color("ffe08a"), 0.8)
+			begin("slam", 0.8, func() -> void:
+				Vfx.burst("fire", center(), Color("ffe08a"), 1.2); if Net.is_host() and w.level.walkable(Vector2(p.x, p.z)): global_position = p + (global_position - p).limit_length(1.6)
+				Vfx.slash(p + Vector3(0, 1.1, 0), yaw, 3.3 * bl, Color("ffe08a"), 1.0, 0.1, 0.32); Vfx.slash(p + Vector3(0, 1.1, 0), yaw + PI, 3.3 * bl, Color("ffe08a"), 1.0, 0.1, 0.32); Sfx.at("w_sword", p, 1.0, 0.75); w.foe_blast(p, 3.1 * bl, d, _opts().merged({"burn": 1.0, "push": 5.0})), "wind", 0.7)
+		"heat":
+			begin("chant", 0.6, Callable(), "wind", 1.4)
+			for i in 3: w.later(0.15 + i * 0.45, func() -> void: if not dead: var p := hero_at(who); p.y = w.level.height(p.x, p.z); Vfx.warn(p, 2.2, 0.85, Color("ffd23f")); w.later(0.85, func() -> void: Vfx.burst("fire", p + Vector3(0, 0.6, 0), Color("ffe08a"), 1.8); Vfx.tracer(p + Vector3(0, 18, 0), p, Color("ffe9a0"), 0.6, 0.25); Sfx.at("ignite", p, 0.0, 1.2); w.foe_blast(p, 2.2, d * 0.75, {"burn": 1.0, "e": id})))
+		"gaze": # истукан жжёт взглядом по прямой
+			var dir := (tp - global_position); dir.y = 0; dir = dir.normalized(); var f0 := global_position; Vfx.warn_line(f0, dir, 22.0, 2.2, 1.05, sc)
+			begin("smash", 1.05, func() -> void:
+				var e := f0 + dir * 22.0; Vfx.tracer(head_pos(), e + Vector3(0, 0.6, 0), Color("ff5a3a"), 0.5, 0.35); Sfx.at("zap", center(), 3.0, 0.6); Game.shake_at(f0, 0.3, 20.0); for i in 7: Vfx.burst("fire", f0 + dir * (2.0 + i * 3.0) + Vector3(0, 0.5, 0), Color("ff6a3a"), 1.2)
+				var q := w.me.global_position - f0; q.y = 0.0; var al := q.dot(dir); if w.me.ok() and al > 0.0 and al < 22.0 and absf(q.cross(dir).y) < 1.35: w.me.hurt(d, global_position, {"burn": 1.0, "e": id}), "wind", 0.8)
 		"glob":
 			var g := RandomNumberGenerator.new(); g.seed = sd; begin("toss" if rig.style == "brute" else "hurl", 0.8, func() -> void: for i in 3: var p := tp + Vector3(g.randf_range(-4, 4), 0, g.randf_range(-4, 4)) * (0.0 if i == 0 else 1.0); p.y = w.level.height(p.x, p.z); Vfx.warn(p, 2.4, 1.0 + i * 0.15, Color("6fd8ff")); _glob(p, 1.0 + i * 0.15, d * 0.8, 2.4, "foe_wet", Color("6fd8ff")), "inhale", 0.8)
 		"belly":

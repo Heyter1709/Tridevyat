@@ -24,6 +24,7 @@ func _ready() -> void:
 func apply_volumes() -> void:
 	for q: Array in [["Master", "master"], ["Music", "music"], ["SFX", "sfx"], ["Voice", "voice"]]:
 		var i := AudioServer.get_bus_index(q[0]); var v := float(Save.opt(q[1])); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001))); AudioServer.set_bus_mute(i, v < 0.005)
+	if is_instance_valid(Talk) and Talk.is_node_ready(): Talk.volume()
 
 ## У частых звуков несколько вариантов: имя, имя_1, имя_2. Берём любой, кроме прошлого.
 var _var := {}
@@ -63,7 +64,7 @@ func music(n: String) -> void:
 ## Земля: её фоновый шум и её эхо.
 var amb: AudioStreamPlayer
 var _amb := ""
-const ECHO := {"mines": [0.75, 0.26, 0.35], "koschei": [0.85, 0.17, 0.5], "swamp": [0.45, 0.06, 0.7], "burnt": [0.4, 0.05, 0.6], "hub": [0.35, 0.04, 0.7], "steppe": [0.3, 0.03, 0.6], "rifei": [0.8, 0.2, 0.4], "luko": [0.4, 0.05, 0.6], "nav": [0.9, 0.24, 0.45]}
+const ECHO := {"mines": [0.75, 0.26, 0.35], "koschei": [0.85, 0.17, 0.5], "swamp": [0.45, 0.06, 0.7], "burnt": [0.4, 0.05, 0.6], "hub": [0.35, 0.04, 0.7], "steppe": [0.3, 0.03, 0.6], "rifei": [0.8, 0.2, 0.4], "luko": [0.4, 0.05, 0.6], "nav": [0.9, 0.24, 0.45], "dno": [0.85, 0.2, 0.75], "iriy": [0.4, 0.06, 0.5], "kapishche": [0.7, 0.16, 0.55]}
 func place(biome: String) -> void:
 	if _amb == biome: return
 	_amb = biome; var s := stream("amb_" + biome) if biome != "" else null; amb.stop(); amb.volume_db = -50.0

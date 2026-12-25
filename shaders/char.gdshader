@@ -13,6 +13,9 @@ varying vec3 lp;
 varying vec3 ln;
 void vertex() { lp = VERTEX; ln = NORMAL; }
 void fragment() {
+	if (!IN_SHADOW_PASS) { // у самых глаз фигура тает сеткой: врага вплотную видно насквозь, а не изнутри
+		float nd = -VERTEX.z; if (nd < 1.05 && smoothstep(0.35, 1.05, nd) < fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) + 0.004) discard;
+	}
 	vec3 col = pow(COLOR.rgb, vec3(2.2));
 	float ao = COLOR.a;
 	float emit = UV.y * 10.0;

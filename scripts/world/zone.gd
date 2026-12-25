@@ -27,16 +27,19 @@ var _cd := 0.0
 var _hit := 0.0
 var _j := {}
 var _stp := 0.0
-const COL := {"aura": Color("ffb050"), "arrows": Color("9fe8c0"), "dance": Color("ff9ae0"), "whirl": Color("d8e2cf"), "chur": Color("ffd98a"), "heal": Color("7dff9a"), "bog": Color("9be24a"), "doll": Color("ff7ad0"), "foe_rot": Color("9be24a"), "foe_fire": Color("ff6a1e"), "foe_wet": Color("5fc8ff"), "wall": Color("ffc86a"), "turret": Color("ffb35a"), "song": Color("ffd98a"), "horse": Color("ff9a3a"), "bear": Color("7dffb0"), "feast": Color("ff9f7a"), "decoy": Color("7ff0ff"), "ice": Color("8fe0ff")}
+const COL := {"vortex": Color("5fc8ff"), "secha": Color("ff9a6a"), "mead": Color("ffc24a"), "goo": Color("ffb52e"), "net": Color("e2c890"), "pull": Color("5fc8ff"), "aura": Color("ffb050"), "arrows": Color("9fe8c0"), "dance": Color("ff9ae0"), "whirl": Color("d8e2cf"), "chur": Color("ffd98a"), "heal": Color("7dff9a"), "bog": Color("9be24a"), "doll": Color("ff7ad0"), "foe_rot": Color("9be24a"), "foe_fire": Color("ff6a1e"), "foe_wet": Color("5fc8ff"), "wall": Color("ffc86a"), "turret": Color("ffb35a"), "song": Color("ffd98a"), "horse": Color("ff9a3a"), "bear": Color("7dffb0"), "feast": Color("ff9f7a"), "decoy": Color("7ff0ff"), "ice": Color("8fe0ff")}
 
 func col() -> Color: return Data.ELEM[elem] if elem != "" else COL[kind]
 func build() -> void:
-	global_position = pos; if kind not in ["horse", "bear", "turret", "song"]: Vfx.ring(pos, r, COL[kind], dur, 2, 0.7 if kind == "feast" else 1.5)
+	global_position = pos; if kind not in ["horse", "bear", "turret", "song", "secha"]: Vfx.ring(pos, r, COL[kind], dur, 2, 0.7 if kind == "feast" else 1.5)
 	_lit = OmniLight3D.new(); _lit.light_color = COL[kind]; _lit.light_energy = BRIGHT.get(kind, 1.8); _lit.omni_range = r * 2.4; _lit.position.y = 1.2; add_child(_lit)
 	match kind:
 		"whirl":
 			_n = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r * 0.85; c.bottom_radius = r * 0.16; c.height = 7.5; c.radial_segments = 28; c.rings = 12; c.cap_top = false; c.cap_bottom = false; (_n as MeshInstance3D).mesh = c; _n.position.y = 3.6; add_child(_n); _swirl(_n, Color("eef4e6"), Color("6f8f86"), 1.1, 2.2, 1.6, Vector2(3, 1), 0.35)
 		"chur": _dome(Color("ffd98a"))
+		"vortex", "pull":
+			_n = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r * 0.12; c.height = 1.5; c.radial_segments = 30; c.rings = 8; c.cap_top = false; c.cap_bottom = false; (_n as MeshInstance3D).mesh = c; _n.position.y = 0.55; add_child(_n); _swirl(_n, Color("d8f4ff"), Color("2f8fc0"), 1.0, 3.4, 2.4, Vector2(4, 1), 0.12)
+		"net": _net()
 		"heal": _dome(Color("5dff8a"), 0.45)
 		"doll":
 			_n = Models.inst("hero_jester"); _n.scale = Vector3.ONE * 0.62; add_child(_n)
@@ -52,6 +55,14 @@ func build() -> void:
 	if kind == "whirl": Sfx.at("whirl", pos, 2.0)
 	if kind == "horse": Sfx.at("gallop", pos, 4.0)
 
+## Сеть: круги и нити, раскрываются за миг.
+func _net() -> void:
+	_n = MeshInstance3D.new(); var im := ImmediateMesh.new(); im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for k in 14:
+		var a := k * TAU / 14.0; var b := a + TAU / 14.0
+		for i in 6: var q0 := i / 6.0; var q1 := (i + 1) / 6.0; im.surface_add_vertex(_np(a, q0)); im.surface_add_vertex(_np(a, q1)); im.surface_add_vertex(_np(a, q1)); im.surface_add_vertex(_np(b, q1))
+	im.surface_end(); (_n as MeshInstance3D).mesh = im; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color("ffe9b8"); (_n as MeshInstance3D).material_override = mt; (_n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(_n); _n.scale = Vector3(0.1, 1, 0.1)
+func _np(a: float, q: float) -> Vector3: var x := cos(a) * r * q; var z := sin(a) * r * q; return Vector3(x, w.level.height(pos.x + x, pos.z + z) - pos.y + 0.35 + 0.9 * (1.0 - q), z)
 func _dome(c: Color, sq: float = 0.62) -> void:
 	_n = MeshInstance3D.new(); var s := SphereMesh.new(); s.radius = r; s.height = r * 2.0; s.is_hemisphere = false; (_n as MeshInstance3D).mesh = s; _n.scale.y = sq; add_child(_n); _mat = ShaderMaterial.new(); _mat.shader = load("res://shaders/fx/dome.gdshader"); _mat.set_shader_parameter("noise_tex", Vfx.noise); _mat.set_shader_parameter("color", c); (_n as MeshInstance3D).material_override = _mat; (_n as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 func _dome2(c: Color) -> void:
@@ -84,6 +95,28 @@ func step(dt: float) -> void:
 					var q := pos - e.global_position; q.y = 0; var l := maxf(q.length(), 0.3); e.knock += (q / l * 26.0 + q.cross(Vector3.UP) / l * 16.0) * dt * clampf(l, 0.3, 1.5) / (4.0 if e.def.ai in ["tank", "shield"] else 1.0)
 			if mine and _tk <= 0.0: _tk = 0.4; Net.req("area", [pos + Vector3(0, 1.0, 0), r * 1.15, power * 0.8 * (2.0 if elem != "" else 1.0), {} if elem == "" else {elem: power * 1.4}, 0.0])
 			if _fx <= 0.0: _fx = 0.12; Vfx.burst("puff" if elem == "fire" else "dust", pos + Vector3(randf_range(-1, 1), 0.3, randf_range(-1, 1)), col() if elem != "" else Color("8a8672"), 0.8)
+		"vortex":
+			if h:
+				for e in w.in_radius(pos + Vector3(0, 1, 0), r * 2.0):
+					if e.is_boss() or e.def.ai == "static": continue
+					var q := pos - e.global_position; q.y = 0; var l := maxf(q.length(), 0.3); e.knock += (q / l * 30.0 + q.cross(Vector3.UP) / l * 14.0) * dt * clampf(l, 0.2, 1.5) / (4.0 if e.def.ai in ["tank", "shield", "golem"] else 1.0)
+			if mine and _tk <= 0.0: _tk = 0.5; Net.req("area", [pos + Vector3(0, 0.6, 0), r, power, {"frost": power, "cold": 1}, 0.0])
+			if _fx <= 0.0: _fx = 0.1; var a := randf() * TAU; Vfx.burst("splash", pos + Vector3(cos(a), 0.2, sin(a)) * r * 0.8, Color("cdeeff"), 0.8)
+		"pull": # воронка вожака тащит героев
+			if w.me.ok():
+				var q := pos - w.me.global_position; q.y = 0; var l := q.length(); if l < r and l > 0.5: w.me.velocity += q / l * power * dt
+			if _fx <= 0.0: _fx = 0.09; var a := randf() * TAU; Vfx.burst("splash", pos + Vector3(cos(a), 0.05, sin(a)) * r * sqrt(randf()), Color("cdeeff"), 0.9)
+		"secha":
+			if is_instance_valid(hero): pos = hero.global_position; global_position = pos
+			if mine and _tk <= 0.0: _tk = 0.5; Net.req("area", [pos + Vector3(0, 0.9, 0), r, power, {}, 3.0])
+			if _fx <= 0.0: _fx = 0.12; var a := t * 13.0; Vfx.slash(pos + Vector3(0, 1.0, 0), a, r * 0.95, COL.secha, 1.0, 0.1, 0.26); Vfx.slash(pos + Vector3(0, 0.8, 0), a + PI, r * 0.95, Color("ffe0b0"), 1.0, -0.1, 0.26); Sfx.at("swing", pos, -3.0, 1.2)
+		"mead":
+			if _tk <= 0.0:
+				_tk = 0.5; Vfx.burst("rise", pos, COL.mead, r * 0.5)
+				if w.me.ok() and inside(w.me.global_position): w.me.heal(1.5 * power, true); w.me.mead = 0.8
+			if _fx <= 0.0: _fx = 0.18; Vfx.burst("puff", pos + Vector3(randf_range(-r, r) * 0.6, 0.15, randf_range(-r, r) * 0.6), Color("fff0c0"), 0.8)
+		"goo": if _fx <= 0.0: _fx = 0.3; Vfx.burst("puff", pos + Vector3(randf_range(-1, 1), 0.1, randf_range(-1, 1)), COL.goo, 0.5)
+		"net": _n.scale = _n.scale.lerp(Vector3.ONE, 1.0 - exp(-dt * 12.0))
 		"chur":
 			if h:
 				for e in w.in_radius(pos, r):
@@ -92,14 +125,15 @@ func step(dt: float) -> void:
 		"heal":
 			if _tk <= 0.0:
 				_tk = 0.5; Vfx.burst("rise", pos, COL.heal, r * 0.7)
-				if inside(w.me.global_position): w.me.heal(4.5 * power)
+				if inside(w.me.global_position): w.me.heal(3.0 * power)
 				if mine: for x: Hero in w.heroes.values(): if x.down and inside(x.global_position): Net.ev("revive", [x.peer])
 		"aura": # стихия ходит за героем и бьёт всех вокруг
 			_lit.light_color = Data.ELEM[elem]; if is_instance_valid(hero): pos = hero.global_position; global_position = pos
 			if mine and _tk <= 0.0: _tk = 0.5; Net.req("area", [pos + Vector3(0, 0.8, 0), r, power, {elem: power * 1.5} if elem != "frost" else {"frost": power * 1.5, "cold": 2}, 1.5])
 			if _fx <= 0.0:
 				_fx = 0.07; var a := randf() * TAU; var q := pos + Vector3(cos(a), 0, sin(a)) * r * sqrt(randf()); q.y = w.level.height(q.x, q.z) + 0.2
-				if elem == "storm": if randf() < 0.3: Vfx.bolt(pos + Vector3(0, 2.2, 0), q, Data.ELEM.storm, 0.16, 0.2, 0.05); Vfx.burst("spark", q, Color("d8ccff"), 1.0); Sfx.at("zap", q, -9.0, 1.3)
+				if elem == "storm":
+					if randf() < 0.3: Vfx.bolt(pos + Vector3(0, 2.2, 0), q, Data.ELEM.storm, 0.16, 0.2, 0.05); Vfx.burst("spark", q, Color("d8ccff"), 1.0); Sfx.at("zap", q, -9.0, 1.3)
 				else: Vfx.burst("fire" if elem == "fire" else "frost", q, Data.ELEM[elem], 1.1)
 		"arrows":
 			if mine and _tk <= 0.0: _tk = 0.35; Net.req("area", [pos + Vector3(0, 0.8, 0), r, power, {}, 1.0])
@@ -126,13 +160,13 @@ func step(dt: float) -> void:
 		"song":
 			if is_instance_valid(hero): pos = hero.global_position; global_position = pos
 			if _tk <= 0.0:
-				_tk = 0.5; if w.me.ok() and inside(w.me.global_position): w.me.song = 0.8; w.me.heal(1.5 * power, true)
+				_tk = 0.5; if w.me.ok() and inside(w.me.global_position): w.me.song = 0.8; w.me.heal(1.0 * power, true)
 			if _fx <= 0.0: _fx = 1.1; Vfx.ring(pos + Vector3(0, 0.1, 0), r, COL.song, 1.3, 0, 0.55); Vfx.burst("rise", pos + Vector3(0, 0.6, 0), COL.song, 1.6); Vfx.flare("p_star", pos + Vector3(randf_range(-2, 2), randf_range(1.5, 2.8), randf_range(-2, 2)), COL.song, 0.5, 0.5)
 		"feast":
 			if _tk <= 0.0:
 				_tk = 0.5; Vfx.burst("rise", pos, COL.feast, r * 0.5)
 				if w.me.ok() and inside(w.me.global_position):
-					w.me.heal(3.0 * power)
+					w.me.heal(2.0 * power)
 					for i in w.me.st.weapons.size(): if w.me.st.mag(i) > 0: w.me.st.ammo[i] = w.me.st.mag(i)
 		"decoy":
 			_n.rotation.y = atan2(-dir.x, -dir.z); rig.tick(dt, 0.0, 1.7, false, "cheer")
@@ -179,6 +213,7 @@ func _turret(dt: float, mine: bool) -> void:
 func inside(p: Vector3) -> bool: return Vector2(p.x - pos.x, p.z - pos.z).length() < r and absf(p.y - pos.y) < 4.0
 func _finish() -> void:
 	gone = true
+	if kind == "vortex": Vfx.burst("splash", pos, Color("cdeeff"), 4.0); Vfx.burst("splash", pos + Vector3(0, 2.5, 0), Color("8fd8ff"), 3.4); Vfx.ring(pos, r * 1.2, COL.vortex, 0.4, 0, 2.4); Sfx.at("splash", pos, 6.0, 0.7); if by == Net.me(): Net.req("area", [pos + Vector3(0, 0.8, 0), r * 1.1, power * 8.0, {"frost": power * 3.0, "cold": 2}, 12.0])
 	if kind == "decoy": Vfx.explosion(pos + Vector3(0, 0.8, 0), r, COL.decoy); Sfx.at("boom", pos, 1.0, 1.2); if by == Net.me(): Net.req("area", [pos + Vector3(0, 0.8, 0), r, power, {}, 10.0])
 	if kind in ["bear", "turret", "horse"]: Vfx.burst("magic", pos + Vector3(0, 1, 0), COL[kind], 1.8)
 	if kind == "doll": Vfx.explosion(pos + Vector3(0, 0.8, 0), 5.0, COL.doll); Sfx.at("boom", pos, 2.0); if by == Net.me(): Net.req("area", [pos + Vector3(0, 0.8, 0), 5.0, power, {}, 12.0])

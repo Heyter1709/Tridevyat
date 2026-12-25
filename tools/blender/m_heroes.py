@@ -1,5 +1,6 @@
 from lib import *
 import palette
+mat('honey_h','ffa51e',.15,0,1.2,0,.05)
 def mirror(pts): return [(-x,y,z) for x,y,z in pts]
 def hand(side=1, m='wood_l'):
     # кисть-варежка с тремя пальцами, хват вперёд; начало в запястье, пальцы вниз
@@ -15,7 +16,7 @@ def limb(r1,r2,h,m,at,band=None):
     if band: p.append(torus(r1*.9,.013,band,(x,y,z-h*.445),seg=14,rseg=6,scale=(1,1,1.5)))
     return p
 def hero(cls):
-    W={'smith':1.16,'witch':.92,'ranger':.95,'jester':.98,'bogatyr':1.24,'pushkar':1.04,'guslar':.96,'moroz':1.14,'volhv':1.02}[cls]; M=Model('hero_'+cls,ao=.8,seed=hash(cls)%99 if False else len(cls))
+    W={'smith':1.16,'witch':.92,'ranger':.95,'jester':.98,'bogatyr':1.24,'pushkar':1.04,'guslar':.96,'moroz':1.14,'volhv':1.02,'polyanica':.94,'medovar':1.2,'gost':1.02}[cls]; M=Model('hero_'+cls,ao=.8,seed=hash(cls)%99 if False else len(cls))
     hipz=.74; J=M.joint
     J('hips',(0,0,hipz)); J('torso',(0,0,.82),'hips'); J('head',(0,0,1.31),'torso')
     sx=.33*W
@@ -46,7 +47,7 @@ def hero(cls):
         M.add('shin_'+k,ball(.07,'rope',(lx,0,.42),sub=2),limb(.08*W,.082*W,.31,'wood_l',(lx,0,.42),'iron'))
         M.add('foot_'+k,blob([ball(.085,'wood_d',(lx,-.02,.06),scale=(1,1,.8),sub=2),ball(.08,'wood_d',(lx,.08,.05),scale=(1.05,1.25,.68),sub=2),box((.15,.27,.05),'wood_d',(lx,.04,.03),bevel=.01)],.022,4,.5),box((.155,.27,.022),'iron_d',(lx,.04,.012),bevel=.006))
     # голова-идол
-    hw={'smith':.185,'witch':.155,'ranger':.155,'jester':.165,'bogatyr':.18,'pushkar':.168,'guslar':.158,'moroz':.178,'volhv':.165}[cls]
+    hw={'smith':.185,'witch':.155,'ranger':.155,'jester':.165,'bogatyr':.18,'pushkar':.168,'guslar':.158,'moroz':.178,'volhv':.165,'polyanica':.153,'medovar':.18,'gost':.166}[cls]
     M.add('head',cyl(.1,.09,.09,'rope',(0,0,1.33),seg=14),
         lathe([(0,1.35),(hw*.8,1.35),(hw*.98,1.39),(hw*1.03,1.5),(hw*1.0,1.62),(hw*.93,1.72),(hw*.6,1.79),(0,1.81)],'wood_l',seg=22,scale=(1,.95,1),noise_amt=.003,noise_scale=9))
     fz=1.55; f=hw*.93
@@ -130,6 +131,30 @@ def hero(cls):
         M.add('hips',lathe([(.28,.88),(.33,.76),(.4,.5),(.42,.34),(.4,.34),(.36,.52),(.26,.8)],'paintAc',seg=26,noise_amt=.012,noise_scale=5),torus(.41,.045,'snow',(0,0,.35),seg=28,rseg=8))
         for s,k in ((-1,'l'),(1,'r')):
             x=s*(sx+.02); M.add('arm_'+k,torus(.1,.045,'snow',(x+s*.02,0,1.21),(0,s*24,0),seg=16,rseg=7),*[lathe([(.02,0),(.032,.05),(.024,.14),(0,.2+.05*i)],'ice',(x+s*(.03+.05*i),-.03*i,1.22),(-10,s*(14+26*i),0),seg=6,sharp=10) for i in range(3)]); M.add('fore_'+k,torus(.085,.03,'snow',(s*(sx+.03),0,.76),seg=16,rseg=7))
+    if cls=='polyanica': # удалая поляница: шелом с кокошником, коса до пояса, чешуя
+        M.add('head',lathe([(hw*1.13,1.62),(hw*1.16,1.64),(hw*1.1,1.72),(hw*.9,1.82),(hw*.45,1.92),(.02,2.0),(.012,2.1),(0,2.12)],'steel',seg=24,scale=(1,.98,1)),torus(hw*1.14,.018,'gold',(0,0,1.635),seg=26,rseg=6,scale=(1,.98,1.4)),
+            prism([(-.17,0),(.17,0),(.19,.09),(.11,.2),(0,.27),(-.11,.2),(-.19,.09)],.03,'paintAc',(0,.1,1.63),(-14,0,0),.012),prism([(-.12,.02),(.12,.02),(.13,.08),(.07,.15),(0,.2),(-.07,.15),(-.13,.08)],.04,'gold',(0,.105,1.64),(-14,0,0),.01),ball(.03,'g_red',(0,.14,1.72),sub=2),*[ball(.018,'white' if False else 'linen',((i-3)*.05,.165-abs(i-3)*.012,1.63),sub=1) for i in range(7)],
+            horn([(0,0,2.08),(0,-.12,2.2),(0,-.32,2.12),(0,-.42,1.86)],.05,.014,'cloth_r',10,8))
+        M.add('head',tube(curve([(0,-.13,1.62),(.02,-.24,1.4),(.0,-.27,1.12),(.03,-.28,.82)],22),[.05*(1+.24*math.sin(i*2.1)) for i in range(23)],'hay',9),box((.09,.05,.05),'cloth_r',(.03,-.28,.8),bevel=.014),prism([(-.03,0),(.03,0),(.05,-.12),(-.05,-.1)],.02,'cloth_r',(.03,-.28,.78),bevel=.004),*[tube(curve([(s*.13,.06,1.6),(s*.17,.1,1.45),(s*.15,.1,1.34)],8),.02,'hay',6) for s in (-1,1)])
+        M.add('torso',lathe([(r*1.02,.86),(r*1.12,.96),(r*1.15,1.08),(r*1.06,1.2),(r*.7,1.3)],'steel',seg=26,scale=(1,.87,1)),*[prism([(-.034,.03),(.034,.03),(.03,-.02),(0,-.045),(-.03,-.02)],.012,['steel','gold'][(i+j)%3==0],(math.sin(a)*r*1.17,math.cos(a)*r*1.02,.93+.085*j),(-4,0,-math.degrees(a)),.004) for j in range(4) for i,a in enumerate([(k-4)*.24 for k in range(9)]) if abs(a)>.45 or j in (0,3)],torus(.265,.028,'leather',(0,0,.885),seg=24,rseg=6,scale=(1,.88,1.2)),prism([(-.035,.3),(.035,.3),(.035,-.3),(-.035,-.3)],.03,'paintB',(0,fy+.05,1.04),(3,-38,0),.01))
+        M.add('hips',lathe([(.23,.86),(.29,.76),(.34,.56),(.33,.555),(.26,.76)],'paintAc',seg=24,noise_amt=.016,noise_scale=6),*[prism([(-.05,0),(.05,0),(.055,-.2),(0,-.26),(-.055,-.2)],.02,'leather',(math.sin(a)*.29,math.cos(a)*.27,.86),(12,0,-math.degrees(a)),.006) for a in [k*2*PI/9 for k in range(9)]])
+        for s,k in ((-1,'l'),(1,'r')): M.add('arm_'+k,lathe([(.13,0),(.138,.012),(.12,.06),(.07,.1),(0,.11)],'steel',(s*(sx+.02),0,1.18),(0,s*22,0),seg=16),torus(.132,.012,'gold',(s*(sx+.022),0,1.185),(0,s*22,0),seg=18,rseg=6))
+        cloak('paintAc',1.22,.62,.27,-9,-.26)
+    if cls=='medovar': # медовар: войлочная шапка, усищи, передник, бочонок за спиной
+        M.add('head',lathe([(hw*1.12,1.6),(hw*1.18,1.63),(hw*1.08,1.74),(hw*.8,1.9),(hw*.35,1.99),(0,2.0)],'linen',seg=22,noise_amt=.012,noise_scale=7),torus(hw*1.13,.034,'paintB',(0,0,1.625),seg=24,rseg=7),*[prism([(-.012,0),(.012,0),(.02,.07),(0,.12),(-.02,.07)],.01,['leaf_y','leaf'][i%2],(hw*1.0,.03,1.68),(0,25*i-25,0),.003) for i in range(3)])
+        beard('wood_r',.22,6,.036,.05)
+        for s in (-1,1): M.add('head',horn([(s*.015,f+.06,1.485),(s*.12,f+.07,1.45),(s*.22,f+.03,1.47),(s*.27,f+.0,1.54)],.042,.01,'wood_r',10,8))
+        M.add('torso',lathe([(r*1.0,.86),(r*1.14,.98),(r*1.16,1.1),(r*1.0,1.24),(r*.7,1.3)],'paintAc',seg=26,scale=(1,.9,1)),prism([(-.15,.2),(.15,.2),(.2,-.02),(.22,-.46),(0,-.5),(-.22,-.46),(-.2,-.02)],.025,'leather',(0,fy+.055,1.08),(5,0,0),.01),*[tube(curve([(s*.14,fy+.05,1.27),(s*.2,.05,1.33),(s*.12,-.2,1.22)],8),.016,'leather',6) for s in (-1,1)],torus(.325,.03,'paintB',(0,0,.89),seg=26,rseg=6,scale=(1,.9,1.3)))
+        M.add('torso',lathe([(0,-.27),(.17,-.27),(.21,-.13),(.215,0),(.21,.13),(.17,.27),(0,.27)],'wood_l',(0,-.42,1.12),(0,90,0),seg=20),*[torus(.208,.016,'copper',(x,-.42,1.12),(0,90,0),seg=24,rseg=6) for x in (-.15,.15)],cyl(.03,.03,.09,'copper',(.0,-.64,1.06),(90,0,0),seg=10),ball(.03,'honey_h',(0,-.69,1.02),sub=2),*[lathe([(0,0),(.05,.0),(.06,.1),(.05,.11),(0,.09)],'copper',(x,.27,.76),(8,0,0),seg=12) for x in (-.22,.22)])
+        M.add('hips',lathe([(.27,.86),(.32,.76),(.36,.58),(.35,.575),(.29,.76)],'paintAc',seg=22,noise_amt=.014,noise_scale=7))
+        for s,k in ((-1,'l'),(1,'r')): M.add('arm_'+k,lathe([(.1,0),(.13,-.04),(.125,-.14),(.09,-.17)],'paintAc',(s*(sx+.01),0,1.24),seg=16,noise_amt=.008))
+    if cls=='gost': # заморский гость: соболья шапка, сеть через плечо, якорёк за спиной
+        M.add('head',torus(hw*1.12,.045,'fur',(0,0,1.64),seg=24,rseg=8),lathe([(hw*1.0,1.66),(hw*1.02,1.8),(hw*.98,1.96),(hw*.85,2.0),(0,2.0)],'paintAc',seg=22),*[prism([(0,-.05),(.035,0),(0,.05),(-.035,0)],.016,'gold',(math.sin(a)*hw*1.02,math.cos(a)*hw*1.02,1.83),(0,0,-math.degrees(a)),.004) for a in (-.9,-.45,0,.45,.9)],ball(.032,'g_cyan',(0,hw*1.1,1.69),scale=(1,.6,1),sub=2)); beard('fur',.17,5,.032)
+        M.add('torso',lathe([(r*1.0,.86),(r*1.1,1.0),(r*1.1,1.12),(r*.97,1.25),(r*.6,1.32)],'paintAc',seg=24,scale=(1,.88,1)),torus(.21,.045,'fur',(0,0,1.29),seg=20,rseg=8,scale=(1,.88,.8)),*[cyl(.022,.022,.014,'gold',(s*.06,fy+.055-.1*abs(z-1.06),z),(90,0,0),seg=10) for z in (.96,1.04,1.12,1.2) for s in (-1,1)],torus(.285,.03,'paintB',(0,0,.89),seg=24,rseg=6,scale=(1,.88,1.3)))
+        M.add('torso',*[tube(curve([(-.22+.045*i,fy-.02+.03*math.sin(i),1.27-.01*i),(.0+.04*i,fy+.09,1.08-.035*i),(.24+.01*i,fy-.05,.92-.02*i)],9),.009,'rope',4) for i in range(-1,5)],*[tube(curve([(.2-.055*i,fy-.01,1.27-.055*i),(.13-.055*i,fy+.09,1.12-.05*i),(.02-.055*i,fy+.09,.98-.03*i)],7),.009,'rope',4) for i in range(-1,4)],*[ball(.022,'copper',(.25-.07*i,fy+.04,.9-.0*i),sub=1) for i in range(5)])
+        M.add('torso',*[p.moved(xf((0,-.31,1.06),(0,20,0))) for p in (cyl(.024,.022,.6,'iron',(0,0,.06),seg=8),torus(.055,.015,'iron',(0,0,.41),(90,0,0),seg=14,rseg=6),cyl(.018,.018,.34,'wood_d',(0,0,.28),(0,90,0),seg=7),tube(curve([(-.22,0,-.06),(-.13,0,-.2),(0,0,-.25),(.13,0,-.2),(.22,0,-.06)],12),.025,'iron',7),*[prism([(-.05,-.03),(.05,-.03),(0,.08)],.02,'iron',(s*.22,0,-.06),(0,s*-28,0),.005) for s in (-1,1)])])
+        M.add('hips',lathe([(.24,.86),(.29,.76),(.33,.54),(.35,.42),(.34,.415),(.29,.56),(.22,.8)],'paintAc',seg=24,noise_amt=.012,noise_scale=6),torus(.345,.028,'fur',(0,0,.43),seg=26,rseg=7))
+        for s,k in ((-1,'l'),(1,'r')): M.add('fore_'+k,torus(.082,.026,'fur',(s*(sx+.03),0,.75),seg=16,rseg=7))
     if cls=='volhv':
         M.add('head',blob([ball(.2,'fur',(0,-.03,1.72),scale=(1.05,1.1,.75)),ball(.1,'fur',(0,.17,1.79),scale=(1,1.35,.7)),*[ball(.055,'fur',(s*.14,-.02,1.87),scale=(1,.6,1)) for s in (-1,1)]],.024,3,.5),ball(.03,'char',(0,.3,1.8),scale=(1.2,.8,.8),sub=2),*[ball(.02,'g_yel',(s*.075,.2,1.845),scale=(1,.7,.8),sub=1) for s in (-1,1)],*[horn([(s*.05,.25,1.74),(s*.055,.265,1.69),(s*.05,.26,1.65)],.014,.002,'teeth',5,5) for s in (-1,1)],*[horn([(s*.09,.17,1.73),(s*.092,.18,1.69),(s*.088,.175,1.66)],.012,.002,'teeth',5,5) for s in (-1,1)],
             lathe([(.2,1.35),(.235,1.42),(.24,1.55),(.21,1.7),(.19,1.7),(.215,1.55),(.21,1.42),(.18,1.35)],'fur',(0,-.03,0),(0,0,135),seg=22,arc=270,noise_amt=.012,noise_scale=12))
@@ -149,4 +174,4 @@ def _hood():
         rim+= [V((s*.158,.146,1.32)),V((s*.17,.142,1.48)),V((s*.155,.148,1.62)),V((s*.09,.165,1.715))][::(1 if s<0 else -1)]
     rm=tube(curve([rim[0],rim[1],rim[2],rim[3],(0,.172,1.745),rim[4],rim[5],rim[6],rim[7]],30),.022,'paintB',7)
     return [sh,cap,rm]
-def all_models(): return {('hero_'+c):(lambda c=c: hero(c)) for c in ('smith','witch','ranger','jester','bogatyr','pushkar','guslar','moroz','volhv')}
+def all_models(): return {('hero_'+c):(lambda c=c: hero(c)) for c in ('smith','witch','ranger','jester','bogatyr','pushkar','guslar','moroz','volhv','polyanica','medovar','gost')}

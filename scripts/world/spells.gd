@@ -6,7 +6,7 @@ extends RefCounted
 static func cast(w: World, h: Hero, a: Array) -> void:
 	var id := String(a[0]); var eye: Vector3 = a[1]; var dir: Vector3 = a[2]; var at: Vector3 = a[3]; var pw := float(a[4]); var ar := float(a[5]); var key := int(a[6]); var mine := h.peer == Net.me(); var sp: Dictionary = Data.SPELLS[id]; var dmg := float(sp.dmg) * pw; var col: Color = sp.color
 	if not mine: h.gesture()
-	h.speak("sp_" + id); Vfx.burst("magic", eye + dir * 0.9, col, 0.8); Sfx.at("spell_" + id, eye, 1.0 if mine else -3.0)
+	h.speak("sp_" + id); Vfx.burst("magic", eye + dir * 0.9, col, 0.8); Sfx.at("spell_" + String({"vodovorot": "whirl", "kamni": "rooster", "pelena": "dvoinik", "kolokol": "chur"}.get(id, id)), eye, 1.0 if mine else -3.0)
 	match id:
 		"rooster":
 			var s := Shot.new(); s.side = 0 if mine else 1; s.pos = eye + dir * 0.6; s.vel = dir * 27.0; s.homing = 1.6; s.life = 2.2; s.r = 0.7; s.col = col; s.trail = "fire"; s.node = w.orb(col, 2.2, "") ; s.blast = 5.0 * ar; s.dmg = dmg; s.o = {"src": "spell", "st": {"fire": dmg * 0.6}, "push": 11.0}; w.shoot(s); Vfx.light(eye, col, 4.0, 12.0, 0.4)
@@ -31,6 +31,17 @@ static func cast(w: World, h: Hero, a: Array) -> void:
 			var z := w.add_zone("decoy", h.global_position, 5.0 * ar, 7.0, h.peer, dmg, key); z.dir = Vector3(dir.x, 0, dir.z).normalized(); Vfx.burst("magic", h.global_position + Vector3(0, 1, 0), col, 2.0)
 		"skatert":
 			var q := h.global_position + Vector3(dir.x, 0, dir.z).normalized() * 2.2; q.y = w.level.height(q.x, q.z); var z := w.add_zone("feast", q, 5.0 * ar, 8.0, h.peer, pw, key); z.dir = Vector3(dir.x, 0, dir.z).normalized()
+		"vodovorot": var z := w.add_zone("vortex", at, 4.2 * ar, 4.0, h.peer, dmg, key); z.by = h.peer; Sfx.at("splash", at, 3.0, 0.7)
+		"kamni":
+			var g := RandomNumberGenerator.new(); g.seed = key; Vfx.ring(at, 5.0 * ar, col, 2.2, 2, 1.2)
+			for i in 7: var q := at + Vector3(g.randf_range(-3.6, 3.6), 0, g.randf_range(-3.6, 3.6)) * (0.0 if i == 0 else ar); w.later(0.25 + i * 0.22, _rock.bind(w, q, 2.7 * ar, dmg, mine))
+		"pelena":
+			Vfx.burst("smoke", eye, col, 2.6); Vfx.ring(h.global_position, 6.0, col, 0.6, 0, 2.0); Sfx.at("blink", eye, 3.0, 0.8)
+			for x: Hero in w.heroes.values(): if x.ok() and x.global_position.distance_to(h.global_position) < 6.0 * ar: x.veil_on(3.0); if x == w.me: w.me.sneak = 3.5
+		"kolokol":
+			var p := h.global_position; var r := 11.0 * ar; Sfx.at("bells", p, 6.0, 0.35); Sfx.at("shield", p, 2.0, 0.6); Game.shake_at(p, 0.5, 20.0); for i in 3: w.later(i * 0.12, func() -> void: Vfx.ring(p + Vector3(0, 0.6, 0), r, col, 0.55, 0, 2.2))
+			for s in w.shots: if s.side == 2 and s.pos.distance_to(p) < r and not s.o.has("ghost"): Vfx.burst("spark", s.pos, col, 0.6); s.blast = 0.0; s.life = 0.0
+			if mine: Net.req("area", [p + Vector3(0, 0.8, 0), r, dmg, {"stun": 1.0}, 16.0])
 		"sapogi":
 			var a0 := h.global_position + Vector3(0, 0.9, 0); var b0 := at + Vector3(0, 0.9, 0); Vfx.bolt(a0, b0, col, 0.2, 0.35, 0.05); Vfx.tracer(a0, b0, col, 0.35, 0.4); Vfx.burst("dust", a0 - Vector3(0, 0.8, 0), Color("a8b8c0"), 1.4); Vfx.ring(at, 3.0, col, 0.4)
 			if mine:
@@ -48,6 +59,9 @@ static func _sickle(col: Color, r: float) -> Node3D:
 		for v: Vector3 in [p, q, p2, q, q2, p2]: im.surface_add_vertex(v)
 	im.surface_end(); m.mesh = im; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(col.r * 2.6, col.g * 2.6, col.b * 2.6); mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(m); return n
 
+static func _rock(w: World, q: Vector3, r: float, dmg: float, mine: bool) -> void:
+	q.y = w.level.height(q.x, q.z); var s := w.foe_shot(q + Vector3(5, 20, 2), Vector3(-5, -20, -2) / 0.45, 0.0, Color("ff9a4a"), 1.7, {"life": 0.45, "ghost": 1, "trail": "fire"}); s.r = 0.0
+	w.later(0.45, func() -> void: Vfx.explosion(q + Vector3(0, 0.4, 0), r, Color("ff9a4a"), false); Vfx.burst("chip", q, Color("8a5a40"), 1.8); Sfx.at("slam", q, 0.0, 1.1); Game.shake_at(q, 0.3, 18.0); if mine: Net.req("area", [q + Vector3(0, 0.6, 0), r, dmg, {"fire": dmg * 0.5}, 7.0]))
 static func _goose(w: World, at: Vector3, sd: int, r: float, dmg: float, mine: bool) -> void:
 	var g := RandomNumberGenerator.new(); g.seed = sd * 5711; var a := g.randf() * TAU; var q := sqrt(g.randf()) * 5.0; var p := at + Vector3(cos(a) * q, 0, sin(a) * q); var e := w.nearest(p + Vector3(0, 1, 0), 7.0)
 	if e and g.randf() < 0.8: p = e.global_position
@@ -70,12 +84,15 @@ static func _aim(w: World, h: Hero, dir: Vector3, mx: float) -> Vector3:
 static func _falcon(w: World, h: Hero, dir: Vector3, pw: float, mine: bool) -> void:
 	if not is_instance_valid(h): return
 	var s := Shot.new(); s.side = 0 if mine else 1; s.pos = h.eye() + Vector3(0, 1.0, 0); s.vel = (dir + Vector3(randf_range(-0.7, 0.7), randf_range(0.2, 0.8), randf_range(-0.7, 0.7))).normalized() * 26.0; s.homing = 7.0; s.life = 3.0; s.r = 0.3; s.dmg = 75.0 * pw; s.col = Color("7fe0ff"); s.trail = "spark"; s.o = {"src": "item", "push": 5.0}; s.target = w.nearest(s.pos + dir * 12.0, 30.0); s.node = w.orb(Color("7fe0ff"), 0.5); w.shoot(s)
+static func _fish(w: World, h: Hero, dir: Vector3, pw: float, mine: bool) -> void:
+	if not is_instance_valid(h): return
+	var s := Shot.new(); s.side = 0 if mine else 1; s.pos = h.eye() + dir * 0.5; s.vel = (dir + Vector3(randf_range(-0.8, 0.8), randf_range(0.0, 0.7), randf_range(-0.8, 0.8))).normalized() * 20.0; s.homing = 7.0; s.life = 3.0; s.r = 0.28; s.dmg = 42.0 * pw; s.col = Color("7fe0ff"); s.trail = "puff"; s.o = {"src": "item", "push": 3.0}; s.node = Node3D.new(); s.node.add_child(Models.inst("fx_fish")); w.shoot(s)
 static func _ram(w: World, h: Hero, pw: float, mine: bool, i: int) -> void:
 	if not is_instance_valid(h): return
 	var q := h.global_position; Vfx.burst("dust", q, Color("9a8468"), 1.8); Vfx.ring(q, 3.4, Color("ffd98a"), 0.3, 0, 1.8); if mine: Net.req("area", [q + Vector3(0, 0.8, 0), 3.3 * w.me.st.area(), 150.0 * pw * (1.0 if i == 0 else 0.4), {"stun": 1.6}, 14.0])
 static func _keg(w: World, q: Vector3, pw: float, mine: bool) -> void:
 	q.y = w.level.height(q.x, q.z); Vfx.ring(q, 8.0, Color("ff7a26"), 1.5, 1, 1.4); Sfx.at("fuse", q, 4.0); var m := Models.inst("p_barrel_fire"); w.add_child(m); m.position = q; w.later(1.5, m.queue_free)
-	w.later(1.5, func() -> void: Vfx.explosion(q + Vector3(0, 0.8, 0), 8.5, Color("ff7a26")); Sfx.at("boom", q, 6.0, 0.7); Game.shake_at(q, 0.9, 34.0); if mine: Net.req("area", [q + Vector3(0, 0.8, 0), 8.0 * w.me.st.area(), 330.0 * pw, {"fire": 60.0 * pw}, 18.0]))
+	w.later(1.5, func() -> void: Vfx.explosion(q + Vector3(0, 0.8, 0), 8.5, Color("ff7a26")); Sfx.at("boom", q, 6.0, 0.7); Game.shake_at(q, 0.9, 34.0); if mine: Net.req("area", [q + Vector3(0, 0.8, 0), 8.0 * w.me.st.area(), 230.0 * pw, {"fire": 50.0 * pw}, 18.0]))
 ## a: [герой или умение, место, направление, сила, номер]
 static func ability(w: World, h: Hero, a: Array) -> void:
 	var p: Vector3 = a[1]; var dir: Vector3 = a[2]; var pw := float(a[3]); var mine := h.peer == Net.me()
@@ -101,7 +118,33 @@ static func ability(w: World, h: Hero, a: Array) -> void:
 		"volhv":
 			var q := p + Vector3(dir.x, 0, dir.z).normalized() * 2.4; q.y = w.level.height(q.x, q.z); Vfx.burst("magic", q + Vector3(0, 1, 0), Color("7dffb0"), 2.6); Vfx.ring(q, 6.0, Color("7dffb0"), 0.6); Sfx.at("roar", q, 3.0); Game.shake_at(q, 0.4, 16.0); var z := w.add_zone("bear", q, 1.4, 13.0, h.peer, 55.0 * pw, int(a[4])); z.dir = Vector3(dir.x, 0, dir.z).normalized(); z.hero = h
 			if mine: Net.req("area", [q, 6.0, 20.0 * pw, {"stun": 1.0}, 6.0])
+		"polyanica": var z := w.add_zone("secha", p, 4.0 * (w.me.st.area() if mine else 1.0), 3.0, h.peer, 38.0 * pw, int(a[4])); z.hero = h; Sfx.at("w_sword", p, 5.0, 0.7)
+		"medovar": var q := p + Vector3(dir.x, 0, dir.z).normalized() * 2.5; q.y = w.level.height(q.x, q.z); w.add_zone("mead", q, 5.0, 7.0, h.peer, pw, int(a[4])); Vfx.burst("splash", q, Color("ffc24a"), 2.6); Sfx.at("splash", q, 4.0, 0.8)
+		"gost":
+			var q := _aim(w, h, dir, 26.0); Sfx.at("throw", p, 4.0, 0.7); var s := w.foe_shot(h.eye(), (q + Vector3(0, 1, 0) - h.eye()) / 0.35, 0.0, Color("e2c890"), 0.8, {"life": 0.35, "ghost": 1, "trail": "puff"}); s.r = 0.0
+			w.later(0.35, func() -> void: w.add_zone("net", q, 6.0, 3.0, h.peer, pw, int(a[4])); Sfx.at("slam", q, 0.0, 1.4); if mine: Net.req("area", [q + Vector3(0, 0.6, 0), 6.0 * w.me.st.area(), 40.0 * pw, {"stun": 3.0}, 0.0]))
 		# ---- умения из древа ----
+		"polyanica_2":
+			Sfx.at("throw", p, 3.0, 1.2); var f := Vector3(dir.x, 0, dir.z).normalized()
+			for i in 5: var s := Shot.new(); s.side = 0 if mine else 1; s.pos = h.eye() - Vector3(0, 0.3, 0) + f * 0.7; s.vel = dir.rotated(Vector3.UP, (i - 2) * 0.22) * 27.0; s.life = 3.0; s.r = 0.7; s.col = Color("ffd0b0"); s.back = h; s.pierce = 99; s.dmg = 55.0 * pw; s.o = {"src": "item", "turn": 0.6}; s.spin = Vector3(0, 24, 0); s.node = _sickle(Color("ffb08a"), 0.7); w.shoot(s)
+		"polyanica_3":
+			var far := 18.0; var pray := w.nearest(h.eye(), 18.0, true, dir, 0.86) if mine else null # прыгает к тому, на кого смотрит, а не через него
+			if pray: far = clampf(pray.global_position.distance_to(h.global_position) - 0.6, 2.0, 18.0)
+			var q := w.me.blink_to(far) if mine else _aim(w, h, dir, far); Vfx.tracer(p + Vector3(0, 1, 0), q + Vector3(0, 1, 0), Color("ffb08a"), 0.4, 0.35); Vfx.burst("dust", p, Color("9a8468"), 1.4); Sfx.at("w_sword", p, 3.0, 0.6)
+			if mine: w.me.blink(q); Net.ev_fast("boom", [q, 4.6, Color("ffb08a")]); Vfx.explosion(q + Vector3(0, 0.5, 0), 4.6, Color("ffb08a"), false); Sfx.at("slam", q, 3.0); Net.req("area", [q + Vector3(0, 0.8, 0), 4.6 * w.me.st.area(), 130.0 * pw, {"stun": 1.2}, 10.0])
+		"medovar_2":
+			var f := Vector3(dir.x, 0, dir.z).normalized(); Sfx.at("splash", p, 5.0, 0.6); var s := Shot.new(); s.side = 0 if mine else 1; s.pos = p + f * 1.4 + Vector3(0, 0.9, 0); s.vel = f * 15.0; s.life = 1.35; s.r = 2.1; s.pierce = 99; s.dmg = 110.0 * pw; s.col = Color("fff0c0"); s.trail = "puff"; s.o = {"src": "item", "push": 13.0, "st": {"frost": 1.0, "cold": 1}}
+			s.node = Node3D.new(); for i in 5: var b := w.orb(Color("ffe6a8"), 1.7); s.node.add_child(b); b.position = f.cross(Vector3.UP) * (i - 2) * 0.8 + Vector3(0, 0.25 * (i % 2), 0)
+			w.shoot(s); for i in 7: w.later(i * 0.18, func() -> void: var q := p + f * (1.5 + i * 2.7); q.y = w.level.height(q.x, q.z); Vfx.burst("splash", q, Color("fff0c0"), 2.0); w.add_zone("goo", q, 1.9, 2.5, h.peer, pw, int(a[4]) + i))
+		"medovar_3":
+			var r := 9.0 * (w.me.st.area() if mine else 1.0); Vfx.ring(p, r, Color("ffc24a"), 0.8, 0, 2.2); Vfx.burst("puff", p + Vector3(0, 1, 0), Color("ffd98a"), 3.4); Sfx.at("bells", p, 3.0, 0.6)
+			for e in w.in_radius(p, r): e.drunk = 5.0; Vfx.burst("puff", e.head_pos(), Color("ffd98a"), 1.0)
+		"gost_2":
+			var q := _aim(w, h, dir, 30.0); Vfx.ring(q, 3.8, Color("5fc8ff"), 1.8, 2, 1.4)
+			for i in 3: w.later(0.3 + i * 0.55, func() -> void: Vfx.burst("splash", q, Color("cdeeff"), 3.4); Vfx.burst("splash", q + Vector3(0, 2, 0), Color("8fd8ff"), 3.0); Vfx.ring(q, 4.2, Color("5fc8ff"), 0.4, 0, 2.2); Sfx.at("splash", q, 5.0, 0.8 + i * 0.12); Game.shake_at(q, 0.4, 18.0); if mine: Net.req("area", [q + Vector3(0, 0.6, 0), 3.8 * w.me.st.area(), 95.0 * pw, {"cold": 1, "frost": 20.0}, 12.0]))
+		"gost_3":
+			Sfx.at("splash", p, 3.0, 1.3)
+			for i in 12: w.later(i * 0.07, _fish.bind(w, h, dir, pw, mine))
 		"smith_2", "guslar_3", "moroz_2":
 			var k: Array = {"smith_2": ["fire", 6.0, 24.0, "ignite"], "guslar_3": ["storm", 10.0, 17.0, "spell_storm"], "moroz_2": ["frost", 8.0, 15.0, "spell_frost"]}[a[0]]; var z := w.add_zone("aura", p, float(k[1]) * (w.me.st.area() if mine else 1.0), 7.0 if a[0] != "moroz_2" else 8.0, h.peer, float(k[2]) * pw, int(a[4])); z.hero = h; z.elem = k[0]; Vfx.ring(p, z.r, Data.ELEM[k[0]], 0.6, 0, 2.4); Sfx.at(k[3], p, 4.0, 0.8)
 		"smith_3":
@@ -109,7 +152,7 @@ static func ability(w: World, h: Hero, a: Array) -> void:
 			for i in 5: w.later(i * 0.12, func() -> void: var q := p + f * (3.0 + i * 3.4); q.y = w.level.height(q.x, q.z); Vfx.ring(q, 3.6, Color("ffb347"), 0.4, 0, 2.4); Vfx.burst("dust", q, Color("9a8468"), 2.0); Vfx.burst("chip", q, Color("ffcf6a"), 1.8); Sfx.at("slam", q, 0.0, 1.1); Game.shake_at(q, 0.3, 16.0); if mine: Net.req("area", [q + Vector3(0, 0.5, 0), 3.2 * w.me.st.area(), 130.0 * pw, {"stun": 1.2}, 12.0]))
 		"witch_2":
 			Vfx.burst("blood", p + Vector3(0, 1.2, 0), Color("ff3a4a"), 2.0); Vfx.ring(p, 5.0, Color("ff5a6a"), 0.6, 0, 2.2); Sfx.at("curse", p, 2.0, 1.3)
-			if mine: w.me.st.hp = maxf(w.me.st.hp - w.me.st.max_hp() * 0.2, 1.0); w.me.brew = 8.0; w.me.st.scd = [0.0, 0.0]
+			if mine: w.me.brew = 8.0; w.me.st.scd = [0.0, 0.0]
 		"witch_3":
 			var c := p + Vector3(dir.x, 0, dir.z).normalized() * 9.0; Sfx.at("spell_bog", p, 4.0); Vfx.ring(c, 9.0, Color("9be24a"), 0.8, 0, 2.0); for i in 7: var an := i * TAU / 6.0; var q := c + (Vector3(cos(an), 0, sin(an)) * 5.5 if i < 6 else Vector3.ZERO); q.y = w.level.height(q.x, q.z); w.add_zone("bog", q, 3.2, 7.0, h.peer, 13.0 * pw, int(a[4]) + i)
 		"ranger_2": var q := _aim(w, h, dir, 34.0); w.add_zone("arrows", q, 6.0 * (w.me.st.area() if mine else 1.0), 4.0, h.peer, 26.0 * pw, int(a[4])); Sfx.at("w_bow", p, 4.0, 0.7)

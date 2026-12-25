@@ -5,7 +5,7 @@ var p := {}
 const DEFAULT := {
 	"v": 1, "name": "", "embers": 0, "embers_total": 0, "tree": ["root"], "hero": {}, "legacy": 0, "weapons": ["pishal", "samopal", "samostrel", "zharpero"], "spells": ["rooster", "storm", "whirl", "chur"], "mastery": {},
 	"cls": "smith", "classes": ["smith", "witch", "ranger", "jester"], "weapon": {}, "spell": {}, "spell2": "storm", "paint": {}, "paints": [0], "runs": 0, "wins": 0, "best": 0, "kills": 0, "heat_max": 0, "bosses": [], "seen_help": false, "hints": [], "last_ip": "127.0.0.1",
-	"set": {"master": 0.9, "music": 0.65, "sfx": 0.9, "voice": 1.0, "subs": true, "sens": 1.0, "fov": 90.0, "shake": 1.0, "flash": true, "invert": false, "quality": 2, "scale": 1.0, "vsync": true, "full": true, "fps": 0, "bright": 1.0, "dmgnum": true, "keys": {}},
+	"set": {"master": 0.9, "music": 0.65, "sfx": 0.9, "voice": 1.0, "talk": 1.0, "vmode": 1, "mic": "", "mic_gain": 1.0, "subs": true, "sens": 1.0, "fov": 90.0, "shake": 1.0, "flash": true, "invert": false, "quality": 2, "scale": 1.0, "vsync": true, "full": true, "fps": 0, "bright": 1.0, "dmgnum": true, "keys": {}},
 }
 var dir_override := ""
 
@@ -45,10 +45,14 @@ func save() -> void:
 
 ## Общее древо сменилось древами героев: угли за него возвращаются, а память рода даёт каждому герою очки сразу.
 func _migrate() -> void:
-	if int(p.v) >= 2: return
-	var u := DirAccess.open("user://"); var n := path().get_file(); if u and u.file_exists(n): u.copy("user://" + n, "user://" + n.replace(".json", "_v1.json")) # старое сохранение остаётся рядом
+	if int(p.v) >= 3: return
+	var u := DirAccess.open("user://"); var n := path().get_file(); if u and u.file_exists(n): u.copy("user://" + n, "user://" + n.replace(".json", "_v%d.json" % int(p.v))) # старое сохранение остаётся рядом
+	# древа героев выросли, и тропы в них другие: ступени остаются, все очки снова свободны
+	for c: String in p.hero: var h: Dictionary = p.hero[c]; if (h.get("sets", []) as Array).any(func(q: Variant) -> bool: return q is Dictionary and not (q as Dictionary).is_empty()): p.regrow = true
+	for c: String in p.hero: p.hero[c].sets = [{}, {}, {}]; p.hero[c].ab = ["", "", ""]
+	if int(p.v) >= 2: p.v = 3; return
 	var back := 0; for id: String in p.tree: back += int(Data.OLD_TREE.get(id, 0))
-	p.embers = int(p.embers) + back; p.legacy = clampi((p.tree as Array).size() / 3, 0, 8); p.back = back; p.tree = ["root"]; p.v = 2
+	p.embers = int(p.embers) + back; p.legacy = clampi((p.tree as Array).size() / 3, 0, 8); p.back = back; p.tree = ["root"]; p.v = 3
 func spend(n: int) -> bool:
 	if int(p.embers) < n: return false
 	p.embers = int(p.embers) - n; save(); return true

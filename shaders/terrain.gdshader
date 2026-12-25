@@ -8,7 +8,7 @@ uniform vec3 rock_a : source_color; uniform vec3 rock_b : source_color;
 uniform vec3 sec_a : source_color; uniform vec3 sec_b : source_color;
 uniform int base_ch = 1; uniform int path_ch = 0; uniform int sec_ch = 2;
 uniform vec3 crack_glow : source_color = vec3(0.0);
-uniform float base_rough = 0.95; uniform float sec_rough = 0.6; uniform float wet = 0.0; uniform float sparkle = 0.0;
+uniform float base_rough = 0.95; uniform float sec_rough = 0.6; uniform float wet = 0.0; uniform float sparkle = 0.0; uniform float caust = 0.0;
 uniform float water_y = -100.0;
 global uniform vec4 rim_color : source_color;
 varying vec3 wp; varying vec3 wn;
@@ -44,6 +44,10 @@ void fragment() {
 	ALBEDO = col * (0.72 + 0.5 * h); ROUGHNESS = rough; SPECULAR = 0.3;
 	float cr = smoothstep(0.22, 0.02, a.b) * ms;
 	EMISSION = crack_glow * cr * (0.7 + 0.5 * sin(TIME * 1.3 + wp.x * 0.3 + wp.z * 0.2)) * 2.2;
+	if (caust > 0.0) { // солнечная сеть сквозь толщу воды
+		vec2 q = wp.xz * 0.09; float c1 = texture(ga, q + vec2(TIME * 0.011, TIME * 0.007)).b, c2 = texture(ga, q * 1.31 + vec2(-TIME * 0.009, TIME * 0.012) + 0.43).b;
+		float k = smoothstep(0.42, 0.04, c1) + smoothstep(0.42, 0.04, c2); EMISSION += col * vec3(0.6, 1.0, 0.95) * k * k * caust * clamp(wn.y, 0.0, 1.0) * clamp(1.0 - length(VERTEX) / 90.0, 0.0, 1.0);
+	}
 	if (sparkle > 0.0) {
 		vec3 cell = floor(wp * 9.0); float rnd = fract(sin(dot(cell, vec3(12.9, 78.2, 37.7))) * 43758.5);
 		float tw = step(0.985, rnd) * pow(max(0.0, sin(TIME * 1.5 + rnd * 600.0 + dot(VIEW, vec3(9.0, 13.0, 7.0)))), 12.0);

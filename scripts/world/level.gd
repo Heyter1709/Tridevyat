@@ -41,6 +41,18 @@ const LOOK := {
 		"sun": "c4f0c0", "sun_e": 1.6, "amb": "76689c", "amb_e": 1.0, "fog": "2e3f48", "fog_d": 0.0090, "vfog": 0.014, "valb": "8ac8a0", "rim": "9dff8a", "exp": 1.06, "sat": 1.05,
 		"base": ["221c2c", "56496a"], "path": ["3a3440", "8a8092"], "rock": ["17131f", "4c4460"], "sec": ["1c3a2c", "4f9a68"], "bch": 0, "pch": 5, "sch": 2, "wet": 0.5,
 		"g_low": "161224", "g_high": "4a7a5a", "g_alt": "a8e08a", "g_n": 0.5, "g_h": 0.9, "top_c": "6a5a8a", "top_a": 0.35, "fire_c": "9dff8a", "wind": 0.5, "fl": "9dff8a", "fx": ["p_soft", "a8ff9a", 320, 0.08, Vector3(0.1, 0.6, 0.1), 0.9, 3.0]},
+	"dno": {"top": "04283c", "mid": "0a6a80", "hor": "3fa8b8", "ground": "04202c", "ca": "0c5468", "cb": "8ff0e0", "clouds": 0.66, "stars": 0.0, "aurora": 0.55, "moon": 1.1, "mdir": Vector3(0.25, 0.75, -0.6), "mcol": "d8fff4",
+		"sun": "fff0d0", "sun_e": 2.1, "amb": "6f86b8", "amb_e": 1.0, "fog": "12506a", "fog_d": 0.0075, "vfog": 0.006, "valb": "5fa0b8", "rim": "8ff0ff", "exp": 1.0, "sat": 1.22, "caust": 0.4,
+		"base": ["8a7450", "dcc48c"], "path": ["6a5a48", "b8a078"], "rock": ["243a48", "5f8490"], "sec": ["3a2448", "8a5a90"], "bch": 0, "pch": 0, "sch": 1, "wet": 0.35,
+		"g_low": "0a3a3a", "g_high": "2fa088", "g_alt": "ff8a7a", "g_n": 0.5, "g_h": 1.25, "top_c": "3f9a86", "top_a": 0.45, "fire_c": "7ff4ff", "wind": 0.45, "fl": "ff9ac0", "fx": ["p_soft", "c8fff8", 520, 0.07, Vector3(0.15, 1.1, 0.1), 0.9, 2.2]},
+	"iriy": {"top": "2a4a9c", "mid": "c88ac0", "hor": "ffe0a0", "ground": "4a3a30", "ca": "d08ab0", "cb": "fff0d0", "clouds": 0.6, "stars": 0.0, "aurora": 0.0, "moon": 0.0, "mdir": Vector3(-0.5, 0.36, -0.7), "mcol": "fff0b8",
+		"sun": "ffd48a", "sun_e": 1.95, "amb": "8a86ba", "amb_e": 0.95, "fog": "b480a4", "fog_d": 0.0022, "vfog": 0.0026, "valb": "ffd0b0", "rim": "ffe08a", "exp": 0.82, "sat": 1.22,
+		"base": ["2a5a2c", "8ab048"], "path": ["8c6e56", "d8bc92"], "rock": ["64586c", "bea8a6"], "sec": ["7a5a9a", "d8a0d0"], "bch": 1, "pch": 5, "sch": 1, "wet": 0.0,
+		"g_low": "1f5a2c", "g_high": "8cc04c", "g_alt": "ffd76a", "g_n": 1.25, "g_h": 0.9, "top_c": "a8c85a", "top_a": 0.45, "fire_c": "ffd070", "wind": 1.0, "fl": "fff0ff", "fx": ["p_leaf", "ffd76a", 170, 0.1, Vector3(0.9, -0.5, 0.4), 1.0, 1.8]},
+	"kapishche": {"top": "0a060e", "mid": "3a0f1e", "hor": "b0503a", "ground": "120a0c", "ca": "1a0e1c", "cb": "8a3a3c", "clouds": 0.66, "stars": 0.25, "aurora": 0.0, "moon": 1.7, "mdir": Vector3(-0.3, 0.3, -0.9), "mcol": "ff5a3a",
+		"sun": "ffdcc0", "sun_e": 1.9, "amb": "6c74a8", "amb_e": 1.05, "fog": "3a2636", "fog_d": 0.0068, "vfog": 0.008, "valb": "b098a8", "rim": "ff7a4a", "exp": 1.05, "sat": 1.04,
+		"base": ["2a2426", "645a58"], "path": ["4a3a34", "9a8070"], "rock": ["241e26", "5e525c"], "sec": ["2c1014", "6a2624"], "bch": 0, "pch": 5, "sch": 2, "wet": 0.45,
+		"g_low": "1c1a16", "g_high": "6a5c3a", "g_alt": "b8603a", "g_n": 0.4, "g_h": 0.8, "top_c": "5a4a48", "top_a": 0.4, "fire_c": "ff6a30", "wind": 0.9, "fl": "ff4a3a", "fx": ["p_soft", "ff6a40", 340, 0.07, Vector3(0.6, 1.0, 0.3), 1.1, 3.6]},
 	"hub": {"top": "141c48", "mid": "6a4680", "hor": "ff9a5e", "ground": "2a2030", "ca": "4a3468", "cb": "ffa87a", "clouds": 0.55, "stars": 0.5, "aurora": 0.0, "moon": 0.9, "mdir": Vector3(-0.35, 0.3, -0.85), "mcol": "ffe8c8",
 		"sun": "ffb070", "sun_e": 1.7, "amb": "6a6098", "amb_e": 0.85, "fog": "80587a", "fog_d": 0.0042, "vfog": 0.0065, "valb": "ffc09a", "rim": "ffa870", "exp": 1.05, "sat": 1.12,
 		"base": ["2a3a24", "6f8a3e"], "path": ["4a3828", "9a7a54"], "rock": ["3a3a46", "7a7880"], "sec": ["5a4028", "a87838"], "bch": 1, "pch": 5, "sch": 0, "wet": 0.0,
@@ -55,6 +67,9 @@ const PROPS := {
 	"steppe": [["p_birch_a", 34, 7.0, 0.85, 1.35, 0.45, "c", "o"], ["p_birch_b", 34, 6.0, 0.8, 1.3, 0.4, "c", "o"], ["p_birch_a", 40, 6.0, 1.1, 1.7, 0.5, "c", "e"], ["p_hay", 16, 12.0, 0.8, 1.25, 1.3, "h", "o"], ["p_baba", 9, 20.0, 1.0, 1.6, 0.55, "c", "o"], ["p_sunflower", 40, 4.0, 0.85, 1.25, 0.0, "-", "o"], ["p_kovyl", 260, 1.5, 0.8, 1.4, 0.0, "-", "o"], ["p_fern_y", 60, 2.2, 0.6, 1.1, 0.0, "-", "o"], ["p_bush_y", 46, 3.5, 0.8, 1.7, 0.0, "-", "o"], ["p_rock_l", 20, 7.0, 0.5, 1.2, 1.6, "h", "o"], ["p_rock_l", 34, 5.0, 0.7, 1.8, 0.0, "h", "s"], ["p_cliff_l", 26, 11.0, 0.9, 1.6, 6.0, "h", "e"], ["p_fence", 16, 8.0, 0.9, 1.2, 0.0, "-", "p"], ["p_skullpole", 6, 16.0, 0.9, 1.2, 0.0, "-", "p"], ["p_log", 10, 8.0, 0.8, 1.2, 0.0, "t", "o"]],
 	"rifei": [["p_pine_n", 50, 6.0, 0.8, 1.4, 0.45, "c", "o"], ["p_pine_m", 46, 5.0, 0.8, 1.4, 0.4, "c", "o"], ["p_pine_n", 50, 5.0, 1.1, 1.7, 0.5, "c", "e"], ["p_rock_s", 34, 6.0, 0.6, 1.5, 1.6, "h", "o"], ["p_rock_s", 60, 4.5, 0.8, 2.2, 0.0, "h", "s"], ["p_cliff_n", 12, 15.0, 0.5, 0.95, 4.6, "h", "o"], ["p_cliff_n", 30, 10.0, 1.0, 1.9, 6.0, "h", "e"], ["p_cairn", 10, 16.0, 1.0, 1.6, 0.5, "c", "p"], ["p_rock_c", 170, 1.7, 0.6, 1.8, 0.0, "-", "o"], ["p_fern_g", 70, 2.4, 0.6, 1.1, 0.0, "-", "o"], ["p_log", 12, 8.0, 0.8, 1.4, 0.0, "t", "o"], ["p_stump_g", 16, 7.0, 0.8, 1.2, 0.55, "c", "o"], ["p_ice_b", 24, 5.0, 0.6, 1.3, 0.0, "-", "o"], ["p_bones", 10, 9.0, 0.9, 1.6, 0.0, "-", "o"], ["p_totem_k", 7, 18.0, 0.9, 1.5, 0.45, "c", "p"]],
 	"luko": [["p_tree_l", 26, 9.0, 0.85, 1.35, 0.7, "c", "o"], ["p_tree_m", 24, 7.5, 0.8, 1.3, 0.6, "c", "o"], ["p_tree_l", 22, 9.0, 1.2, 1.7, 0.9, "c", "e"], ["p_pine_a", 20, 6.0, 0.9, 1.4, 0.4, "c", "o"], ["p_bush_g", 60, 3.0, 0.8, 1.7, 0.0, "-", "o"], ["p_fern_g", 130, 1.9, 0.7, 1.4, 0.0, "-", "o"], ["p_rock_l", 26, 6.0, 0.5, 1.4, 1.6, "h", "o"], ["p_rock_l", 44, 4.5, 0.8, 2.0, 0.0, "h", "s"], ["p_cliff_l", 30, 10.0, 1.0, 1.9, 6.0, "h", "e"], ["p_shells", 60, 2.2, 0.9, 2.0, 0.0, "-", "w"], ["p_reed", 60, 1.8, 0.7, 1.2, 0.0, "-", "w"], ["p_lily", 14, 3.0, 0.8, 1.5, 0.0, "-", "f"], ["p_boat", 7, 18.0, 0.9, 1.15, 1.3, "h", "b"], ["p_log", 12, 8.0, 0.8, 1.4, 0.0, "t", "o"], ["p_fence", 12, 9.0, 0.9, 1.2, 0.0, "-", "p"], ["p_oak", 3, 34.0, 0.75, 1.0, 1.9, "c", "o"]],
+	"dno": [["p_coral_a", 34, 6.0, 0.8, 1.6, 0.5, "c", "o"], ["p_coral_b", 40, 4.5, 0.8, 1.7, 0.45, "c", "o"], ["p_brain", 30, 4.5, 0.6, 1.5, 0.8, "h", "o"], ["p_kelp", 90, 2.4, 0.8, 1.8, 0.0, "-", "o"], ["p_kelp", 60, 2.6, 1.4, 2.4, 0.0, "-", "e"], ["p_coral_a", 40, 5.5, 1.5, 2.4, 0.6, "c", "e"], ["p_cliff_l", 26, 11.0, 0.9, 1.7, 6.0, "h", "e"], ["p_rock_l", 30, 6.0, 0.5, 1.5, 1.6, "h", "o"], ["p_rock_l", 46, 4.5, 0.8, 2.0, 0.0, "h", "s"], ["p_shells", 90, 2.2, 0.9, 2.2, 0.0, "-", "o"], ["p_anchor", 9, 18.0, 0.8, 1.3, 0.7, "h", "o"], ["p_wreck", 4, 40.0, 0.9, 1.15, 5.0, "t", "o"], ["p_ribs", 5, 24.0, 1.0, 1.8, 0.0, "t", "o"], ["p_jelly", 40, 6.0, 0.8, 1.6, 0.0, "-", "o"], ["p_boat", 6, 22.0, 0.9, 1.1, 1.3, "h", "o"], ["p_bones", 14, 8.0, 0.9, 1.6, 0.0, "-", "o"], ["p_urn", 16, 8.0, 0.9, 1.3, 0.0, "-", "p"]],
+	"iriy": [["p_apple", 34, 8.0, 0.85, 1.35, 0.6, "c", "o"], ["p_apple", 30, 7.0, 1.2, 1.7, 0.7, "c", "e"], ["p_birch_a", 22, 6.5, 0.9, 1.4, 0.4, "c", "o"], ["p_tree_l", 14, 11.0, 0.9, 1.4, 0.7, "c", "o"], ["p_bush_y", 60, 3.0, 0.8, 1.6, 0.0, "-", "o"], ["p_iris", 130, 2.0, 0.8, 1.6, 0.0, "-", "o"], ["p_iris", 60, 2.6, 0.8, 1.3, 0.0, "-", "p"], ["p_fern_g", 70, 2.0, 0.7, 1.3, 0.0, "-", "o"], ["p_fount", 5, 34.0, 0.9, 1.1, 1.9, "h", "o"], ["p_arch", 8, 22.0, 0.9, 1.2, 0.0, "t", "p"], ["p_pillar", 18, 10.0, 0.6, 1.1, 0.7, "h", "o"], ["p_rock_s", 24, 6.0, 0.5, 1.3, 1.5, "h", "o"], ["p_rock_s", 44, 4.5, 0.8, 1.9, 0.0, "h", "s"], ["p_cliff_n", 26, 11.0, 0.9, 1.7, 6.0, "h", "e"], ["p_oak", 3, 40.0, 0.8, 1.05, 1.9, "c", "o"]],
+	"kapishche": [["p_idol_a", 16, 13.0, 0.7, 1.4, 1.0, "h", "o"], ["p_idol_b", 18, 11.0, 0.7, 1.4, 0.8, "h", "o"], ["p_idol_a", 16, 13.0, 1.6, 2.6, 1.6, "h", "e"], ["p_pyre", 14, 13.0, 0.8, 1.2, 1.0, "h", "o"], ["p_bloodstone", 26, 7.0, 0.7, 1.5, 0.8, "h", "o"], ["p_chains", 12, 14.0, 0.9, 1.4, 0.5, "h", "o"], ["p_rock_o", 54, 4.5, 0.7, 1.9, 0.0, "h", "s"], ["p_rock_o", 26, 6.0, 0.5, 1.4, 1.5, "h", "o"], ["p_cliff_o", 26, 11.0, 0.9, 1.6, 6.0, "h", "e"], ["p_tree_burnt_a", 26, 7.0, 0.9, 1.5, 0.55, "c", "o"], ["p_tree_burnt_b", 30, 5.5, 1.1, 1.8, 0.5, "c", "e"], ["p_skullpole", 30, 8.0, 0.9, 1.4, 0.0, "-", "p"], ["p_candles", 40, 4.0, 0.9, 1.5, 0.0, "-", "o"], ["p_bones", 36, 5.0, 0.9, 1.9, 0.0, "-", "o"], ["p_fern_c", 70, 2.0, 0.7, 1.4, 0.0, "-", "o"], ["p_rock_c", 90, 1.8, 0.6, 1.6, 0.0, "-", "o"], ["p_ribs", 4, 26.0, 1.0, 1.7, 0.0, "t", "o"], ["p_grave_b", 16, 6.0, 0.8, 1.3, 0.5, "h", "o"]],
 	"nav": [["p_bonetree_a", 44, 6.5, 0.8, 1.5, 0.45, "c", "o"], ["p_bonetree_b", 44, 5.0, 0.8, 1.4, 0.35, "c", "o"], ["p_bonetree_a", 46, 5.5, 1.2, 1.9, 0.6, "c", "e"], ["p_spire_b", 12, 12.0, 0.6, 1.2, 1.5, "h", "o"], ["p_spire_a", 34, 8.0, 1.2, 2.2, 2.4, "h", "e"], ["p_hand", 10, 15.0, 0.8, 1.7, 0.6, "h", "o"], ["p_candles", 60, 4.0, 0.9, 1.7, 0.0, "-", "o"], ["p_candles", 26, 6.0, 0.9, 1.4, 0.0, "-", "p"], ["p_grave_b", 34, 5.0, 0.8, 1.3, 0.5, "h", "o"], ["p_ribs", 6, 18.0, 0.9, 1.6, 0.0, "t", "o"], ["p_rock_d", 26, 6.0, 0.5, 1.4, 1.5, "h", "o"], ["p_rock_d", 50, 4.5, 0.8, 2.0, 0.0, "h", "s"], ["p_mush_s", 80, 2.2, 0.8, 2.0, 0.0, "-", "o"], ["p_bones", 26, 6.0, 0.9, 1.8, 0.0, "-", "o"], ["p_skullpole", 14, 11.0, 0.9, 1.3, 0.0, "-", "p"], ["p_menhir", 14, 9.0, 0.8, 1.4, 0.8, "h", "o"]],
 	"hub": [["p_pine_a", 90, 4.2, 0.9, 1.5, 0.4, "c", "e"], ["p_pine_b", 60, 3.5, 0.8, 1.4, 0.35, "c", "e"], ["p_rock_a", 14, 8.0, 0.5, 1.2, 1.5, "h", "e"], ["p_rock_c", 60, 2.0, 0.6, 1.5, 0.0, "-", "o"], ["p_fern_g", 60, 2.0, 0.7, 1.2, 0.0, "-", "e"], ["p_bush_g", 26, 3.0, 0.7, 1.3, 0.0, "-", "e"]],
 }
@@ -89,7 +104,7 @@ var prop_mat: ShaderMaterial
 var _shape_cache := {}
 
 ## Склад земли: у каждой местности их несколько, выпадает по зерну.
-const RELIEF := {"swamp": ["hollows", "hills"], "steppe": ["hills", "ravines"], "mines": ["terraces", "canyon"], "rifei": ["mountains", "pass"], "burnt": ["canyon", "crater"], "luko": ["coast", "hills"], "nav": ["crater", "spurs"], "koschei": ["mountains", "terraces"], "hub": ["hub"]}
+const RELIEF := {"swamp": ["hollows", "hills"], "steppe": ["hills", "ravines"], "mines": ["terraces", "canyon"], "rifei": ["mountains", "pass"], "burnt": ["canyon", "crater"], "luko": ["coast", "hills"], "nav": ["crater", "spurs"], "dno": ["hollows", "canyon"], "iriy": ["hills", "terraces"], "kapishche": ["spurs", "crater"], "koschei": ["mountains", "terraces"], "hub": ["hub"]}
 const RELIEF_NAME := {"hollows": "низины и озёра", "hills": "холмы", "ravines": "балки и овраги", "terraces": "уступы", "canyon": "ущелья", "mountains": "горы", "pass": "перевал", "crater": "кольцо гор", "coast": "морской берег", "spurs": "отроги", "hub": ""}
 static func relief_of(b: String, sd: int) -> String: var l: Array = RELIEF[b]; return l[posmod(sd / 7, l.size())]
 func setup(d: Dictionary) -> void:
@@ -103,7 +118,7 @@ func setup(d: Dictionary) -> void:
 	HALF = (N - 1) * STEP * 0.5; GN = int(HALF * 2.0 / CELL); _dir = Vector2.from_angle(float(int(d.seed) % 628) * 0.01)
 	for i in 5:
 		var n: FastNoiseLite = [n1, n2, n3, n4, n5][i]; n.seed = int(d.seed) % 100000 + i * 77; n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; n.frequency = [0.014, 0.045, 0.02, 0.0068, 0.0082][i]; n.fractal_octaves = [3, 3, 2, 2, 2][i]
-	if look.has("water") or biome in ["swamp", "luko"]: water_y = -0.38
+	if look.has("water") or biome in ["swamp", "luko", "dno"]: water_y = -0.38
 	if biome == "burnt" and kind == "stage": lava_y = -2.35
 
 func build(progress: Callable) -> void:
@@ -290,6 +305,9 @@ func _heights() -> void:
 					"mines": sec = smoothstep(0.12, 0.35, n3.get_noise_2d(x, z))
 					"burnt": sec = smoothstep(-0.6, -2.0, h) if stage else smoothstep(0.05, 0.3, n3.get_noise_2d(x * 2.0, z * 2.0))
 					"luko": sec = smoothstep(2.4, 0.8, h + n2.get_noise_2d(x, z) * 1.2)
+					"dno": sec = smoothstep(0.02, 0.25, n3.get_noise_2d(x * 1.4, z * 1.4))
+					"iriy": sec = smoothstep(0.16, 0.34, n3.get_noise_2d(x * 1.2, z * 1.2)) * 0.85
+					"kapishche": sec = smoothstep(0.1, 0.3, n3.get_noise_2d(x * 1.5, z * 1.5))
 					"nav": sec = smoothstep(0.08, 0.3, n3.get_noise_2d(x, z)) * 0.9
 					"koschei": sec = smoothstep(0.12, 0.22, n3.get_noise_2d(x * 0.7, z * 0.7)) * (1.0 if stage else 0.4) * smoothstep(8.0, 3.0, h)
 					"hub": sec = smoothstep(0.2, 0.45, n3.get_noise_2d(x * 2.0, z * 2.0)) * 0.7
@@ -440,7 +458,7 @@ func _terrain() -> void:
 	mat.set_shader_parameter("base_ch", look.bch); mat.set_shader_parameter("path_ch", look.pch); mat.set_shader_parameter("sec_ch", look.sch); mat.set_shader_parameter("wet", look.wet); mat.set_shader_parameter("water_y", water_y)
 	if look.has("crack"): mat.set_shader_parameter("crack_glow", Color(look.crack))
 	if look.has("srough"): mat.set_shader_parameter("sec_rough", look.srough)
-	mat.set_shader_parameter("sparkle", look.get("sparkle", 0.0))
+	mat.set_shader_parameter("sparkle", look.get("sparkle", 0.0)); mat.set_shader_parameter("caust", look.get("caust", 0.0))
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; add_child(mi)
 	var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; b.set_meta("ground", true); var cs := CollisionShape3D.new(); var hm := HeightMapShape3D.new();  hm.map_width = N; hm.map_depth = N; var hd := hs.duplicate(); if STEP != 1.0: for i in hd.size(): hd[i] /= STEP
 	hm.map_data = hd; cs.shape = hm; cs.scale = Vector3.ONE * STEP;  b.add_child(cs); add_child(b)
@@ -466,7 +484,7 @@ func _atmosphere() -> void:
 	env.ssil_enabled = q >= 3
 	env.volumetric_fog_enabled = q >= 1; env.volumetric_fog_density = look.vfog; env.volumetric_fog_albedo = Color(look.valb); env.volumetric_fog_emission = Color(look.fog) * 0.16; env.volumetric_fog_length = 72.0; env.volumetric_fog_anisotropy = 0.45; env.volumetric_fog_ambient_inject = 0.4; env.volumetric_fog_sky_affect = 0.0
 	env.sdfgi_enabled = q >= 3; env.sdfgi_use_occlusion = true; env.sdfgi_energy = 0.8
-	env.ssr_enabled = q >= 3 and biome in ["swamp", "koschei", "luko"]
+	env.ssr_enabled = q >= 3 and biome in ["swamp", "koschei", "luko", "dno"]
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.light_color = Color(look.sun); sun.light_energy = look.sun_e; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 95.0 if q >= 2 else 60.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.shadow_blur = 1.4; sun.light_volumetric_fog_energy = 1.6; sun.directional_shadow_blend_splits = q >= 2
 	var md: Vector3 = (look.mdir as Vector3).normalized(); md.y = maxf(md.y, 0.42); add_child(sun); sun.look_at_from_position(md * 50.0, Vector3.ZERO)
@@ -537,7 +555,7 @@ func _around(c: Vector2, rr: float, n: int, model: String, sc: float, how: Strin
 			place(model, at(p, -0.06), atan2(c.x - p.x, c.y - p.y) + PI + turn + rng.randf_range(-0.18, 0.18), sc * rng.randf_range(0.93, 1.07), how, r); out.append(p); break
 	return out
 func _dress_sites() -> void:
-	var fire := Color(look.fire_c); var ruin: String = "p_ruin_c" if biome == "burnt" else "p_ruin"; var wonder := true
+	var fire := Color(look.fire_c); var ruin: String = "p_ruin_c" if biome in ["burnt", "kapishche"] else "p_ruin"; var wonder := true
 	for s: Dictionary in pois.site:
 		var c: Vector2 = s.p; var r: float = s.r
 		match String(s.k):
@@ -550,7 +568,7 @@ func _dress_sites() -> void:
 			"graves":
 				_around(c, r * 0.92, 8, "p_grave_a", 1.0, "h", 0.5, 0.0, 1.2); _around(c, r * 0.68, 5, "p_grave_b", 1.0, "h", 0.5, 0.0, 1.2); lamp(at(c, 0.8), Color("6dffb4"), 1.6, 12.0)
 			"stones":
-				var mm: String = {"steppe": "p_baba", "rifei": "p_cairn", "nav": "p_hand"}.get(biome, "p_menhir"); _around(c, r * 0.8, 7, mm, 1.0, "h", 0.8, 0.0, 1.0); lamp(at(c, 1.4), Color(look.rim), 2.4, 12.0)
+				var mm: String = {"steppe": "p_baba", "rifei": "p_cairn", "nav": "p_hand", "kapishche": "p_idol_b", "dno": "p_brain", "iriy": "p_pillar"}.get(biome, "p_menhir"); _around(c, r * 0.8, 7, mm, 1.0, "h", 0.8, 0.0, 1.0); lamp(at(c, 1.4), Color(look.rim), 2.4, 12.0)
 			"ruins":
 				_around(c, r * 1.0, 2, ruin, 1.0, "t", 3.2, 0.0, 1.5); _around(c, r * 0.85, 3, "p_pillar" if biome == "koschei" else "p_menhir", 0.9, "h", 0.8)
 				if wonder: wonder = false; _around(c, r * 1.35, 1, "p_giant", 1.0, "t", 4.5, 0.0, 1.0)
@@ -559,6 +577,9 @@ func _dress_sites() -> void:
 			"work":
 				match biome:
 					"mines": _around(c, r * 0.95, 2, "p_frame", 1.0, "t", 1.6, PI * 0.5); _around(c, r * 0.7, 3, "p_cart", 1.0, "h", 1.1); _around(c, r * 1.1, 1, "p_mill", 1.0, "t", 3.4)
+					"dno": _around(c, r * 1.1, 1, "p_wreck", 0.75, "t", 4.4, PI * 0.5); _around(c, r * 0.75, 3, "p_barrel", 1.0, "h", 0.5); _around(c, r * 0.85, 2, "p_anchor", 0.9, "h", 0.8); lamp(at(c, 2.0), Color("7ff4ff"), 2.6, 13.0)
+					"iriy": _around(c, r * 0.55, 1, "p_fount", 1.0, "h", 2.0); _around(c, r * 1.0, 2, "p_arch", 1.0, "t", 1.8, 0.0, 1.5); _around(c, r * 0.95, 3, "p_apple", 0.8, "c", 0.6)
+					"kapishche": _around(c, r * 0.6, 1, "p_pyre", 1.1, "h", 1.2); _around(c, r * 0.95, 4, "p_idol_a", 0.8, "h", 0.9); _around(c, r * 0.9, 2, "p_chains", 1.0, "h", 0.6); lamp(at(c, 2.6), Color("ff6a30"), 3.4, 15.0)
 					"koschei": _around(c, r * 0.95, 2, "p_wall", 1.0, "t", 2.2); _around(c, r * 0.95, 1, "p_ribs", 1.2, "t", 2.4)
 					_: _around(c, r * 1.15, 1, "p_mill", 1.0, "t", 3.6); _around(c, r * 0.75, 3, "p_barrel", 1.0, "h", 0.5); _around(c, r * 0.85, 2, "p_cart", 1.0, "h", 1.1)
 

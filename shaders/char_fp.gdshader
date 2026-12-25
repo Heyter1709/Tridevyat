@@ -36,7 +36,7 @@ void fragment() {
 	float pulse = 0.5 + 0.5 * sin(TIME * 7.0 + lp.y * 9.0);
 	col = mix(col, status.rgb * 0.6, status.a * (0.25 + 0.35 * nz));
 	ALBEDO = col;
-	ROUGHNESS = clamp(UV.x + (0.5 - h) * 0.25, 0.05, 1.0);
+	ROUGHNESS = clamp(UV.x + (0.5 - h) * 0.25, 0.36, 1.0);
 	METALLIC = UV2.x;
 	SPECULAR = 0.4;
 	AO = ao; AO_LIGHT_AFFECT = 0.35;

@@ -101,8 +101,20 @@ def amb():
     save('amb_luko',loop(wide(d,[(gull(r.uniform(.85,1.2)),.12,o,P()) for o in W(8)]+[(cr(r.uniform(3600,4400)),.05,o,P()) for o in W(14)],[x*1.5 for x in surf(81)])),.6,True)
     sigh=lambda: verb(res(N(1.8),((r.uniform(380,620),70,1),(r.uniform(1000,1500),130,.6),(2600,240,.25)))*np.sin(np.pi*T(1.8)/1.8)**2,3.2,1.); toll=verb(bell(3.2,98,k=1.1),3.6,1.)
     save('amb_nav',loop(wide(d,[(sigh(),.5,o,P()) for o in W(11)]+[(toll,.3,4,-.3),(toll,.24,20,.4)]+[(verb(crackle(.25,6,int(o*11),2600),2.4,.9),.3,o,P()) for o in W(8)],[a*1.9+b*.6 for a,b in zip(breeze(d,45,300,91,.5,8),[res(x,((310,40,1),(470,50,.7)))*8 for x in breeze(d,200,1200,93,.95,7)])])),.6,True)
-    print('amb')
+    amb2(); print('amb')
+def amb2():
+    d=33.5; r=np.random.default_rng(14); P=lambda: r.uniform(-.9,.9); W=lambda n: r.uniform(0,d-4,n)
+    # дно: глухой гул, пузыри, далёкий китовый голос
+    whale=lambda f: verb(sine(2.6,f,f*r.uniform(.6,1.5),1.)*np.sin(np.pi*T(2.6)/2.6)**1.5*(1+.25*np.sin(TAU*5*T(2.6))),3.6,1.2)
+    save('amb_dno',loop(wide(d,[(bubble(r.uniform(.5,1.4),int(r.integers(6,18)),300,1500,int(o*7)),.22,o,P()) for o in W(22)]+[(whale(r.uniform(150,330)),.2,o,P()) for o in W(5)],[a*3+b*1.1 for a,b in zip(breeze(d,30,190,111,.45,7),breeze(d,180,620,113,.8,9))])),.6,True)
+    # сад: птицы, листва, хрустальный звон
+    trill=lambda: verb(mix(*[(sine(.07,q,q*r.uniform(.85,1.2),1.)*np.sin(np.pi*T(.07)/.07),r.uniform(.4,1),i*.1) for i,q in enumerate(r.uniform(1800,3900,int(r.integers(4,12))))]),1.6,.5)
+    save('amb_iriy',loop(wide(d,[(trill(),.17,o,P()) for o in W(20)]+[(verb(bell(1.8,r.choice([1174,1318,1568,1760,2093]),k=2.6),2.8,1.),.05,o,P()) for o in W(13)],[a*1.7+b*.9 for a,b in zip(breeze(d,160,1200,121,.7,5),breeze(d,1500,5200,123,.85,5))])),.55,True)
+    # капище: далёкий бубен, треск костров, шёпот
+    drum=verb(res(N(.5)*env(.5,.002,9),((62,18,1),(118,30,.5)))*env(.5,.002,6),2.6,.9); hush=lambda: verb(res(N(1.4),((r.uniform(500,900),90,1),(r.uniform(1500,2300),160,.7)))*np.abs(np.sin(np.pi*T(1.4)*r.uniform(2.5,4.5)))*np.sin(np.pi*T(1.4)/1.4),2.6,.8)
+    beats=[b*8.375+x for b in range(4) for x in (0,.55,1.1,2.2)]
+    save('amb_kapishche',loop(wide(d,[(drum,.5 if i%4 else .8,o,-.25 if i%2 else .25) for i,o in enumerate(beats)]+[(crackle(r.uniform(.3,1.),int(r.integers(8,30)),int(o*19),6500),.3,o,P()) for o in W(30)]+[(hush(),.4,o,P()) for o in W(9)],[x*1.9 for x in breeze(d,45,360,131,.6,7)])),.6,True)
 if __name__=='__main__':
     a=sys.argv[1:]
-    for k,f in (('sfx',sfx2),('foes',foes),('amb',amb)):
+    for k,f in (('sfx',sfx2),('foes',foes),('amb',amb),('amb2',amb2)):
         if not a or k in a: f()

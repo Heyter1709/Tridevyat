@@ -1,49 +1,63 @@
 extends Node
-## Голоса героев: реплика звучит из уст чура и показывается строкой внизу экрана.
+## Голоса. Говорит древний рус: за каждого героя своей высотой, про находки, дела и лавку. Под речью строка внизу экрана.
 var _p: Array[AudioStreamPlayer3D] = []
 var _me: AudioStreamPlayer
 var _me2: AudioStreamPlayer
 var _bp: AudioStreamPlayer3D
 var _i := 0
 var _last := {}
+var _busy := 0.0               ## до этого мгновения кто-то говорит: остальные ждут
 signal said(who: String, text: String, col: Color)
+const PITCH := {"smith": 0.95, "witch": 1.3, "ranger": 1.2, "jester": 1.1, "bogatyr": 0.84, "pushkar": 1.0, "guslar": 1.05, "moroz": 0.89, "volhv": 0.8, "polyanica": 1.24, "medovar": 0.92, "gost": 1.07}
+## Слова героя и общие слова, которыми он их говорит.
+const ALIAS := {"abil": "cast", "rare": "rare"}
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for i in 4: var p := AudioStreamPlayer3D.new(); p.bus = "Voice"; p.unit_size = 12.0; p.max_distance = 60.0; p.attenuation_filter_cutoff_hz = 12000.0; add_child(p); _p.append(p)
+	for i in 4: var p := AudioStreamPlayer3D.new(); p.bus = "Voice"; p.unit_size = 13.0; p.max_distance = 60.0; p.attenuation_filter_cutoff_hz = 12000.0; add_child(p); _p.append(p)
 	_me = AudioStreamPlayer.new(); _me.bus = "Voice"; add_child(_me); _me2 = AudioStreamPlayer.new(); _me2.bus = "Voice"; add_child(_me2)
 	_bp = AudioStreamPlayer3D.new(); _bp.bus = "Voice"; _bp.unit_size = 34.0; _bp.max_distance = 220.0; _bp.volume_db = 5.0; _bp.attenuation_filter_cutoff_hz = 14000.0; add_child(_bp)
-func lines(cls: String, k: String) -> Array:
-	return (Lines.HERO.get(cls, {}) as Dictionary).get(k, [])
-func file(cls: String, k: String, i: int) -> String: return "res://assets/voice/%s_%s_%d.wav" % [cls, k, i]
-func say(h: Hero, k: String) -> bool:
-	if k.begins_with("sp_"): k = "cast" # заговоры у каждого героя звучат его собственными словами
-	var l := lines(h.cls, k)
-	if l.is_empty(): return false
-	var key := h.cls + k; var i := randi() % l.size()
-	if l.size() > 1 and i == int(_last.get(key, -1)): i = (i + 1) % l.size()
-	_last[key] = i; var path := file(h.cls, k, i); var mine := h.peer == Net.me(); var c := get_viewport().get_camera_3d()
+func now() -> float: return Time.get_ticks_msec() / 1000.0
+func key_of(k: String) -> String: return "cast" if k.begins_with("sp_") else String(ALIAS.get(k, k))
+func has(k: String) -> bool: return Rus.T.has(key_of(k))
+func _pick(k: String) -> int:
+	var n: int = (Rus.T[k] as Array).size(); var i := randi() % n; if n > 1 and i == int(_last.get(k, -1)): i = (i + 1) % n
+	_last[k] = i; return i
+## Реплика из уст героя. Своя звучит прямо, чужая издали.
+func say(h: Hero, k: String, force: bool = false) -> bool:
+	k = key_of(k)
+	if h == null or not Rus.T.has(k) or (now() < _busy and not force): return false
+	var mine := h.peer == Net.me(); var c := get_viewport().get_camera_3d()
 	if not mine and c and c.global_position.distance_to(h.global_position) > 55.0: return false
+	var i := _pick(k); var path := "res://assets/voice/rus_%s_%d.ogg" % [k, i]; var pt: float = PITCH.get(h.cls, 1.0)
 	if ResourceLoader.exists(path):
-		var s: AudioStream = load(path)
-		if mine: _me.stream = s; _me.volume_db = 1.0; _me.play()
-		else: var p := _p[_i]; _i = (_i + 1) % _p.size(); p.stream = s; p.global_position = h.eye(); p.volume_db = 3.0; p.play()
-	said.emit(h.hname, String(l[i]), Data.CLASSES[h.cls].b); return true
+		var s: AudioStream = load(path); _busy = now() + s.get_length() / pt + 0.35
+		if mine: _me.stream = s; _me.volume_db = 1.0; _me.pitch_scale = pt; _me.play()
+		else: var p := _p[_i]; _i = (_i + 1) % _p.size(); p.stream = s; p.pitch_scale = pt; p.global_position = h.eye(); p.volume_db = 4.0; p.play()
+	said.emit(h.hname, String(Rus.T[k][i]), Data.CLASSES[h.cls].b); return true
+## Замечание к событию, которое видят все: говорит тот, кто его начал. Зовут на каждом компьютере, по сети ничего не шлёт.
+func note(k: String, h: Hero = null, chance: float = 1.0) -> void:
+	if Game.world == null or randf() > chance: return
+	if h == null: h = Game.world.me
+	if h and h.w and h.w.time - h._said > 2.5 and say(h, k): h._said = h.w.time
+## Слово о находке: у приметных вещей оно своё.
+func item(id: String, rar: int, h: Player) -> void:
+	var k := "it_" + id if Rus.T.has("it_" + id) else (["item", "item", "rare", "legend"][rar] as String); h.talk(k, 1.0 if rar >= 2 else 0.6)
 ## Вздох или стон героя: настоящие записи, мужские и женские.
 func grunt(h: Hero, k: String, vol: float = 0.0) -> void:
-	var s := Sfx.stream("%s_%s%d" % [k, "f" if h.cls in ["witch", "ranger"] else "m", randi() % (4 if k == "ow" else 3)]); if s == null: return
+	var s := Sfx.stream("%s_%s%d" % [k, "f" if h.cls in ["witch", "ranger", "polyanica"] else "m", randi() % (4 if k == "ow" else 3)]); if s == null: return
 	if h.peer == Net.me(): _me2.stream = s; _me2.volume_db = vol; _me2.pitch_scale = randf_range(0.95, 1.05); _me2.play()
-	else: var p := _p[_i]; _i = (_i + 1) % _p.size(); p.stream = s; p.global_position = h.eye(); p.volume_db = vol + 2.0; p.play()
+	else: var p := _p[_i]; _i = (_i + 1) % _p.size(); p.stream = s; p.pitch_scale = 1.0; p.global_position = h.eye(); p.volume_db = vol + 2.0; p.play()
 var _bl := -99.0
 var _bi := {}
+const BOSS_RUS := {"zhar": ["b_zhar", 1.18], "morskoy": ["b_morskoy", 0.74], "idolishe": ["b_idol", 0.68]}
 ## Речь вожака: слышна по всему полю боя, с подписью.
 func boss(b: Enemy, i: int = -1) -> void:
-	var l: Array = Lines.BOSS.get(b.type, []); var now := Time.get_ticks_msec() / 1000.0; if l.is_empty() or now - _bl < 6.0: return
+	var rus: Array = BOSS_RUS.get(b.type, []); var l: Array = Rus.T[rus[0]] if not rus.is_empty() else Lines.BOSS.get(b.type, []); if l.is_empty() or now() - _bl < 6.0: return
 	if i < 0: i = (int(_bi.get(b.type, -1)) + 1) % l.size()
-	_bl = now; _bi[b.type] = i; var path := "res://assets/voice/boss_%s_%d.wav" % [b.type, i]
-	if ResourceLoader.exists(path): _bp.stream = load(path); _bp.global_position = b.center(); _bp.play()
+	i = i % l.size(); _bl = now(); _bi[b.type] = i; var path := "res://assets/voice/boss_%s_%d.wav" % [b.type, i] if rus.is_empty() else "res://assets/voice/rus_%s_%d.ogg" % [rus[0], i]
+	if ResourceLoader.exists(path): _bp.stream = load(path); _bp.pitch_scale = 1.0 if rus.is_empty() else float(rus[1]); _bp.global_position = b.center(); _bp.play(); _busy = now() + 2.5
 	said.emit(String(b.def.name), String(l[i]), (b.def.blood as Color).lightened(0.35))
 ## Проба голоса в окне героев.
 func sample(cls: String) -> void:
-	var path := file(cls, "abil", randi() % lines(cls, "abil").size())
-	if ResourceLoader.exists(path): _me.stream = load(path); _me.play()
+	var i := _pick("start"); _me.stream = load("res://assets/voice/rus_start_%d.ogg" % i); _me.volume_db = 1.0; _me.pitch_scale = PITCH.get(cls, 1.0); _me.play()

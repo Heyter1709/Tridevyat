@@ -1,7 +1,7 @@
 class_name Hero
 extends CharacterBody3D
 ## Чур артели глазами остальных: модель, походка, оружие в руках, имя над головой.
-const GUNS := ["pishal", "samopal", "samostrel", "gromoboy", "zharpero", "gusli", "samovarka", "fuzeya", "kladenets", "kolovrat", "obrez", "luk", "sulica", "sekira", "repomet", "stuzhemet", "posoh", "kosa", "kartech", "perunnica"]
+const GUNS := ["pishal", "samopal", "samostrel", "gromoboy", "zharpero", "gusli", "samovarka", "fuzeya", "kladenets", "kolovrat", "obrez", "luk", "sulica", "sekira", "repomet", "stuzhemet", "posoh", "kosa", "kartech", "perunnica", "shashka", "medomet", "ostroga"]
 var peer := 1
 var w: World
 var yaw := 0.0
@@ -36,6 +36,10 @@ var _ny := 0.0
 var _npi := 0.0
 
 var unseen := false             ## отвод глаз: нечисть не замечает
+var _hid := 0
+func veil_on(t: float) -> void:
+	_hid += 1; var k := _hid; unseen = true; Vfx.burst("smoke", eye(), Color("b48bff"), 1.0); if rig: rig.inst("dissolve", 0.45)
+	w.later(t, func() -> void: if is_instance_valid(self) and _hid == k: unseen = false; if rig: rig.inst("dissolve", 0.0))
 func ok() -> bool: return not down and not dead
 func eye() -> Vector3: return global_position + Vector3(0, 1.55, 0)
 func threat() -> float: return 0.7 if cls in ["smith", "bogatyr"] else 1.0
@@ -81,12 +85,25 @@ func _process(dt: float) -> void:
 	if model: model.visible = not dead
 	if tag: tag.visible = not dead; tag.modulate = Color("ff6a5a") if down else Color("ffe9c0"); tag.text = hname + (" — поднимите!" if down else "")
 
+## Эмоция: слово и телодвижение. Любой шаг, удар или рана её прерывают.
+const EMO := {"em_bow": 2.0, "em_dance": 9.0, "em_cheer": 2.4, "em_help": 2.6, "em_come": 2.2, "em_thanks": 2.2, "em_laugh": 2.6, "em_angry": 2.4}
+var emo := ""
+var emo_t := 0.0
+var emo_freeze := -1.0          ## проверкам: застыть на этой секунде
+func emote(k: String) -> void:
+	if not EMO.has(k) or dead: return
+	speak(k); if down or mounted or carry != "": return
+	emo = k; emo_t = 0.0; if gun_n: gun_n.visible = false
+func emo_stop() -> void:
+	emo = ""; if gun_n: gun_n.visible = true
 func pose(dt: float) -> void:
+	if emo != "": emo_t = emo_t + dt if emo_freeze < 0.0 else emo_freeze; if emo_t > float(EMO[emo]) or Vector2(velocity.x, velocity.z).length() > 1.6 or down or mounted or _kick > 0.5: emo_stop(); if model == null: return
 	_kick = move_toward(_kick, 0.0, dt * 7.0); _swing = move_toward(_swing, 0.0, dt * 3.4); _gest = move_toward(_gest, 0.0, dt * 2.6)
 	model.rotation.y = yaw; model.position.y = lerpf(model.position.y, 0.42 if mounted else 0.0, 0.15)
 	if stupa and stupa.visible: stupa.rotation = Vector3(velocity.dot(Vector3(sin(yaw), 0, cos(yaw))) * 0.012, yaw, 0); stupa.position.y = 0.12 + sin(w.time * 3.0) * 0.05
 	var v := Vector2(velocity.x, velocity.z).length()
 	if down: rig.tick(dt, 0, 1, false, "down")
+	elif emo != "": rig.tick(dt, 0.0, 1.7, not ground, emo, emo_t)
 	elif carry != "": rig.tick(dt, v, 1.7, not ground, "carry")
 	elif _gest > 0.0: rig.tick(dt, v, 1.7, not ground, "cast", 0.0, _gest)
 	elif Data.WEAPONS[gun].mode == "melee": rig.tick(dt, v, 1.7, not ground, "sword", 1.0 if _swing > 0.7 else 0.0, _swing if _swing <= 0.7 else 0.0)
@@ -97,9 +114,9 @@ func gesture() -> void: _gest = 1.0
 var _said := -99.0
 ## Сказать вслух. Умения звучат всегда, прочее не чаще раза в несколько секунд.
 func speak(k: String, chance: float = 1.0) -> void:
-	var must := k == "abil" or k.begins_with("sp_"); var gap := 1.2 if must else 7.0
+	var must := k == "abil" or k.begins_with("sp_"); var gap := 9.0 if must else (0.5 if k.begins_with("em_") else 4.0); if must: chance *= 0.45
 	if w == null or w.time - _said < gap or randf() > chance: return
-	if Voice.say(self, k): _said = w.time
+	if Voice.say(self, k, k.begins_with("em_") or k == "down"): _said = w.time
 func set_carry(k: String) -> void:
 	carry = k
 	if _cn: _cn.queue_free(); _cn = null
@@ -121,15 +138,17 @@ func see_shot(a: Array) -> void:
 		"stream": Vfx.burst("jet", from + (a[1][0] - from).normalized() * 0.3, col, 1.0, (a[1][0] - from).normalized())
 		_: ghost(g, from, a[1][0])
 	if d.mode != "stream": Vfx.flare("p_muzzle", from, col, 0.7, 0.06)
-func gun_col(g: String) -> Color: return {"samostrel": Color("ffe2a0"), "zharpero": Color("ff9a3a"), "gusli": Color("b9a2ff"), "samovarka": Color("ff8a2a"), "fuzeya": Color("9fe6ff"), "kolovrat": Color("ffc23a"), "gromoboy": Color("ffa04a"), "luk": Color("ffe2a0"), "stuzhemet": Color("8fe0ff"), "posoh": Color("9dff7a"), "perunnica": Color("a58bff"), "repomet": Color("e29cff"), "kartech": Color("ffc87a"), "obrez": Color("ffb86a")}.get(g, Color("ffd79a"))
+func gun_col(g: String) -> Color: return {"samostrel": Color("ffe2a0"), "zharpero": Color("ff9a3a"), "gusli": Color("b9a2ff"), "samovarka": Color("ff8a2a"), "fuzeya": Color("9fe6ff"), "kolovrat": Color("ffc23a"), "gromoboy": Color("ffa04a"), "luk": Color("ffe2a0"), "stuzhemet": Color("8fe0ff"), "posoh": Color("9dff7a"), "perunnica": Color("a58bff"), "repomet": Color("e29cff"), "kartech": Color("ffc87a"), "medomet": Color("ffb52e"), "ostroga": Color("bfe8f4"), "shashka": Color("ffd0b0"), "obrez": Color("ffb86a")}.get(g, Color("ffd79a"))
 func ghost(g: String, from: Vector3, v: Vector3) -> void:
 	var s := make_shot(g, from, v); s.side = 1; w.shoot(s)
 func make_shot(g: String, from: Vector3, v: Vector3) -> Shot:
 	var d: Dictionary = Data.WEAPONS[g]; var s := Shot.new(); s.pos = from; s.vel = v; s.col = gun_col(g); s.life = 2.6; s.homing = d.get("homing", 0.0)
 	match String(d.mode):
+		"lob" when g == "medomet": s.node = _thrown("fx_honeypot", 1.0); s.grav = 17.0; s.blast = float(d.blast); s.life = 2.4; s.spin = Vector3(9, 2, 0); s.trail = "puff"; s.r = 0.18; s.on_end = func(p: Vector3) -> void: p.y = w.level.height(p.x, p.z); Vfx.burst("splash", p, Color("ffc24a"), 1.0); w.add_zone("goo", p, 2.3, 2.6, peer, 1.0, 0)
 		"lob": s.node = Node3D.new(); var b := Models.inst("p_barrel_fire" if g != "repomet" else "fx_turnip"); b.scale = Vector3.ONE * (0.26 if g != "repomet" else 1.0); s.node.add_child(b); s.grav = 17.0; s.bounce = 2 if g != "repomet" else 3; s.o = {"pop": 1, "damp": 0.72} if g == "repomet" else {}; s.blast = float(d.blast); s.life = 2.1; s.spin = Vector3(9, 2, 0); s.trail = "puff"; s.r = 0.18
 		"bow": s.node = _thrown("fx_arrow", 1.0); s.grav = 5.0; s.r = 0.1; s.trail = "puff" if v.length() > 80.0 else ""
 		"disc": s.node = _disc(); s.spin = Vector3(0, 30, 0); s.r = 0.35; s.bounce = 3; s.o = {"damp": 0.95}
+		_ when g == "ostroga": s.node = _thrown("fx_harpoon", 0.85); s.grav = 3.0; s.r = 0.16
 		_ when g == "sulica": s.node = _thrown("fx_spear", 0.85); s.grav = float(d.grav); s.r = 0.18
 		_: s.node = w.orb(s.col, 0.42 if g == "zharpero" else (0.55 if g == "posoh" else 0.2)); s.r = 0.1; s.trail = "puff" if g in ["zharpero", "posoh"] else ""
 	return s
@@ -146,4 +165,5 @@ func on_hero(k: String, a: Array) -> void:
 		"dead": Voice.grunt(self, "die"); dead = true; down = false
 		"up": down = false; dead = false; speak("up"); Vfx.ring(global_position, 3.0, Color("7dff9a"), 0.6); Vfx.burst("rise", global_position, Color("7dff9a"), 1.4); Sfx.at("revive", global_position, 2.0)
 		"uncarry": set_carry("")
+		"veil": veil_on(float(a[0]) if a.size() > 0 else 1.5)
 func come_back() -> void: down = false; dead = false

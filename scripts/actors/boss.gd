@@ -21,7 +21,7 @@ func damage(d: float, from: int, st: Dictionary, push: Vector3, part_: int = 0) 
 ## Подмога из здешней нечисти.
 func adds(n: int) -> void:
 	var l: Array = (Data.BIOMES[w.desc.biome].enemies as Dictionary).keys().filter(func(k: String) -> bool: return float(Data.ENEMIES[k].cost) < 2.6)
-	for i in n: if w.elist.size() < 20 + 5 * Net.count(): w.spawn(l[randi() % l.size()], w.level.at(Vector2.from_angle(randf() * TAU) * randf_range(16.0, 28.0)))
+	for i in n: if w.elist.size() < 9 + 5 * Net.count(): w.spawn(l[randi() % l.size()], w.level.at(Vector2.from_angle(randf() * TAU) * randf_range(16.0, 28.0)))
 ## Луч по земле: сперва красная полоса, потом удар по всей длине.
 func ray(c: Vector3, an: float, ln: float, wd: float, t: float, d: float, col: Color) -> void:
 	var dir := Vector3(-sin(an), 0, -cos(an)); Vfx.warn_line(c, dir, ln, wd, t, col)
@@ -53,9 +53,79 @@ func env(a: Array) -> void:
 		"mines": spots.call(4 + ph * 2, 0.2, func(p: Vector3) -> void: pound(p, 2.2, 1.15, d, "chip", Color("45e0a4"), {"sky": 1, "snd": "root"}))
 		"rifei": spots.call(4 + ph * 2, 0.22, func(p: Vector3) -> void: pound(p, 2.7, 1.25, d, "frost", Color("cfe8ff"), {"sky": 1, "slow": 1.5}))
 		"burnt": spots.call(3 + ph * 2, 0.25, func(p: Vector3) -> void: pound(p, 2.5, 1.15, d, "fire", Color("ff6a1e"), {"zone": "foe_fire", "burn": 1.0, "snd": "boom"}))
+		"dno": for i in ph - 1: seq(i * 2.4, func() -> void: var an := g.randf() * TAU; var f := Vector3(cos(an), 0, sin(an)); Hazard.make(w, "tide", at_ground(-f * 36.0), f * 11.5, 1.0, 7.0, d, Color("4fb0d8"), {"gap": g.randf_range(-13, 13), "gw": 6.5}))
+		"iriy": spots.call(4 + ph * 2, 0.2, func(p: Vector3) -> void: pound(p, 2.4, 1.1, d, "fire", Color("ffc23a"), {"sky": 1, "burn": 1.0}))
+		"kapishche": for i in 1 + ph: seq(i * 0.55, func() -> void: var an := g.randf() * TAU; ray(at_ground(Vector3(cos(an), 0, sin(an)) * 30.0), atan2(cos(an), sin(an)) + g.randf_range(-0.35, 0.35), 58.0, 2.8, 1.25, d, Color("ff6a3a")))
 		"nav": spots.call(5 + ph * 2, 0.16, func(p: Vector3) -> void: pound(p, 2.0, 1.0, d, "rise", Color("7dffa0"), {"slow": 1.8, "snd": "root"}))
 		_: spots.call(4 + ph * 2, 0.2, func(p: Vector3) -> void: pound(p, 2.2, 1.1, d, "magic", Color("b26bff"), {"snd": "root"}))
 var _env_t := 8.0
+# ---------- Общие приёмы ----------
+# Каждый вожак владеет частью из них. Второй голос (со второй ступени) поёт поверх главного удара.
+const ARSENAL := {
+	"izbushka": ["x_chase", "x_twice", "x_rain", "x_fan"], "solovey": ["x_spiral", "x_lanes", "x_twice", "x_chase"], "poloz": ["x_cross", "x_rain", "x_chase", "x_inout"], "liho": ["x_mark", "x_inout", "x_orbs", "x_twice"], "morskoy": ["x_inout", "x_orbs", "x_lanes", "x_spiral"],
+	"gorynych": ["x_cross", "x_lanes", "x_chase", "x_fan"], "chudo": ["x_inout", "x_lanes", "x_rain", "x_orbs"], "zhar": ["x_spiral", "x_fan", "x_cross", "x_mark"], "viy": ["x_mark", "x_cross", "x_orbs", "x_inout"], "idolishe": ["x_cross", "x_twice", "x_inout", "x_rain"], "koschei": ["x_spiral", "x_cross", "x_mark", "x_lanes", "x_inout"]}
+const SECOND := ["x_chase", "x_orbs", "x_mark", "x_rain", "x_fan"]
+var _two := 7.0
+## Куда герой придёт, если не свернёт: вожак бьёт с упреждением, но не каждый раз.
+func lead(p: int, t: float) -> Vector3:
+	if not w.heroes.has(p): return super.hero_at(p)
+	var h: Hero = w.heroes[p]; return h.global_position + (Vector3(h.velocity.x, 0, h.velocity.z) * t).limit_length(7.0)
+func hero_at(p: int) -> Vector3: return lead(p, [0.22, 0.38, 0.5][clampi(phase, 1, 3) - 1] if int(w.time * 1.7) % 4 != 0 else 0.0)
+func _args() -> Array: return [lead(target.peer, 0.25 + 0.1 * phase) if target is Hero else tpos(), target.peer if target is Hero else -1, randi() % 100000]
+## Кольцо: бьёт всё от r0 до r1, посередине безопасно.
+func donut(c: Vector3, r0: float, r1: float, t: float, d: float, col: Color) -> void:
+	Vfx.warn_hole(c, r0, r1, t); seq(t, func() -> void:
+		Vfx.ring(c, r1, col, 0.45, 0, 2.4); Sfx.at("slam", c, 3.0, 0.8); Game.shake_at(c, 0.5, 40.0); for i in 14: var an := i * TAU / 14.0; Vfx.burst("fire" if i % 2 else "dust", at_ground(c + Vector3(cos(an), 0, sin(an)) * randf_range(r0 + 1.0, r1 - 1.0)) + Vector3(0, 0.5, 0), col, 2.2)
+		var q := w.me.global_position - c; q.y = 0.0; if w.me.ok() and q.length() > r0 + 0.2 and q.length() < r1: w.me.hurt(d, c, {"push": -7.0, "once": 43}))
+## Всё поле под ударом, кроме островков.
+func flood(isles: Array, r: float, t: float, d: float, col: Color) -> void:
+	for p: Vector3 in isles: Vfx.ring(p, r, Color("7dff9a"), t + 0.3, 2, 2.4); Vfx.burst("rise", p, Color("7dff9a"), 2.0)
+	Vfx.ring(at_ground(Vector3.ZERO), 46.0, Color("ff3b26"), t, 1, 0.75); Sfx.at("rumble", global_position, 6.0, 0.8)
+	seq(t, func() -> void:
+		Game.shake_at(global_position, 0.9, 70.0); Sfx.play("boom", 0.0, 0.7); for i in 26: Vfx.burst("fire" if i % 2 else "splash", at_ground(Vector3(randf_range(-34, 34), 0, randf_range(-34, 34))) + Vector3(0, 0.6, 0), col, 3.0)
+		if w.me.ok() and not isles.any(func(p: Vector3) -> bool: return Vector2(p.x - w.me.global_position.x, p.z - w.me.global_position.z).length() < r + 0.3): w.me.hurt(d, w.me.global_position + Vector3(0.1, 0, 0), {"push": 4.0, "once": 44}))
+## soft: приём звучит вторым голосом и бьёт слабее.
+func common(k: String, a: Array, soft: bool) -> void:
+	var tp: Vector3 = a[0]; var who := int(a[1]); var g := RandomNumberGenerator.new(); g.seed = int(a[2]); var d := dmg() * (0.6 if soft else 0.9); var col: Color = def.blood; var c := at_ground(global_position); var ph := phase; var q := tp - c; var an := atan2(-q.x, -q.z)
+	if not soft: Sfx.at("roar", center(), 2.0, 1.25)
+	match k:
+		"x_cross": # крест из полос, потом ещё раз со сдвигом
+			var n := 4 + 2 * int(ph > 1); var m := 1 + ph; if not soft: busy(1.5 + m * 0.95)
+			for r in m: seq(0.2 + r * 0.95, func() -> void: for i in n: ray(c, an + i * TAU / n + r * PI / n, 40.0, 3.0, 1.0, d, col))
+		"x_inout": # сперва прочь, потом назад, вплотную
+			var m := 1 + ph; if not soft: busy(1.0 + m * 1.15)
+			var first := g.randi() % 2
+			for r in m: seq(r * 1.15, func() -> void:
+				if (r + first) % 2 == 0: Vfx.warn(c, 9.5, 1.05); seq(1.05, func() -> void: Vfx.ring(c, 10.5, col, 0.4, 0, 2.4); Vfx.burst("dust", c, col, 3.0); Sfx.at("slam", c, 5.0, 0.7); Game.shake_at(c, 0.6, 40.0); w.foe_blast(c, 9.5, d, {"push": 9.0, "tall": 4.0}))
+				else: donut(c, 8.0, 34.0, 1.1, d, col))
+		"x_chase": # удары идут по следу и наперерез
+			var n := 4 + 2 * ph; if not soft: busy(1.2 + n * 0.3)
+			for i in n: seq(i * 0.3, func() -> void: pound(at_ground(lead(who, 0.0 if i % 3 == 0 else 0.75)), 2.5, 0.82, d * 0.8, "magic", col, {"snd": "root"}))
+		"x_lanes": # полосы через всё поле, проход один
+			var m := ph; if not soft: busy(1.4 + m * 1.45)
+			for r in m: seq(r * 1.45, func() -> void:
+				var b := an + (PI * 0.5 if r % 2 else 0.0) + g.randf_range(-0.2, 0.2); var f := Vector3(-sin(b), 0, -cos(b)); var sd := f.cross(Vector3.UP); var free := g.randi_range(-3, 3); Sfx.at("wind", center(), 3.0, 0.7)
+				for i in range(-5, 6): if i != free and i != free + (4 if free < 0 else -4): ray(at_ground(sd * i * 5.6 - f * 40.0), b, 80.0, 5.4, 1.3, d, col))
+		"x_spiral": # закрученный веер медленных снарядов
+			var n := 16 + 7 * ph; var ar := 2 + int(ph > 1); if not soft: busy(0.9 + n * 0.11)
+			for i in n: seq(0.4 + i * 0.11, func() -> void:
+				if i % 4 == 0: Sfx.at("cast_foe", center(), -5.0, 1.3)
+				for z in ar: var b := an + i * 0.27 + z * TAU / ar; w.foe_shot(c + Vector3(-sin(b), 0, -cos(b)) * (rad + 0.6) + Vector3(0, 1.0, 0), Vector3(-sin(b), 0, -cos(b)) * 11.5, d * 0.55, col, 0.85, {"life": 4.2}))
+		"x_fan": # два веера со сдвигом: щель меняется
+			var m := 1 + ph; if not soft: busy(1.0 + m * 0.5)
+			for r in m: seq(0.4 + r * 0.5, func() -> void: var f := center(); var b := (lead(who, 0.3) + Vector3(0, 0.9, 0) - f).normalized(); Sfx.at("cast_foe", f, 0.0, 0.9); for i in 9: w.foe_shot(f + b * rad, b.rotated(Vector3.UP, (i - 4) * 0.19 + (0.095 if r % 2 else 0.0)) * 19.0, d * 0.5, col, 0.7, {"life": 3.2}))
+		"x_twice": # замах обманный: второй удар ловит того, кто ушёл рано
+			var m := 1 + ph; if not soft: busy(0.9 + m * 1.0)
+			for r in m: seq(r * 1.0, func() -> void: var p := at_ground(lead(who, 0.3)); pound(p, 4.0, 0.8, d, "dust", col, {"push": 7.0}); seq(0.55, func() -> void: pound(at_ground(lead(who, 0.5)), 3.0, 0.62, d * 0.8, "fire", col, {"push": 5.0})))
+		"x_rain":
+			var n := 9 + 5 * ph; if not soft: busy(1.4 + n * 0.12)
+			for i in n: seq(i * 0.12, func() -> void: pound(at_ground(lead(who, 0.4) if i % 5 == 0 else Vector3(g.randf_range(-24, 24), 0, g.randf_range(-24, 24))), 2.6, 1.15, d * 0.8, "fire", col, {"sky": 1}))
+		"x_orbs": # медленные шары гонятся и рвутся
+			var n := 2 + ph; if not soft: busy(1.8)
+			for i in n: seq(0.3 + i * 0.25, func() -> void: var b := an + (i - n * 0.5) * 0.7; var l := w.alive_heroes(); var s := w.foe_shot(center() + Vector3(0, 1.0, 0), Vector3(-sin(b), 0.1, -cos(b)) * (7.5 + ph), d * 0.8, col, 1.5, {"homing": 1.15, "life": 6.0, "blast": 2.4, "trail": "puff"}); s.target = l[i % l.size()] if l.size() > 0 else null; Sfx.at("cast_foe", center(), 0.0, 0.7))
+		"x_mark": # метка на каждом: унеси её от друзей
+			if not soft: busy(2.6)
+			for h: Hero in w.alive_heroes(): var o := Vfx.ring(h.global_position, 4.2, Color("ff3b26"), 2.3, 1, 1.7); o.follow = h; seq(2.3, func() -> void: if is_instance_valid(h): var p := h.global_position; Vfx.warn(p, 4.2, 0.38); seq(0.38, func() -> void: Vfx.explosion(p + Vector3(0, 0.6, 0), 4.2, col); Sfx.at("boom", p, 2.0, 1.1); Vfx.ring(p, 4.6, col, 0.4, 0, 2.4); w.foe_blast(p, 4.2, d * 1.1, {"push": 9.0})))
 ## Шаг на двух ногах: общий для человекоподобных вожаков.
 func gait(ph: float, a: float, crouch: float = 0.0, st: float = 0.6) -> void:
 	var q := sin(ph); rig.s("thigh_l", q * st * a + 0.06 + 0.6 * crouch); rig.s("thigh_r", -q * st * a + 0.06 + 0.6 * crouch); rig.s("shin_l", -maxf(cos(ph), 0.0) * 0.9 * a - 0.1 - 1.1 * crouch); rig.s("shin_r", -maxf(-cos(ph), 0.0) * 0.9 * a - 0.1 - 1.1 * crouch); rig.s("foot_l", 0.5 * crouch); rig.s("foot_r", 0.5 * crouch)
@@ -99,6 +169,13 @@ func _brain(dt: float) -> void:
 	if state == "spawn" or target == null: return
 	_add_t -= dt; if _add_t <= 0.0: _add_t = 27.0 - 4.0 * phase; adds(phase + Net.count())
 	if phase > 1: _env_t -= dt; if _env_t <= 0.0: _env_t = 13.0 - 2.5 * phase; Net.ev("h_atk", [id, "env", _args()])
+	if phase > 1:
+		_two -= dt
+		if _two <= 0.0:
+			_two = randf_range(9.0, 12.0) - 2.0 * phase
+			var l: Array = (ARSENAL[type] as Array).filter(func(x: String) -> bool: return x in SECOND)
+			if l.is_empty(): l = ["x_chase"]
+			Net.ev("h_atk", [id, l[randi() % l.size()], _args() + [1]])
 	think(dt)
 func think(_dt: float) -> void: pass
 var _spoke := false
@@ -107,15 +184,25 @@ func attack(k: String, a: Array) -> void:
 	if k == "phase": phase = a[0]; Game.ui.banner("", ("%s в ярости" if phase == 2 else "%s бьётся насмерть") % def.name); w.wave(at_ground(global_position), 30.0, 12.0, dmg() * 0.6, def.blood); Sfx.at("roar", center(), 6.0, 0.85); Vfx.ring(global_position, 18.0, def.blood, 1.2); Game.shake_at(center(), 0.9, 60.0)
 	elif k == "cancel": pass
 	elif k == "env": env(a)
+	elif k.begins_with("x_"): common(k, a, a.size() > 3)
 	else: play(k, a)
 func play(_k: String, _a: Array) -> void: pass
+var _tries := 0
 ## Выбрать удар, не повторяя прошлый.
 func choose(l: Array) -> void:
 	var o := l.filter(func(x: String) -> bool: return x != last); if o.is_empty(): o = l
-	last = o[randi() % o.size()]; Net.ev("h_atk", [id, last, _args()])
+	if _tries > 0 and randf() < [0.34, 0.42, 0.46][clampi(phase, 1, 3) - 1]: _tries = 0; var x: Array = ARSENAL[type]; last = x[randi() % x.size()]
+	else: _tries += 1; last = o[randi() % o.size()]
+	Net.ev("h_atk", [id, last, _args()])
 func busy(t: float) -> void: rest_t = t / (rage * [1.08, 1.25, 1.42][clampi(phase, 1, 3) - 1]); atk = "x"; wind = 0.0; wind_t = 99.0
 func _run_attack(dt: float) -> void: if atk != "": wind += dt; if wind >= rest_t: atk = ""; cd = randf_range(0.7, 1.3) / rage * [1.0, 0.7, 0.55][clampi(phase, 1, 3) - 1]; if randf() < [0.0, 0.3, 0.5][clampi(phase, 1, 3) - 1]: cd = 0.05
 func at_ground(p: Vector3) -> Vector3: p = Vector3(p.x, 0, p.z).limit_length(w.level.R - 8.0); p.y = w.level.height(p.x, p.z); return p
+## Удар, поверх которого другого не начнут.
+func hold(t: float) -> void: busy(1.0); rest_t = t
+func isles(g: RandomNumberGenerator, n: int = 3) -> Array:
+	var l := []
+	for i in n: var an := g.randf() * TAU; l.append(at_ground(Vector3(cos(an), 0, sin(an)) * g.randf_range(6.0, 24.0)))
+	return l
 func seq(t: float, f: Callable) -> void: w.later(t, func() -> void: if not dead: f.call())
 func die(dir: Vector3) -> void:
 	dead = true; knock = Vector3.ZERO; vy = 0.0; _dir = dir; Sfx.at("roar", center(), 6.0, 0.7); Sfx.heat = 0.0; w.waves.clear(); get_tree().call_group("hazard", "fade")

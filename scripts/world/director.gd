@@ -66,13 +66,13 @@ func heavy() -> String:
 	var l: Array = (Data.BIOMES[w.desc.biome].enemies as Dictionary).keys().filter(func(k: String) -> bool: return float(Data.ENEMIES[k].cost) >= 2.4 and k != "vorozheya" and float(Data.ENEMIES[k].get("from", 0)) <= ed() + 1.0)
 	return l[rng.randi() % l.size()] if l.size() > 0 else "volkolak"
 func _elem() -> String: return ["fire", "frost", "storm", "rot"][rng.randi() % 4]
-func elite_chance() -> float: return (0.03 + 0.02 * ed() + 0.02 * (Net.count() - 1)) * w.om("elite") * (2.0 if int(w.desc.heat) >= 3 else 1.0)
+func elite_chance() -> float: return (0.05 + 0.024 * ed() + 0.02 * (Net.count() - 1)) * w.om("elite") * (2.0 if int(w.desc.heat) >= 3 else 1.0)
 func alive() -> int:
 	var n := 0
 	for e in w.elist: if not e.dead and e.def.ai != "static" and not e.asleep: n += 1
 	return n
 static var few := 1.0         ## проверкам: доля обычного напора
-func cap() -> int: return clampi(int(few * (17.0 + ed() * 1.7) * (1.0 + 0.32 * Data.crew(depth(), Net.count())) * sqrt(w.om("count"))), 1, 64)
+func cap() -> int: return clampi(int(few * (12.0 + ed() * 1.6) * (1.0 + 0.32 * Data.crew(depth(), Net.count())) * sqrt(w.om("count"))), 1, 64)
 ## Обычная мера одного зова: растёт с лихом похода.
 func call_size(k: float) -> float: return k * (1.0 + 0.13 * ed())
 ## Собрать отряд на b сил: одна главная порода, при ней немного другой. [[порода, лихость], ...]
@@ -84,15 +84,15 @@ func compose(b: float, most: float = 99.0) -> Array:
 		var el := "" if rng.randf() > ec else (["fire", "frost", "storm", "rot", "gold"][rng.randi() % 5] as String); out.append([ty, el]); b -= cost * (1.0 if el == "" else 2.0)
 	return out
 ## Выпустить нечисть у точки: отряды одной породы вылезают из земли кучками, один за другим.
-func release(c: Vector3, b: float, near: float = 15.0, away: float = 26.0) -> void:
+func release(c: Vector3, b: float, near: float = 15.0, away: float = 26.0, fl: int = 0) -> void:
 	b *= many() * w.om("count") * few; var room := cap() + 6 - alive(); var i := 0
 	while b > 0.4 and room > 0 and i < 9:
 		var part := minf(b, rng.randf_range(3.0, 5.5) + 0.3 * ed()); var l := compose(part).slice(0, room); b -= part; room -= l.size(); var at := w.level.spawn_point(c, near, away, rng)
-		for k in l.size(): w.later(0.35 * i + 0.14 * k, _rise.bind(at, l[k]))
+		for k in l.size(): w.later(0.35 * i + 0.14 * k, _rise.bind(at, l[k], fl))
 		i += 1
-func _rise(at: Vector3, q: Array) -> void:
+func _rise(at: Vector3, q: Array, fl: int = 0) -> void:
 	var p := Vector2(at.x, at.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.6, 3.2)
-	if Game.state == "stage" and w.elist.size() < 110: w.spawn(q[0], w.level.at(p) if w.level.walkable(p) else at, q[1])
+	if Game.state == "stage" and w.elist.size() < 110: w.spawn(q[0], w.level.at(p) if w.level.walkable(p) else at, q[1], 1.0, 1.0, fl)
 ## Зов из нескольких накатов. После последнего тишина.
 func siege(c: Vector3, b: float, n: int, gap: float, tag: String = "", near: float = 16.0, away: float = 28.0) -> void: sieges.append({"c": c, "b": b, "n": n, "gap": gap, "t": 0.6, "near": near, "away": away, "tag": tag})
 func calm_down(tag: String) -> void: sieges = sieges.filter(func(q: Dictionary) -> bool: return q.tag != tag)
@@ -104,7 +104,7 @@ func _sieges(dt: float) -> void:
 		if q.tag == "idol" and is_instance_valid(idol): c = idol.global_position
 		release(c, q.b, q.near, q.away)
 	sieges = sieges.filter(func(q: Dictionary) -> bool: return q.n > 0)
-func bell(p: Vector3) -> void: bell_t = 40.0; bell_pos = p; siege(p, call_size(6.5), 4, 8.5, "bell", 13.0, 24.0); Net.ev("h_msg", ["Вечевой колокол", "Продержитесь 40 секунд"])
+func bell(p: Vector3) -> void: bell_t = 40.0; bell_pos = p; siege(p, call_size(6.5), 4, 8.5, "bell", 13.0, 24.0); Net.ev("h_msg", ["Вечевой колокол", "Продержитесь 40 секунд"]); Net.ev("h_say", ["bell"])
 
 # ---------- Ход ----------
 ## Часы лиха идут, пока артель не отдыхает в безопасном месте.
@@ -129,10 +129,10 @@ func _process(dt: float) -> void:
 	var n := alive(); Sfx.heat = clampf(n / 12.0, 0.0, 1.0)
 	if _obj.k == "arena": _arena(dt, n); return
 	_sieges(dt); if not _brands.is_empty(): _brand(dt)
-	if bell_t > 0.0: bell_t -= dt; if bell_t <= 0.0: Net.ev("h_msg", ["Колокол смолк", "Награда каждому"]); Net.ev("h_loot", [bell_pos + Vector3(0, 1.0, 0), 3])
+	if bell_t > 0.0: bell_t -= dt; if bell_t <= 0.0: Net.ev("h_msg", ["Колокол смолк", "Награда у колокола"]); w.reward_drop(bell_pos + Vector3(0, 1.0, 0), 3)
 	var act := int(_obj.act)
 	if t > _gob_at and act < 3: _gob_at = 1e9; w.deeds.goblin()
-	if t > _moon_at and act < 3 and not idol_on: _moon_at = 1e9; Net.ev("h_moon", [48.0]); siege((hs[rng.randi() % hs.size()] as Hero).global_position, call_size(5.0), 3, 13.0, "moon")
+	if t > _moon_at and act < 3 and not idol_on: _moon_at = 1e9; Net.ev("h_moon", [48.0]); Net.ev("h_say", ["moon"]); siege((hs[rng.randi() % hs.size()] as Hero).global_position, call_size(5.0), 3, 13.0, "moon")
 	_cull(dt)
 	match act:
 		1: _main(dt)
@@ -196,21 +196,37 @@ func _stove(dt: float) -> void:
 var _leg := 0
 
 # ---------- Врата ----------
-## Врата просыпаются, пока артель стоит в их круге. Мера врагов конечна: последний накат выходит под конец.
+## Врата просыпаются, пока артель стоит в их круге, и всё это время нечисть лезет без конца.
+## От хитростей: пустой круг засыпает обратно, верхом и толпой врагов в круге дело не идёт,
+## гроши и опыт дают лишь за первую меру нечисти, а кто тянет время, того давят всё сильнее.
 const GATE_R := 22.0
 func _gate_start() -> void:
-	var c := w.level.at(w.level.pois.portal); _obj.act = 3; _obj.g = 0.0; _obj.gm = minf(52.0 + 1.6 * depth(), 72.0); _obj.gs = 1 + mountain; _push(_obj); var n := 5 + mini(depth() / 4, 3)
-	siege(c, call_size(7.0) * (1.0 + 0.25 * mountain), n, float(_obj.gm) * 0.86 / n, "gate", 14.0, 26.0)
+	var c := w.level.at(w.level.pois.portal); _obj.act = 3; _obj.g = 0.0; _obj.gm = minf(46.0 + 1.6 * depth(), 66.0); _obj.gs = 1 + mountain; _push(_obj); _gt = 1.0; _gwave = 0; _gtime = 0.0; _gpay = call_size(8.0) * 6.0; Net.ev("h_say", ["gate"])
 	w.later(3.2, func() -> void: for i in 1 + mountain: _guardian(c, i))
 func _guardian(c: Vector3, i: int) -> void:
 	var ty := heavy(); var hp := 1750.0 / float(Data.ENEMIES[ty].hp) * (1.0 + 0.62 * (Net.count() - 1)) / (1.0 + 0.42 * Data.crew(depth(), Net.count())) * (1.0 if i == 0 else 0.7); var e := w.spawn(ty, w.level.spawn_point(c, 9.0, 15.0, rng), _elem() if ed() > 1.5 or i > 0 else "", 1.9, hp * (1.0 if ed() <= 1.5 and i == 0 else 0.5), 4)
 	guards.append(e.id); if i == 0: Net.ev("h_msg", ["Страж врат", "Одолейте его и держите круг"])
 func _gate(dt: float) -> void:
 	var c := w.level.at(w.level.pois.portal); var k := 0; var hs := w.alive_heroes()
-	for h: Hero in hs: if Vector2(h.global_position.x - c.x, h.global_position.z - c.z).length() < GATE_R: k += 1
-	var was := int(_obj.g); _obj.g = minf(float(_obj.g) + dt * k / maxf(hs.size(), 1.0), float(_obj.gm))
-	if int(_obj.g) != was: _push(_obj)
-	if float(_obj.g) >= float(_obj.gm): calm_down("gate"); if int(_obj.gs) <= 0: complete()
+	for h: Hero in hs: if not h.mounted and Vector2(h.global_position.x - c.x, h.global_position.z - c.z).length() < GATE_R: k += 1
+	var foes := 0; for e in w.elist: if not e.dead and not e.friend() and e.def.ai != "static" and Vector2(e.global_position.x - c.x, e.global_position.z - c.z).length() < GATE_R * 0.75: foes += 1
+	var full := float(_obj.g) >= float(_obj.gm); var was := int(_obj.g)
+	if not full:
+		_gtime += dt; _obj.g = clampf(float(_obj.g) + (dt * k / maxf(hs.size(), 1.0) / (1.0 + 0.06 * maxi(foes - 3, 0)) if k > 0 else -dt * 0.6), 0.0, float(_obj.gm))
+		_empty = _empty + dt if k == 0 else 0.0; if _empty > 1.5 and _empty - dt <= 1.5: Net.ev("h_msg", ["Круг пуст", "Врата засыпают обратно"]); Net.ev("h_say", ["gate_out"])
+		_gt -= dt
+		if _gt <= 0.0 and alive() < cap():
+			_gwave += 1; var late := maxf(_gtime / float(_obj.gm) - 1.3, 0.0); var b := call_size(6.5 + minf(_gwave * 0.35, 4.0)) * (1.0 + 0.25 * mountain) * (1.0 + minf(late * 0.6, 1.5)); _gt = maxf(7.5 - 0.12 * depth() - late * 2.0, 4.0)
+			release(c, b, 14.0, 26.0, 0 if _gpay > 0.0 else 8); _gpay -= b
+	if int(_obj.g) != was or full != (float(_obj.g) >= float(_obj.gm)): _push(_obj)
+	if float(_obj.g) >= float(_obj.gm):
+		if not full: Net.ev("h_say", ["gate_done"]); Net.ev("h_msg", ["Круг замкнулся", "Осталось добить стража" if int(_obj.gs) > 0 else ""])
+		if int(_obj.gs) <= 0: complete()
+var _gt := 0.0
+var _gtime := 0.0
+var _gwave := 0
+var _gpay := 0.0
+var _empty := 0.0
 
 # ---------- Ночь без рассвета ----------
 func _arena(dt: float, n: int) -> void:
@@ -226,7 +242,7 @@ func _arena(dt: float, n: int) -> void:
 	if _pool > 0.0 and _pt <= 0.0 and n < cap(): _pt = 4.2; var b := minf(_pool, call_size(6.5)); _pool -= b; release((hs[rng.randi() % hs.size()] as Hero).global_position, b, 16.0, 27.0)
 	if int(_obj.left) != n: _obj.left = n; _push(_obj)
 	if _pool <= 0.0 and n <= 0 and _pt < 2.0:
-		Net.ev("h_loot", [(hs[rng.randi() % hs.size()] as Hero).global_position + Vector3(0, 1.2, 0), 2 if int(_obj.n) % 5 != 0 else 4]); Net.ev("h_revive_all")
+		w.reward_drop((hs[rng.randi() % hs.size()] as Hero).global_position + Vector3(0, 1.2, 0), 2 if int(_obj.n) % 5 != 0 else 4); Net.ev("h_revive_all")
 		if int(_obj.n) >= int(_obj.max): complete()
 		else: _rest = 14.0; _obj.rest = 14.0; _push(_obj); Net.ev("h_msg", ["Натиск отбит", "Следующий через 14 секунд"])
 var _pool := 0.0
@@ -235,7 +251,7 @@ var _pt := 0.0
 # ---------- Перемены ----------
 func light(p: Vector3) -> void:
 	if int(_obj.act) != 0: return
-	Net.ev("h_thing", ["beacon", true]); w.later(1.5, func() -> void: release(p, call_size(6.0), 15.0, 24.0)); var P := pts()
+	Net.ev("h_thing", ["beacon", true]); Net.ev("h_say", ["beacon"]); w.later(1.5, func() -> void: release(p, call_size(6.0), 15.0, 24.0)); var P := pts()
 	match String(_obj.k):
 		"hearts": for i in P.size(): var e := w.spawn("heart", w.level.at(P[i])); _hearts[e.id] = i
 		"defend": idol = w.spawn("idol", w.level.at(P[0]), "", 1.0, 1.0 + 0.35 * ed())
@@ -247,7 +263,7 @@ func light(p: Vector3) -> void:
 func camp_left() -> void: _obj.left = w.deeds.slay_left(); _push(_obj)
 func camp_done(i: int) -> void:
 	if done or _obj.st[i]: return
-	_obj.st[i] = true; _obj.n = int(_obj.n) + 1; _obj.left = w.deeds.slay_left(); _push(_obj); Net.ev("h_loot", [w.level.at(pts()[i]) + Vector3(0, 1.2, 0), 1]); Net.ev("h_msg", ["Стан разорён", "Осталось: %d" % (int(_obj.max) - int(_obj.n)) if int(_obj.n) < int(_obj.max) else ""])
+	_obj.st[i] = true; _obj.n = int(_obj.n) + 1; _obj.left = w.deeds.slay_left(); _push(_obj); w.reward_drop(w.level.at(pts()[i]) + Vector3(0, 1.2, 0), 1); Net.ev("h_msg", ["Стан разорён", "Осталось: %d" % (int(_obj.max) - int(_obj.n)) if int(_obj.n) < int(_obj.max) else ""])
 	if int(_obj.n) >= int(_obj.max): main_done()
 
 func on_death(e: Enemy) -> void:
@@ -256,11 +272,11 @@ func on_death(e: Enemy) -> void:
 	if e.is_boss(): return
 	if guards.has(e.id):
 		guards.erase(e.id); if _obj.has("gs"): _obj.gs = int(_obj.gs) - 1; _push(_obj)
-		Net.ev("h_loot", [e.global_position + Vector3(0, 1, 0), 3]); Net.ev("h_msg", ["Страж повержен", "Держите круг до конца" if _obj.has("gm") and float(_obj.g) < float(_obj.gm) else ""])
+		w.reward_drop(e.global_position + Vector3(0, 1, 0), 2); Net.ev("h_msg", ["Страж повержен", "Держите круг до конца" if _obj.has("gm") and float(_obj.g) < float(_obj.gm) else ""])
 	if w.deeds: w.deeds.on_death(e)
 	if done: return
 	if _hearts.has(e.id): _obj.st[_hearts[e.id]] = true; _obj.n = int(_obj.n) + 1; _push(_obj); Net.ev("h_msg", ["Сердце разбито", "Осталось: %d" % (int(_obj.max) - int(_obj.n)) if int(_obj.n) < int(_obj.max) else "Земля вздохнула"]); if int(_obj.n) >= int(_obj.max): main_done()
-	if e == hunt: hunt = null; Net.ev("h_loot", [e.global_position + Vector3(0, 1, 0), 3]); main_done()
+	if e == hunt: hunt = null; w.reward_drop(e.global_position + Vector3(0, 1, 0), 3); main_done()
 
 ## Главное дело сделано: осталось дойти до врат и разбудить их.
 func main_done() -> void:
@@ -272,7 +288,7 @@ func complete() -> void:
 	if w.desc.kind == "boss" or _obj.k == "arena": _obj.n = _obj.max
 	_push(_obj); Net.ev("h_revive_all"); Net.ev("h_done", [w.desc.kind == "boss", int(_obj.n) if _obj.k == "arena" else 0])
 	if w.desc.kind == "boss": Net.ev("h_reward", ["boss"])
-	else: Net.ev("h_loot", [w.level.at(w.level.pois.portal) + Vector3(0, 1.4, 0), 3]); for i in mountain: Net.ev("h_loot", [w.level.at(w.level.pois.portal) + Vector3(i + 1.0, 1.4, 0), 3])
+	else: w.reward_drop(w.level.at(w.level.pois.portal) + Vector3(0, 1.4, 0), 1); for i in mountain: w.reward_drop(w.level.at(w.level.pois.portal) + Vector3(i + 1.0, 1.4, 0), 3)
 	if _obj.k == "arena": Net.ev("h_reward", [w.desc.reward])
 	Net.ev("h_msg", ["Врата открыты", "Можно идти дальше или обойти оставшиеся места" if w.desc.kind == "stage" else ""])
 
@@ -280,7 +296,7 @@ func used(from: int, k: String, p: Vector3) -> void:
 	if k.contains("#"): w.deeds.used(from, k, p); return
 	match k:
 		"cursed": release(p, call_size(6.5), 5.0, 10.0)
-		"ambush": Net.ev("h_msg", ["Засада!", ""]); release(p, call_size(4.5), 5.0, 9.0)
+		"ambush": Net.ev("h_msg", ["Засада!", ""]); Net.ev("h_say", ["ambush"]); release(p, call_size(4.5), 5.0, 9.0)
 		"beacon": light(p)
 		"torg": Game.run.ct = float(Game.run.ct) + 120.0; Net.ev("h_clock", [Game.run.ct, false]); Net.ev("h_msg", ["Лихо довольно", "Поход стал опаснее на две минуты"])
 		"idol": if not idol_on and int(_obj.act) == 1:
@@ -296,8 +312,8 @@ func used(from: int, k: String, p: Vector3) -> void:
 			for th in w.things:
 				if th.key != k or th.used: continue
 				match th.kind:
-					"mount": Net.ev("h_thing", [k, true]); mountain += 1; Net.ev("h_msg", ["Горыня услышал", "У врат выйдет ещё один страж, а добычи будет вдвое больше"])
-					"brand": Net.ev("h_thing", [k, true]); var tg := "brand_" + k; siege(p, call_size(6.0), 3, 7.0, tg, 9.0, 16.0); _brands.append({"tag": tg, "p": p, "t": 0.0}); Net.ev("h_msg", ["Бранный камень", "Три наката. Выстоите, и камень отдарится"])
+					"mount": Net.ev("h_thing", [k, true]); Net.ev("h_say", ["mount"]); mountain += 1; Net.ev("h_msg", ["Горыня услышал", "У врат выйдет ещё один страж, а добычи будет вдвое больше"])
+					"brand": Net.ev("h_thing", [k, true]); Net.ev("h_say", ["brand"]); var tg := "brand_" + k; siege(p, call_size(7.0), 3, 7.0, tg, 9.0, 16.0); _brands.append({"tag": tg, "p": p, "t": 0.0}); Net.ev("h_msg", ["Бранный камень", "Три наката. Выстоите, и камень отдарится"])
 					"feather": Net.ev("h_thing", [k, true]); _obj.st[int(k.trim_prefix("feather"))] = true; _obj.n = int(_obj.n) + 1; _push(_obj); release(p, call_size(4.5), 13.0, 23.0); if int(_obj.n) >= int(_obj.max): main_done()
 					"track":
 						Net.ev("h_thing", [k, true]); _obj.st[int(k.trim_prefix("track"))] = true; _obj.n = int(_obj.n) + 1; _push(_obj)
@@ -313,5 +329,5 @@ func _brand(dt: float) -> void:
 	for q: Dictionary in _brands:
 		if sieges.any(func(x: Dictionary) -> bool: return x.tag == q.tag): q.t = 0.0; continue
 		q.t += dt; var near := w.elist.any(func(e: Enemy) -> bool: return not e.dead and not e.asleep and not e.friend() and e.def.ai != "static" and e.global_position.distance_to(q.p) < 38.0)
-		if (float(q.t) > 2.5 and not near) or float(q.t) > 60.0: q.done = true; Net.ev("h_loot", [(q.p as Vector3) + Vector3(0, 1.6, 0), 2]); Net.ev("h_msg", ["Бой принят", "Камень отдарился"])
+		if (float(q.t) > 2.5 and not near) or float(q.t) > 60.0: q.done = true; w.reward_drop((q.p as Vector3) + Vector3(0, 1.6, 0), 2); Net.ev("h_msg", ["Бой принят", "Камень отдарился"])
 	_brands = _brands.filter(func(q: Dictionary) -> bool: return not q.has("done"))

@@ -37,7 +37,7 @@ func setup(class_id: String) -> void:
 	weapons = [{"id": Save.cls_weapon(cls), "r": 0, "aff": []}]; ammo = [0]
 	spells = [{"id": Save.cls_spell(cls), "lvl": 0}]
 	_second()
-	recompute(); hp = max_hp(); ammo[0] = mag(0); gold = int(s("start_gold")) + 20; potions = 1 + int(s("potions")); lives = int(s("lives")) + (1 if Net.mode == "solo" else 0);
+	recompute(); hp = max_hp(); ammo[0] = mag(0); gold = int(s("start_gold")) + 15; potions = mini(1 + int(s("potions")), POTIONS); lives = int(s("lives")) + (1 if Net.mode == "solo" else 0);
 	rerolls = int(s("reroll"))
 	for i in int(s("start_item")): add_item(Data.roll_item(0.0, rng))
 
@@ -73,15 +73,16 @@ func s(k: String) -> float: return m.get(k, 0.0)
 func t(k: String) -> bool: return trig.has(k)
 func tv(k: String, i: int = 0) -> float: return trig[k][i] if trig.has(k) else 0.0
 func max_hp() -> float: return maxf(float(c.hp) + s("max_hp"), 10.0)
-func speed() -> float: return float(c.speed) * (1.0 + minf(s("speed"), 0.8))
+func speed() -> float: return float(c.speed) * (1.0 + minf(s("speed"), 0.35))
 func max_barrier() -> float: return s("barrier")
+const POTIONS := 4             ## больше зелий не унести
 var temper := 0               ## закалок на походной наковальне
 var omen := {}                ## примета нынешней земли
 func luck() -> float: return s("luck") + float(omen.get("luck", 0.0))
 ## Добыча за n земель, которые игрок не проходил: столько в среднем и выносят из них.
 func grow(n: int) -> void:
-	for i in n * 4: add_item(Data.roll_item(0.5, rng, 0))
-	var up := roundi(n * 1.5); level += up; gifts += up; gold += 60 * n; potions = mini(potions + 1 + n / 4, 5)
+	for i in n * 3: add_item(Data.roll_item(0.5, rng, 0, full()))
+	var up := roundi(n * 1.3); level += up; gifts += up; gold += 25 * n; potions = mini(potions + 1 + n / 4, POTIONS)
 ## Снаряжение для похода, который начинается не с первой земли.
 func prep(depth: int, extra: int) -> void:
 	var n := depth + extra
@@ -107,24 +108,27 @@ func reload_time() -> float: return float(w().reload) / maxf(1.0 + s("reload") +
 func mastery(i: int = -1) -> int: return int((Save.p.mastery as Dictionary).get(weapons[cur if i < 0 else i].id, 0))
 func w_mult(i: int = -1) -> float:
 	var q := cur if i < 0 else i
-	return Data.RARITY_MULT[int(weapons[q].r)] * (1.0 + wmod("w_dmg", q) + 0.06 * mastery(q))
+	return Data.RARITY_MULT[int(weapons[q].r)] * (1.0 + wmod("w_dmg", q) + 0.03 * mastery(q))
 func crit() -> float: return 0.05 + s("crit") + wmod("w_crit")
 func crit_mult() -> float: return 1.75 + s("crit_dmg") + wmod("w_critd")
-func steal() -> float: return s("steal") + wmod("w_steal")
+func steal() -> float: return minf(s("steal") + wmod("w_steal"), 0.03)
+## Обереги, которых больше не взять.
+func full() -> Array: return items.keys().filter(func(k: String) -> bool: return int(items[k]) >= Data.item_max(k))
 func set_weapon(slot: int, wp: Dictionary) -> void:
 	if slot >= weapons.size(): weapons.append(wp); ammo.append(0); slot = weapons.size() - 1
 	else: weapons[slot] = wp
 	ammo[slot] = mag(slot)
 
 # ---------- Заговоры ----------
-func spell_cd(i: int) -> float: return float(Data.SPELLS[spells[i].id].cd) * pow(0.9, int(spells[i].lvl)) / maxf(1.0 + s("cdr"), 0.4)
-func spell_power(i: int) -> float: return (1.0 + s("spell")) * (1.0 + 0.3 * int(spells[i].lvl)) * (1.0 + (s("dmg") * 0.4))
+func spell_cd(i: int) -> float: return float(Data.SPELLS[spells[i].id].cd) * pow(0.95, int(spells[i].lvl)) / maxf(1.0 + s("cdr"), 0.4)
+func spell_power(i: int) -> float: return (1.0 + s("spell")) * (1.0 + 0.16 * int(spells[i].lvl)) * (1.0 + (s("dmg") * 0.4))
 func area() -> float: return 1.0 + s("area")
 func ability_cd() -> float: return float(Drevo.ability(cls, abil)[2]) / maxf(1.0 + s("cdr") * 0.5 + s("acd"), 0.4)
-func ability_power() -> float: return 0.78 * (1.0 + s("abil") + 0.09 * (level - 1))
+func ability_power() -> float: return 0.64 * (1.0 + s("abil") + 0.05 * (level - 1))
 
 # ---------- Рост ----------
 func add_item(id: String) -> void:
+	if int(items.get(id, 0)) >= Data.item_max(id): return
 	items[id] = int(items.get(id, 0)) + 1; found.append(id)
 	if id == "phoenix": lives += 1
 	recompute()

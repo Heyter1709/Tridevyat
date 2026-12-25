@@ -2,6 +2,7 @@ class_name Ui
 extends CanvasLayer
 ## Управляет всеми окнами: меню, загрузка, выборы, лавка, чат, сообщения.
 var hud: Hud
+var wheel: Wheel
 var root: Control
 var menu: Control
 var loading: Control
@@ -21,7 +22,7 @@ var _ban_t := 0.0
 const TIPS := ["Гниль и огонь дают вспышку. Мороз и гроза раскалывают врага.", "Вихорь впитывает стихию: пустите в него огненного петуха.", "Рывок на миг делает вас неуязвимым.", "Через волну по земле надо перепрыгнуть.", "Щит рудокопа держит лоб. Зайдите сбоку, оглушите или бейте в голову.", "Проклятый сундук даёт вещь не хуже доброй, но вокруг встанет нечисть.", "Каждый третий заговор Полыни бьёт вдвойне.", "Стрельба со ступы невозможна: чур спрыгнет сам и начнёт стрелять.", "Павшего друга поднимают три секунды. Рядом безопаснее под оберегом «Чур меня!».", "Избушка открывает дверь: это её слабое место.", "Горынычу можно сбить голову. Пока она повисла, змей лежит.", "Угли остаются с вами и после гибели: на них куются оружие, заговоры и новые герои.", "Опыт героя не пропадает. Вложите очки в древо, а разонравится расклад: верните их бесплатно.", "У каждого героя три лада древа. Один под вожаков, другой под толпу.", "В тихом месте Чура нечисть не тронет, а лихо стоит, пока внутри вся артель.", "Красный узел древа даёт и беду, и выгоду. Прочтите обе строки.", "Лихо растёт со временем. Долгие сборы дают больше добычи, но и нечисть злее.", "У перекрёстка можно переложить древо, перековать оружие и обменять обереги."]
 
 func _ready() -> void:
-	layer = 10; process_mode = Node.PROCESS_MODE_ALWAYS; root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.theme = Deco.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); hud = Hud.new(); root.add_child(hud)
+	layer = 10; process_mode = Node.PROCESS_MODE_ALWAYS; root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.theme = Deco.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); hud = Hud.new(); root.add_child(hud); wheel = Wheel.new(); root.add_child(wheel)
 	chat_box = Deco.vbox(2); chat_box.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); chat_box.position = Vector2(38, -330); chat_box.grow_vertical = Control.GROW_DIRECTION_BEGIN; chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(chat_box)
 	toasts = Deco.vbox(6); toasts.set_anchors_preset(Control.PRESET_CENTER_TOP); toasts.position.y = 296; toasts.grow_horizontal = Control.GROW_DIRECTION_BOTH; toasts.alignment = BoxContainer.ALIGNMENT_BEGIN; toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(toasts)
 	_cards = Deco.vbox(8); _cards.set_anchors_preset(Control.PRESET_CENTER_RIGHT); _cards.grow_horizontal = Control.GROW_DIRECTION_BEGIN; _cards.grow_vertical = Control.GROW_DIRECTION_BOTH; _cards.position = Vector2(-36, 0); _cards.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(_cards)

@@ -113,6 +113,8 @@ func ring(pos: Vector3, r: float, col: Color, time: float, mode: int = 0, power:
 	var o := rings[_ri]; _ri = (_ri + 1) % rings.size(); var n: MeshInstance3D = o.n; var m: ShaderMaterial = o.m; o.t = 0.0; o.d = maxf(time, 0.05); o.id = randi(); o.erase("follow")
 	n.transform = Transform3D(Basis().scaled(Vector3(r * 2, 7.0, r * 2)), pos); n.visible = true; m.set_shader_parameter("color", col); m.set_shader_parameter("mode", mode); m.set_shader_parameter("power", power); m.set_shader_parameter("t", 0.0); return o
 func warn(pos: Vector3, r: float, time: float, col: Color = Color("ff3b26")) -> Dictionary: return ring(pos, r, col, time, 1, 1.7)
+## Бьёт всё вокруг, кроме середины.
+func warn_hole(pos: Vector3, r0: float, r: float, time: float, col: Color = Color("ff3b26")) -> Dictionary: var o := ring(pos, r, col, time, 5, 1.7); (o.m as ShaderMaterial).set_shader_parameter("hole", r0 / r); return o
 func warn_line(from: Vector3, dir: Vector3, length: float, width: float, time: float, col: Color = Color("ff3b26")) -> Dictionary:
 	var o := ring(from, 1.0, col, time, 3, 1.5); dir.y = 0; dir = dir.normalized(); var b := Basis.looking_at(dir, Vector3.UP); (o.n as Node3D).transform = Transform3D(b.scaled_local(Vector3(width, 7.0, length)), from + dir * length * 0.5); return o
 

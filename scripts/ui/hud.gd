@@ -101,11 +101,12 @@ func _draw() -> void:
 		var p := proj(n.p); if p.x < -999: continue
 		var u: float = n.t / 0.8; var z := int((22 + minf(n.v * 0.045, 12.0)) * (1.35 if n.c else 1.0) * (1.0 + 0.5 * maxf(0.12 - n.t, 0.0) * 8.0)); var col: Color = Color("ffcf4a") if n.c else n.col; tx(p + Vector2(n.x * u, -46.0 * (1.0 - pow(1.0 - u, 3.0)) - 8), str(maxi(roundi(n.v), 1)), z, Color(col, 1.0 - pow(u, 4.0)), H, 1, 6)
 	for n: Dictionary in words: var p := proj(n.p); var u: float = n.t / 1.3; if p.x > -999: tx(p + Vector2(0, -30.0 * u), n.s, 27, Color(n.col, 1.0 - pow(u, 3.0)), T, 1, 7)
-	if not me.dead: _cross(me, st, c)
+	if not me.dead:
+		if me.emo == "": _cross(me, st, c)
 	else: tx(Vector2(c.x, s.y - 150), "Вы пали. Смотрите глазами: %s" % spectate, 26, Deco.CREAM, B, 1); tx(Vector2(c.x, s.y - 118), "Артель поднимет вас, когда закончит дело", 20, Deco.DIM, R, 1)
 	for h: Dictionary in hurts:
 		var l := cam.global_transform.affine_inverse() * (h.p as Vector3); var a := atan2(l.x, -l.z) - PI * 0.5; var al: float = 1.0 - h.t / 1.1; cv.draw_arc(c, 128.0, a - 0.26, a + 0.26, 14, Color(1.0, 0.25, 0.16, al * 0.85), 9.0, true)
-	_prompt(me, s, c)
+	_prompt(me, s, c); _voices(w, s)
 	if map_a > 0.01 and w.level.map_tex: _bigmap(w, me, s)
 	if me.down: tx(Vector2(c.x, c.y - 90), "Вы пали", 58, Color("ff6a4a"), T, 1, 9); tx(Vector2(c.x, c.y - 52), "Друзья могут вас поднять: %d с" % int(maxf(me.bleed, 0.0)), 24, Deco.CREAM, B, 1)
 	if st.gifts > 0 and w.desc.kind != "hub" and not Game.ui.modal(): var pu := 0.6 + 0.4 * sin(t * 5.0); tx(Vector2(c.x, s.y - 176), "Новый дар ждёт · %s" % Controls.label("gift"), 25, Color(Deco.GOLD, 0.55 + 0.45 * pu), B, 1, 7)
@@ -231,7 +232,7 @@ func _top(w: World, me: Player, st: RunState, s: Vector2) -> void:
 		2: name = "К вратам"; sub = "Дойдите до врат и разбудите их"; v = -1.0; col = Color("6ff2e2")
 		3:
 			name = "Врата просыпаются"; v = float(ob.g) / maxf(float(ob.gm), 1.0); col = Color("6ff2e2"); var pp: Vector2 = w.level.pois.portal; var inn := Vector2(me.global_position.x - pp.x, me.global_position.z - pp.y).length() < Director.GATE_R
-			sub = "Врата разбужены. Добейте стража" if v >= 1.0 else ("%d%%" % int(v * 100.0) if inn else "Вернитесь в круг у врат")
+			sub = "Врата разбужены. Добейте стража" if v >= 1.0 else (("%d%% · нечисть лезет, пока круг не замкнётся" % int(v * 100.0) if not me.mounted else "Слезьте со ступы: верхом круг не держат") if inn else "Вернитесь в круг у врат: без вас он гаснет")
 		4: name = "Врата открыты"; sub = "Идите дальше или обойдите оставшиеся места. Лихо растёт с каждой минутой"; v = -1.0; col = Color("6ff2e2")
 		_: sub = _obj_sub(w, ob)
 	tx(Vector2(c, 50), name, 30, col, T, 1, 8)
@@ -256,6 +257,11 @@ func _deed_line(w: World, d: Dictionary, c: float, y: float) -> void:
 	if int(d.max) > 1: s += " · %d из %d" % [int(d.n), int(d.max)]
 	if float(d.t) > 0.0: s += " · %d с" % ceili(float(d.t))
 	tx(Vector2(c, y), s, 20, Color("8fe8ff"), B, 1)
+	if d.k == "choir" and int(d.st) == 2: # напев цветными кружками: спетое закрашено
+		var ex: Array = d.ex; var show: bool = w.deeds.showing(int(d.id)); var x0 := c - (ex.size() - 1) * 17.0
+		for j in ex.size(): var q := Vector2(x0 + j * 34.0, y + 26.0); var cl: Color = Deeds.STONE_COL[int(ex[j])]; cv.draw_circle(q, 12.0, Color(0.03, 0.04, 0.07, 0.75)); cv.draw_circle(q, 9.0, cl if j < int(d.get("pos", 0)) else Color(cl, 0.28)); cv.draw_arc(q, 11.0, 0, TAU, 24, cl, 2.0, true)
+		tx(Vector2(c, y + 58.0), "Слушайте: камни поют по порядку" if show else "Коснитесь камней слева направо", 17, Deco.CREAM, B, 1)
+	elif d.k in ["repka", "banya"]: bar(Rect2(c - 110, y + 10, 220, 8), float(d.n) / 100.0, float(d.n) / 100.0, Color("8fe8ff"), Color("3a8ac8"), Color(0.03, 0.04, 0.07, 0.75), 4.0)
 
 ## Важные места: [точка, имя, цвет, значок, главное ли]
 func _spots(w: World) -> Array:
@@ -276,7 +282,7 @@ func _spots(w: World) -> Array:
 	elif act >= 2: out.append([w.level.pois.portal, "Врата", Color("6ff2e2"), "", true])
 	for d: Dictionary in w.deeds.list:
 		var st := int(d.st); if st == 0 or st >= 3 and d.k not in ["shop", "well"]: continue
-		var p: Vector2 = d.p; if d.k == "race" and st == 2 and int(d.n) < (d.ex as Array).size(): var q: Vector3 = d.ex[int(d.n)]; p = Vector2(q.x, q.z)
+		var p: Vector2 = d.p; if d.k == "race" and st == 2 and int(d.n) < (d.ex as Array).size(): var q: Vector3 = w.deeds.ring_at(d, int(d.n)); p = Vector2(q.x, q.z)
 		out.append([p, Deeds.INFO[d.k][0], Color("8fe8ff") if st == 2 else Color("cfd8e0"), Deeds.INFO[d.k][1], st == 2])
 	for i in w.havens.size(): out.append([Vector2(w.havens[i].x, w.havens[i].z), "Тихое место", Color("ffd98a"), "it_loaf", false])
 	for th in w.things: if th.seen and not th.used and NOOK.has(th.kind): out.append([Vector2(th.global_position.x, th.global_position.z), NOOK[th.kind][0], Color("d8c8ff"), NOOK[th.kind][1], false])
@@ -320,6 +326,26 @@ func _bigmap(w: World, me: Player, s: Vector2) -> void:
 	var m: Vector2 = at.call(Vector2(me.global_position.x, me.global_position.z)); var tri := PackedVector2Array(); for o: Vector2 in [Vector2(0, -14), Vector2(10, 11), Vector2(0, 5), Vector2(-10, 11)]: tri.append(m + o.rotated(-me.yaw))
 	cv.draw_colored_polygon(tri, Color(1, 1, 1, a)); tx(Vector2(c.x, c.y - r - 18), Data.BIOMES[w.desc.biome].name, 32, Color(Deco.CREAM, a), T, 1, 8); tx(Vector2(c.x, c.y + r + 32), "%s: закрыть карту" % Controls.label("map"), 17, Color(Deco.DIM, a), B, 1, 4)
 
+## Кто сейчас говорит вживую: волны у головы друга, свой огонёк микрофона слева внизу.
+func _voices(w: World, s: Vector2) -> void:
+	if Net.count() < 2: return
+	for h: Hero in w.heroes.values():
+		if h == w.me: continue
+		var l := Talk.talking(h.peer); if l <= 0.0: continue
+		var p := proj(h.eye() + Vector3(0, 1.0, 0)); if p.x > -999: _waves(p, l, 1.0)
+	var y := 40.0
+	for h: Hero in w.heroes.values():
+		if h == w.me: continue
+		var l := Talk.talking(h.peer); if l > 0.0: _waves(Vector2(52 + B.get_string_size(h.hname, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x, y - 6), l, 0.8)
+		y += 46.0
+	var m := Vector2(46, s.y - 176)
+	if Talk.live: _mic_icon(m, Color("8dff9a")); _waves(m + Vector2(14, 0), Talk.level, 1.0); tx(m + Vector2(44, 6), "Вас слышат", 19, Color("b8ffc0"), B)
+	elif Talk.denied or Talk.dead_mic(): _mic_icon(m, Color("ff8a7a")); tx(m + Vector2(22, 6), "Микрофон молчит", 19, Color("ff9a8a"), B)
+	elif int(Save.opt("vmode")) == 1 and (w.desc.kind in ["hub", "rest"] or w.time < 14.0): _mic_icon(m, Deco.DIM); tx(m + Vector2(22, 6), "%s: говорить · %s: эмоции" % [Controls.label("voice"), Controls.label("emote")], 19, Deco.DIM, B)
+func _mic_icon(p: Vector2, c: Color) -> void:
+	cv.draw_circle(p + Vector2(0, -6), 5.0, c); cv.draw_rect(Rect2(p.x - 5, p.y - 6, 10, 7), c); cv.draw_circle(p + Vector2(0, 1), 5.0, c); cv.draw_arc(p + Vector2(0, 0), 9.0, 0.1, PI - 0.1, 12, c, 2.0); cv.draw_line(p + Vector2(0, 9), p + Vector2(0, 13), c, 2.0)
+func _waves(p: Vector2, l: float, k: float) -> void:
+	for i in 3: var r := (6.0 + i * 5.5) * k; cv.draw_arc(p, r, -0.75, 0.75, 9, Color("8dff9a", clampf(l * 3.2 - i * 0.55, 0.12, 1.0)), 2.6 * k, true)
 func _team(w: World, s: Vector2) -> void:
 	var y := 40.0
 	for h: Hero in w.heroes.values():

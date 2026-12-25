@@ -6,7 +6,7 @@ signal failed(msg: String)
 signal joined
 const PORT := 27015
 const LAN_PORT := 27016
-const PROTO := 4          ## менять при несовместимых изменениях
+const PROTO := 5          ## менять при несовместимых изменениях
 const MAX := 4
 var players := {}          ## номер -> {name, cls, paint, weapon, ready, lvl}
 var mode := "none"         ## none, solo, host, client
@@ -216,6 +216,11 @@ func to(peer: int, kind: String, a: Array = []) -> void:
 	elif players.has(peer): _ev.rpc_id(peer, kind, a)
 func snap(b: PackedByteArray) -> void:
 	if live(): _snap.rpc(b)
+## Живой голос идёт своей дорожкой и без повторов: опоздавшее слово никому не нужно.
+func talk(b: PackedByteArray) -> void:
+	if live(): _tk.rpc(b)
+@rpc("any_peer", "call_remote", "unreliable", 4) func _tk(b: PackedByteArray) -> void:
+	var id := multiplayer.get_remote_sender_id(); if players.has(id): Talk.hear(id, b)
 func my_state(b: PackedByteArray) -> void:
 	if live(): _st.rpc(b)
 

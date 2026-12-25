@@ -1,6 +1,6 @@
 class_name Loot
 extends Node3D
-## Добыча на земле: вылетает из сундука, скачет, ложится и ждёт хозяина. У каждого игрока своя.
+## Добыча на земле: вылетает из сундука, скачет, ложится и ждёт хозяина. Гроши у каждого свои, остальное общее: кто поднял, того и вещь.
 var w: World
 var kind := ""                 ## coin, heart, potion, ember, item, weapon, spell
 var id := ""
@@ -9,6 +9,8 @@ var wp := {}
 var vel := Vector3.ZERO
 var rest := false
 var used := false
+var lid := 0                   ## номер общей вещи; 0: лежит только у меня
+var _ask := -9.0
 var age := 0.0
 var delay := 0.35              ## раньше этого срока не подобрать: вещь должна успеть вылететь
 var reach := 0.4
@@ -58,7 +60,7 @@ func step(dt: float) -> void:
 	age += dt; var me := w.me; var p := global_position
 	if _home:
 		var to := me.global_position + Vector3(0, 0.9, 0) - p; var l := to.length(); vel = vel.lerp(to / maxf(l, 0.01) * minf(10.0 + age * 14.0, 34.0), 1.0 - exp(-dt * 11.0)); global_position += vel * dt
-		if l < 0.75 or age > 6.0: take()
+		if l < 0.75 or age > 6.0: take(); if not used and age > 3.0: _home = false; age = 0.0; rest = false; _hop = 0
 		return
 	if not rest:
 		vel.y -= 19.0 * dt; p += vel * dt; var g := maxf(w.level.height(p.x, p.z), w.level.water_y); var v := Vector2(p.x, p.z)
@@ -77,7 +79,7 @@ func step(dt: float) -> void:
 		if big(): mesh.rotation = Vector3(0.0 if kind != "weapon" else 0.12, mesh.rotation.y + dt * 1.5, 0); mesh.position.y = lerpf(mesh.position.y, 0.95 + sin(age * 2.2) * 0.1, 0.12)
 		elif kind != "coin": mesh.rotation = Vector3(0, mesh.rotation.y + dt * 2.0, 0); mesh.position.y = lerpf(mesh.position.y, 0.4 + sin(age * 2.6) * 0.07, 0.15)
 	if age > delay and me.ok() and not big():
-		var d := me.global_position.distance_to(global_position); var need := kind == "coin" or kind == "ember" or (kind == "heart" and me.st.hp < me.st.max_hp() - 1.0) or kind == "potion"
+		var d := me.global_position.distance_to(global_position); var need := kind == "coin" or kind == "ember" or (kind == "heart" and me.st.hp < me.st.max_hp() * 0.92) or (kind == "potion" and me.st.potions < RunState.POTIONS)
 		if need and d < (5.0 if kind != "heart" else 3.4) or auto_home and age > 0.55: _home = true; age = 0.0
 var auto_home := false
 var _roll := Vector2.INF       ## вещь на круче скатывается туда, куда можно дойти
@@ -98,7 +100,7 @@ func prompt() -> String:
 ## Подробности для карточки у прицела: [строка, цвет]
 func lines() -> Array:
 	match kind:
-		"item": return [[Data.RARITY[rar()] + (" · уже есть: %d" % int(w.me.st.items[id]) if int(w.me.st.items.get(id, 0)) > 0 else ""), col()], [Data.item_text(id, 1), Color("f4e8cf")]]
+		"item": return [[Data.RARITY[rar()] + (" · есть %d из %d" % [int(w.me.st.items.get(id, 0)), Data.item_max(id)] if int(w.me.st.items.get(id, 0)) > 0 or Data.item_max(id) < 4 else ""), col()], [Data.item_text(id, 1), Color("f4e8cf")]]
 		"weapon":
 			var o: Array = [[Data.RARITY[rar()] + " · урон в секунду %d" % roundi(Data.dps(wp)), col()]]; var cur: Dictionary = w.me.st.weapons[w.me.st.cur]; var d := Data.dps(wp) - Data.dps(cur); var aff: Array = (wp.aff as Array).map(func(a: String) -> String: return Data.describe(Data.AFFIXES[a].mods)); if aff.size() > 0: o.append([", ".join(aff), Color("f4e8cf")])
 			if w.me.st.weapons.size() > 1: o.append(["вместо «%s»: %s%d урона в секунду" % [Data.WEAPONS[cur.id].name, "+" if d >= 0 else "−", absi(roundi(d))], Color("8fe08a") if d >= 0 else Color("ff8a6a")])
@@ -108,21 +110,31 @@ func lines() -> Array:
 	return []
 func use() -> void: take()
 func take() -> void:
+	if used or w.time < _ask: return
+	if kind == "item" and id in w.me.st.full(): Game.ui.toast("«%s»: больше %d в одни руки не взять" % [Data.ITEMS[id].name, Data.item_max(id)]); Sfx.play("deny"); _ask = w.time + 0.5; Voice.note("limit", w.me, 0.6); return
+	if lid > 0: _ask = w.time + 0.8; Net.req("take", [lid])
+	else: got()
+## Вещь досталась другому.
+func lost(h: Hero) -> void:
+	used = true; if big(): Vfx.burst("magic", global_position + Vector3(0, 0.8, 0), col(), 0.6)
+	if h and big(): Game.ui.toast("%s: %s" % [h.hname, prompt()])
+	if kind == "ember": Game.run.embers = int(Game.run.get("embers", 0)) + n
+func got() -> void:
 	if used: return
 	var me := w.me; var st := me.st; var ui := Game.ui; var p := global_position + Vector3(0, 0.8, 0)
 	match kind:
 		"coin": st.gold += n; ui.hud.gold_pop(n); Sfx.play("coin", -12.0, 1.0 + randf() * 0.25)
 		"ember": Game.run.embers = int(Game.run.get("embers", 0)) + n; ui.toast("Угли для Древа: +%d" % n); Sfx.play("coin", -6.0, 0.7)
-		"heart": me.heal(14.0 + st.max_hp() * 0.08); Sfx.play("potion", -8.0, 1.3)
+		"heart": me.heal(8.0 + st.max_hp() * 0.06); Sfx.play("potion", -8.0, 1.3)
 		"potion": st.potions += 1; ui.toast("Зелье: %d" % st.potions); Sfx.play("potion", -4.0)
 		"item":
-			if rar() >= 2: me.talk("rare", 0.8)
+			Voice.item(id, rar(), me)
 			st.add_item(id); me.refresh_orbs(); ui.item_card(id); Sfx.play("item%d" % rar()); Vfx.burst("magic", p, col(), 0.8)
 		"weapon":
 			var old := {}
 			if st.weapons.size() > 1: old = st.weapons[st.cur]; st.set_weapon(st.cur, wp)
 			else: st.set_weapon(1, wp); st.cur = 1
-			me.equip(); ui.toast(Data.weapon_title(wp)); Sfx.play("item%d" % clampi(rar(), 0, 3)); if not old.is_empty(): w.drop("weapon", p, {"wp": old}, me.look() * 2.5 + Vector3(0, 3.0, 0))
+			me.equip(); ui.toast(Data.weapon_title(wp)); Sfx.play("item%d" % clampi(rar(), 0, 3)); if not old.is_empty(): Net.req("drop", [p, old, me.look() * 2.5 + Vector3(0, 3.0, 0)]); Voice.note("weapon", me, 0.6)
 		"spell":
 			if st.spells.size() < 2: st.spells.append({"id": id, "lvl": 0}); ui.toast("Новый заговор: %s" % Data.SPELLS[id].name)
 			else: Panels.spell(ui, id)
