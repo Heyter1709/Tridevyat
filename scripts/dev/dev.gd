@@ -23,6 +23,15 @@ func _power() -> void:
 func run() -> void:
 	if a.has("--power"): Net.solo(); _power(); return
 	if a.has("--check"): _check(); return
+	if a.has("--rolls"): # честны ли ларцы: доли редкостей и предел неудач
+		for i in 3:
+			var c := [0, 0, 0, 0, 0]; var bad := [0, 0]; var mx := [0, 0]; Save.p.pity = [0, 0]; Save.p.skins = []; Save.p.shreds = 0; var full := 0; var N := 1500
+			for k in N:
+				Save.p.cases = [1, 1, 1]; var q: Array = Skins.open(i); var r := Skins.rar(q[0]); c[r] += 1; if (Save.p.skins as Array).size() == Skins.all().size() and full == 0: full = k + 1
+				for z in 2: bad[z] = 0 if r >= 3 + z else bad[z] + 1; mx[z] = maxi(mx[z], bad[z])
+			var r2 := RandomNumberGenerator.new(); r2.seed = 5; var o := [0, 0, 0, 0, 0]; for k in 60000: o[Skins.roll_rar(i, r2)] += 1
+			print("ЛАРЕЦ %s: бросок %s, с пределом неудач %s, без дивного подряд %d, без сказочного %d, собрано %d из %d, лоскутов %d, всё собрано на %d" % [Skins.CASES[i].name, str(o.map(func(x: int) -> String: return "%.2f" % (x / 600.0))), str(c.map(func(x: int) -> String: return "%.1f" % (x * 100.0 / N))), mx[0], mx[1], (Save.p.skins as Array).size(), Skins.all().size(), int(Save.p.shreds), full])
+		get_tree().quit(); return
 	Save.p.set.full = false; Save.p.set.vsync = false
 	if a.has("--mute"): Save.p.set.master = 0.0; Sfx.apply_volumes()
 	if a.has("--q"): Save.p.set.quality = int(arg("--q"))
@@ -37,8 +46,12 @@ func run() -> void:
 		"menu": Game.to_menu()
 		"solo": Net.solo(); _go()
 		"host": Net.host(int(arg("--port", "27015")), false); _go()
-		"join": Game.ui.show_menu(); Net.join(arg("--ip", "127.0.0.1"), int(arg("--port", "27015")))
-	if Game.bot: var b := Bot.new(); b.side = a.has("--side"); b._need = 99 if a.has("--wait") and not a.has("--hub") else int(arg("--wait", "1")); add_child(b)
+		"park":
+			Net.solo(); Game.start_park(arg("--course", "birch"), arg("--day", Park.today()))
+		"room": Game.to_menu(); Game.open_room({"name": arg("--room", "Проба"), "max": int(arg("--max", "4")), "pw": arg("--pw", ""), "port": int(arg("--port", "27015")), "upnp": false})
+		"join": Game.ui.show_menu(); Net.join(arg("--ip", "127.0.0.1"), int(arg("--port", "27015")), arg("--pw", ""))
+	if a.has("--pilot"): var pl := Pilot.new(); pl.slop = float(arg("--slop", "0")); add_child(pl)
+	if Game.bot and not a.has("--pilot"): var b := Bot.new(); b.side = a.has("--side"); b._need = 99 if a.has("--wait") and not a.has("--hub") else int(arg("--wait", "1")); add_child(b)
 func _go() -> void:
 	if a.has("--hub"): Game.enter_hub(); return
 	var need := int(arg("--wait", "1"))
@@ -55,20 +68,24 @@ func _go() -> void:
 	var md := arg("--mode", "path"); d.merge({"mode": md, "len": int(Data.MODES[md].len)}, true); Game.run.merge({"mode": md, "len": int(Data.MODES[md].len)}, true)
 	Game.load_level(d)
 ## Снаряжение, похожее на то, с чем игрок приходит на эту глубину.
-static func _gear(dp: int) -> void:
+static func _gear(dp: int, per: int = 2) -> void:
 	var st := Game.me; st.set_weapon(1, Data.roll_weapon(1.0, dp, st.rng, [st.weapons[0].id]))
-	for i in dp * 2: st.add_item(Data.roll_item(0.5, st.rng, 0, st.full()))
+	for i in dp * per: st.add_item(Data.roll_item(0.5, st.rng, 0, st.full()))
 	var up := roundi(dp * 1.3); st.level = 1 + up; st.gifts = up
 	for i in up: st.take_boon(st.offer()[0])
 	if dp > 2: st.weapons[0].r = mini(dp / 3, 4)
 	if dp > 1 and st.spells.size() < 2: st.spells.append({"id": "storm" if st.spells[0].id != "storm" else "frost", "lvl": 0})
 	st.recompute(); st.hp = st.max_hp()
 var _fire := false
+static func _texts(n: Node) -> String:
+	var s := (n as Label).text + " | " if n is Label else ""
+	for c in n.get_children(): s += _texts(c)
+	return s
 func _process(dt: float) -> void:
 	if Game.bot and not a.has("--bot") and not _bn and Game.world and Game.world.me: for k: String in ["s1", "s2", "abil", "dash", "reload", "use_p", "fire_p"]: Game.world.me.inp[k] = false
 	if _fire and Game.world and Game.world.me: var ip: Variant = Game.world.me.inp; ip.fire = Game.world.me.gun != "luk" or Game.world.me.draw < 1.0; ip.fire_p = int(t * 8.0) % 2 == 0
 	if Net.spectate: t += dt
-	if Game.state in ["stage", "hub", "menu", "over"] and (Game.world and (Game.world.ready_go or Game.world.backdrop and Game.world._cam)):
+	if Game.state in ["stage", "hub", "menu", "over", "lobby"] and (Game.world and (Game.world.ready_go or Game.world.backdrop and Game.world._cam)):
 		t += dt; fps_log.append(dt); if dt > 0.025 and a.has("--hitch"): print("РЫВОК на %.2f с: %.0f мс, узлов %d, врагов %d" % [t, dt * 1000.0, int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), Game.world.elist.size()])
 		if t > 9.0 and a.has("--perf") and Game.world: _measure()
 	if shots.size() > 0 and t >= shots[0][1]: var s: Array = shots.pop_front(); _shot(s[0])
@@ -173,6 +190,31 @@ func _cmd(c: String) -> void:
 		elif x == "nodir": Game.world.director = null
 		elif x == "close": Game.ui.close()
 		elif x.begins_with("panel:"): Game.ui.open_panel(x.substr(6))
+		elif x.begins_with("skins"): # skins: все скины; skins:вид:номер надеть
+			var sq := x.split(":"); if sq.size() < 3: Save.p.skins = Skins.all().duplicate(); Save.p.cases = [9, 9, 9]; Save.p.shreds = 900; Save.p.embers = 2000
+			else: Skins.wear(sq[1], Save.p.cls if sq[1] == "h" else (sq[3] if sq.size() > 3 else (Game.me.weapons[Game.me.cur].id if Game.me else Save.cls_weapon(Save.p.cls))) if sq[1] == "g" else "", sq[1] + "_" + sq[2]); Panels._renew(); Net.send_info(); if Game.world: for hh: Hero in Game.world.heroes.values(): hh.refresh_info()
+		elif x.begins_with("ward"): Wardrobe.gun = ""; Wardrobe.open(Game.ui, x.get_slice(":", 1) if x.contains(":") else "h", x.get_slice(":", 2) if x.count(":") > 1 else "")
+		elif x == "cases": Wardrobe.cases(Game.ui)
+		elif x.begins_with("spin"): Wardrobe.spin(Game.ui, int(x.substr(5)))
+		elif x.begins_with("cp:"): var pk := Game.world.park; pk.cp = int(x.substr(3)); pk.running = true; pk.back(Game.world.me)
+		elif x.begins_with("look:"): Game.world.me.yaw += deg_to_rad(float(x.get_slice(":", 1))); Game.world.me.pitch = deg_to_rad(float(x.get_slice(":", 2))); Game.world.me.cam_d = float(x.get_slice(":", 3))
+		elif x.begins_with("room:"): var rq := x.split(":"); Net.set_room(rq[1], int(rq[2]) if rq[1] == "max" else rq[2] == "1")
+		elif x == "texts": print("ОКНО %s: %s" % [Game.ui.win_kind, _texts(Game.ui.win) if Game.ui.win else ""])
+		elif x.begins_with("ride:"): Net.req("park", [x.substr(5)])
+		elif x.begins_with("pos:"): var pq := x.split(":"); Game.world.me.global_position = Vector3(float(pq[1]), Game.world.level.height(float(pq[1]), float(pq[2])) + 0.3, float(pq[2])); Game.world.me.yaw = deg_to_rad(float(pq[3]))
+		elif x == "hubgo": Net.req("to_hub")
+		elif x == "strip": Panels.strip(Game.ui)
+		elif x == "ready": Net.ready_me = not Net.ready_me; Net.send_info()
+		elif x == "start": Net.req("start_run", [0, "path"])
+		elif x.begins_with("say:"): Net.ev("chat", [x.substr(4)])
+		elif x.begins_with("kick"):
+			for kid: int in Net.players.keys(): if kid != 1: Net.kick(kid); break
+		elif x == "who": print("КОМНАТА %s вид %s, моё окно %s, состав %s, рядом %s, коды %s" % [Net.room, Game.state, Game.ui.win_kind, Net.players.values().map(func(q: Dictionary) -> String: return "%s:%s:%s" % [q.name, q.cls, q.get("ready", false)]), Net.lan.values().map(func(q: Dictionary) -> String: return "%s %d/%d %s" % [q.room, q.count, q.max, q.st]), Rooms.codes().size()])
+		elif x == "codes": # туда и обратно
+			var bad := 0; var rg := RandomNumberGenerator.new(); rg.seed = 3
+			for i in 20000: var ip := "%d.%d.%d.%d" % [rg.randi() % 256, rg.randi() % 256, rg.randi() % 256, rg.randi() % 256]; var po := Net.PORT if i % 2 == 0 else rg.randi_range(1024, 65535); var cz := Rooms.code(ip, po); if Rooms.parse(cz) != [ip, po] or Rooms.parse(cz.to_lower().replace("-", " ")) != [ip, po]: bad += 1
+			var typo := 0; for i in 4000: var cz := Rooms.code("26.%d.%d.%d" % [rg.randi() % 256, rg.randi() % 256, rg.randi() % 256], Net.PORT).replace("-", ""); var k := rg.randi() % 8; cz[k] = Rooms.ABC[(Rooms.ABC.find(cz[k]) + 1 + rg.randi() % 30) % 32]; if not Rooms.parse(cz).is_empty(): typo += 1
+			print("КОДЫ не сошлось %d из 20000, описка прошла %d из 4000, пример %s, адрес %s" % [bad, typo, Rooms.code("26.1.2.3", 27015), Rooms.parse(" 26.1.2.3:27020 ")])
 		elif x == "gift": Game.me.gifts = 2; Panels.gift(Game.ui)
 		elif x == "shop":
 			for th in Game.world.things: if th.kind == "shop": Game.ui.open_shop(th)
@@ -189,10 +231,13 @@ func _cmd(c: String) -> void:
 		elif x.begins_with("stall:"): print("СТОЮ ", x); OS.delay_msec(int(float(x.substr(6)) * 1000.0))
 		elif x == "homer": Net.req("home_ready")
 		elif x == "cut": print("ОБРЫВ"); Net.multiplayer.multiplayer_peer.close(); Net._lost()
+		elif x == "clock": print("ЧАСЫ мир %.2f стоит %s держат %s ждать %.0f" % [Game.world.time if Game.world else -1.0, get_tree().paused, Game.held, Game.hold_left])
 		elif x == "state": print("СОСТОЯНИЕ %s режим %s игроков %d ждём %s окно %s" % [Game.state, Net.mode, Net.players.size(), Net.spectate, Game.ui.win_kind])
 		elif x.begins_with("settings"): Panels.settings(Game.ui, int(x.get_slice(":", 1)) if ":" in x else 0)
 		elif x == "keys": Panels.settings(Game.ui, 2)
-		elif x == "join": Panels.join(Game.ui)
+		elif x == "join": Lobby.browse(Game.ui)
+		elif x.begins_with("join:"): Lobby.ask(Game.ui, "127.0.0.1", int(arg("--port", "27015"))); Net.join("127.0.0.1", int(arg("--port", "27015")), x.substr(5))
+		elif x == "create": Lobby.create(Game.ui)
 		elif x == "rich": Save.p.embers = 900
 		elif x.begins_with("pts:"): Drevo.state(Game.me.cls).lvl = int(x.substr(4))
 		elif x.begins_with("bench:"): await _bench(x.split(":"))
@@ -200,7 +245,7 @@ func _cmd(c: String) -> void:
 		elif x.begins_with("mytree:"): # mytree:1a*3+1b1*3
 			var st0 := Drevo.state(Game.me.cls); st0.lvl = 60; var tk := Drevo.taken(Game.me.cls); tk.clear(); for q in x.substr(7).split("+"): tk[q.split("*")[0]] = int(q.split("*")[1])
 			Game.me.retree(); print("ДРЕВО ", Drevo.spent(Game.me.cls), " ", Game.me.tree)
-		elif x.begins_with("gear:"): seed(7); Game.me.rng.seed = 7; _gear(int(x.substr(5))); print("СНАРЯЖЕНИЕ ", Game.me.items, " ", Game.me.boons)
+		elif x.begins_with("gear:"): seed(7); Game.me.rng.seed = 7; var gq := x.substr(5).split(":"); _gear(int(gq[0]), int(gq[1]) if gq.size() > 1 else 2); print("СНАРЯЖЕНИЕ жизнь %d броня %d " % [Game.me.max_hp(), Game.me.s("armor")], Game.me.items, " ", Game.me.boons)
 		elif x == "quit": quit_t = 0.01
 		elif x == "mus": print("МУЗЫКА %s, слой %s %.0f дБ, жар %.2f, играет %s, громкость %.0f, земля %s" % [Sfx.cur, "есть" if Sfx.drum.playing else "нет", Sfx.drum.volume_db, Sfx.heat, Sfx.mus[0].playing, Sfx.mus[0].volume_db, Sfx.land])
 		elif x == "sys": # места усиления на этой земле и частота их на многих зёрнах
@@ -248,6 +293,22 @@ func _cmd(c: String) -> void:
 		elif x == "map": Game.ui.hud.big_map = not Game.ui.hud.big_map
 		elif x.begins_with("drop:"): Game.world.reward_drop(Game.world.me.global_position + Game.world.me.look() * 4.0 + Vector3(0, 0.6, 0), int(x.substr(5)))
 		elif x == "gold": Game.me.gold += 9999
+		elif x == "clearland": # разогнать все стаи, потом открыть все сундуки: хватит ли грошей и сколько вещей
+			var cw := Game.world; var cs := Game.me; var need := 0; for th in cw.things: if th.kind == "chest": need += th.cost()
+			var g0 := cs.gold; var i0 := cs.items.values().reduce(func(p: int, q: int) -> int: return p + q, 0) as int; var kn := 0; var part := []; var N: int = cw.deeds.packs.size(); var k0 := 0
+			for q: Dictionary in cw.deeds.packs:
+				if not q.on: cw.deeds._wake_pack(q)
+				for e in cw.elist.duplicate(): if not e.dead and e.def.ai != "static": e._kill(1, Vector3.UP); kn += 1
+				k0 += 1; if k0 == int(N * 0.5) or k0 == int(N * 0.75): part.append(cs.gold - g0)
+			for l in cw.loots: if l.kind == "coin" and not l.used: cs.gold += l.n; l.used = true
+			print("ЗЕМЛЯ %d: сундуков %d на %d грошей; с %d врагов из %d стай %d (на половине стай %d, на трёх четвертях %d)" % [cw.desc.depth, cw.things.filter(func(t: Thing) -> bool: return t.kind == "chest").size(), need, kn, N, cs.gold - g0, part[0], part[1]])
+			for th in cw.things: if th.kind in ["chest", "trophy", "cursed", "timed"]: th.info.clear = true; Net.ev("h_open", [th.key, Net.me(), {}])
+			await get_tree().create_timer(1.5).timeout; var wn := 0
+			for l in cw.loots.duplicate():
+				if not l.big() or l.used: continue
+				if l.kind == "item": cs.add_item(l.id); l.used = true
+				else: wn += 1
+			print("  вещей из коробов %d, оружия %d, грошей осталось %d" % [(cs.items.values().reduce(func(p: int, q: int) -> int: return p + q, 0) as int) - i0, wn, cs.gold - g0])
 		elif x == "calm": Game.world.director.on = false
 		elif x == "loot": var lw := Game.world; print("ДОБЫЧА вижу %s, у меня вещей %d, грошей %d, коробов открыто %d" % [lw.loots.filter(func(l: Loot) -> bool: return l.big()).map(func(l: Loot) -> String: return l.kind + ":" + l.id), Game.me.items.values().reduce(func(a: int, b: int) -> int: return a + b, 0) if Game.me.items is Dictionary else Game.me.items.size(), Game.me.gold, lw.things.filter(func(q: Thing) -> bool: return q.kind == "chest" and q.used).size()])
 		elif x == "grab":

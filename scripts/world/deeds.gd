@@ -172,7 +172,7 @@ func _wake_pack(q: Dictionary) -> void:
 	if q.lead != "":
 		var ty: String = D.heavy(); var e := w.spawn(ty, _spot(c, 2.0, 3.5), ["fire", "frost", "storm", "rot"][rng.randi() % 4], 1.45 if q.lead == "lead" else 1.2, 2.4 if q.lead == "lead" else 1.0, fl); e.pack = ix; spent += 1; b -= float(Data.ENEMIES[ty].cost); if q.lead == "lead": _lead[ix] = e.id
 	for x: Array in D.compose(maxf(b, 2.0)): var e := w.spawn(x[0], _spot(c, 2.5, float(q.r) * 0.95), x[1], 1.0, 1.0, fl); e.pack = ix; spent += 1
-	q.left = spent
+	q.left = spent; q.heft = 0.0; for e in w.elist: if e.pack == ix: q.heft += Director.heft(e)
 	for i in 2: if rng.randf() < 0.6: w.spawn("keg", _spot(c, float(q.r) * 0.6, float(q.r) * 1.05))
 var _lead := {}
 func _spot(c: Vector2, a: float, b: float) -> Vector3:

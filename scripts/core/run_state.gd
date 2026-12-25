@@ -37,7 +37,7 @@ func setup(class_id: String) -> void:
 	weapons = [{"id": Save.cls_weapon(cls), "r": 0, "aff": []}]; ammo = [0]
 	spells = [{"id": Save.cls_spell(cls), "lvl": 0}]
 	_second()
-	recompute(); hp = max_hp(); ammo[0] = mag(0); gold = int(s("start_gold")) + 15; potions = mini(1 + int(s("potions")), POTIONS); lives = int(s("lives")) + (1 if Net.mode == "solo" else 0);
+	recompute(); hp = max_hp(); ammo[0] = mag(0); gold = int(s("start_gold")) + 35; potions = mini(1 + int(s("potions")), POTIONS); lives = int(s("lives")) + (1 if Net.mode == "solo" else 0);
 	rerolls = int(s("reroll"))
 	for i in int(s("start_item")): add_item(Data.roll_item(0.0, rng))
 
@@ -81,7 +81,7 @@ var omen := {}                ## примета нынешней земли
 func luck() -> float: return s("luck") + float(omen.get("luck", 0.0))
 ## Добыча за n земель, которые игрок не проходил: столько в среднем и выносят из них.
 func grow(n: int) -> void:
-	for i in n * 3: add_item(Data.roll_item(0.5, rng, 0, full()))
+	for i in n * 8: add_item(Data.roll_item(0.5, rng, 0, full()))
 	var up := roundi(n * 1.3); level += up; gifts += up; gold += 25 * n; potions = mini(potions + 1 + n / 4, POTIONS)
 ## Снаряжение для похода, который начинается не с первой земли.
 func prep(depth: int, extra: int) -> void:

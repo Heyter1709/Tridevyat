@@ -38,6 +38,25 @@ var _far := {}
 var _ct_t := 0.0
 var _tier := -1
 
+## Гроши с нечисти. У каждой стаи свой кошель, и все вместе они несут в 1,6 раза больше, чем стоят все сундуки земли:
+## хватит, даже если треть стай обойти. В артели сундук открывает один, а доля достаётся каждому, поэтому и гроши делятся, с запасом.
+const RICH := 1.6
+var _unit := 0.0               ## грошей за единицу силы у тех, кто пришёл на зов
+static func share() -> float: var n := Net.count(); return 1.0 / n + (0.25 if n > 1 else 0.0)
+func bill() -> float: return Thing.chest_price(depth()) * maxi((w.level.pois.get("chest", []) as Array).size(), 8)
+func _purse() -> void:
+	if w.desc.kind == "boss": _unit = Thing.chest_price(depth()) * 0.02 * share(); return
+	var k := many() * w.om("count")
+	if w.deeds == null or w.deeds.packs.is_empty(): _unit = RICH * bill() / maxf(call_size(127.0) * k, 40.0) * share(); return
+	var sum := 0.0; for q: Dictionary in w.deeds.packs: sum += float(q.b)
+	for q: Dictionary in w.deeds.packs: q.gold = RICH * bill() * float(q.b) / sum * share()
+	_unit = 0.3 * RICH * bill() / (call_size(sum) * k) * share()
+static func heft(e: Enemy) -> float: return maxf(float(e.def.get("cost", 0.0)), 0.3) * (4.0 if e.elite == "gold" else (2.0 if e.elite != "" else 1.0)) * (2.0 if e.big > 1.3 else 1.0)
+func purse(e: Enemy) -> float:
+	if e.is_boss(): return Thing.chest_price(depth()) * 3.0 * share()
+	if float(e.def.get("cost", 0.0)) <= 0.0: return Thing.chest_price(depth()) * float(e.def.gold) / 50.0 * share()
+	if e.pack >= 0: var q: Dictionary = w.deeds.packs[e.pack]; return float(q.get("gold", 0.0)) * heft(e) / maxf(float(q.get("heft", 1.0)), 0.3)
+	return _unit * heft(e)
 func depth() -> int: return int(w.desc.depth)
 func ed() -> float: return Game.ed()
 func pts() -> Array: return w.deeds.main.pts
@@ -45,7 +64,7 @@ func many() -> float: return 1.0 + 0.55 * Data.crew(depth(), Net.count())
 func begin() -> void:
 	rng.randomize(); on = w.desc.kind in ["stage", "boss"]; _tier = Data.menace_tier(ed())
 	if not on: return
-	var k := String(w.desc.objective)
+	_purse(); var k := String(w.desc.objective)
 	if k == "boss": _push({"k": k, "n": 0, "max": 1, "done": false, "act": 1}); return
 	if k == "arena": _push({"k": k, "n": 0, "max": 5, "done": false, "act": 1, "left": 0, "rest": 12.0}); _rest = 12.0; return
 	_gob_at = rng.randf_range(70.0, 230.0) if rng.randf() < 0.7 else 1e9; _moon_at = rng.randf_range(150.0, 280.0) if rng.randf() < 0.3 and depth() > 0 else 1e9

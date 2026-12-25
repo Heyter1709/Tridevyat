@@ -34,6 +34,7 @@ var _next := 1
 var _cam: Camera3D
 var rng := RandomNumberGenerator.new()
 static var counter := 0
+var park: Park             ## полоса, если земля это она
 
 func build(d: Dictionary, progress: Callable) -> void:
 	desc = d; omen = Data.OMENS.get(String(d.get("omen", "")), {}); if Game.me: Game.me.omen = omen
@@ -41,14 +42,15 @@ func build(d: Dictionary, progress: Callable) -> void:
 	if closing: return
 	if backdrop:
 		_cam = Camera3D.new(); _cam.fov = 48; add_child(_cam); _cam.current = true; add_child(Post.new(self)); _dress_hub(); Game.apply_view(); return
+	if desc.kind == "park": park = Park.new(); park.w = self; add_child(park); park.build()
 	for id: int in Net.players: _add_hero(id)
 	Net.roster_changed.connect(_roster)
 	add_child(Post.new(self)); _place_things()
-	if Net.is_host(): director = Director.new(); director.w = self; add_child(director)
+	if Net.is_host() and desc.kind != "park": director = Director.new(); director.w = self; add_child(director)
 	Game.apply_view()
 	await _warm(); if closing: return
 	for i in 2: await get_tree().physics_frame  # тела должны встать в физику
-	if not closing: level.refine(space())
+	if not closing and desc.kind != "park": level.refine(space())
 
 ## Всё, что понадобится в бою, поднимается с диска на экране загрузки, а не посреди схватки.
 static var _warmed := {}
@@ -72,6 +74,7 @@ func go() -> void:
 	if desc.kind == "rest": # с привала уходят, когда захотят: врата открыты сразу
 		portal_open = true
 		for th in things: if th.kind == "portal": th.open()
+	if park and me: me.set_mount(true); park.back(me, true); return
 	if desc.kind != "hub" and me: later(2.2, func() -> void: me.talk({"boss": "boss", "rest": "haven"}.get(desc.kind, "start"), 1.0 / Net.count()))
 
 func _roster() -> void:
@@ -104,20 +107,41 @@ func give(p: Vector3, pr: Dictionary, to: Vector3 = Vector3.ZERO) -> void:
 		for i in c: var a := rng.randf() * TAU; var s := rng.randf_range(1.2, 3.0); l.append([k, {"n": int(pr.ember_n)} if k == "ember" else {}, Vector3(cos(a) * s, rng.randf_range(4.5, 7.0), sin(a) * s)])
 	for q: Array in l: _lid += 1; q.append(_lid); _ground[_lid] = true
 	if not l.is_empty(): Net.ev("h_drop", [p, l])
-## Награда за дело, одна на всех: 1 мелочь, 2 вещь, 3 хорошая вещь, 4 княжья. Грошей нет.
-func reward_drop(p: Vector3, tier: int) -> void:
-	var l := me.st.luck(); var n := Net.count(); var pr := {}; var no := me.st.full() if n == 1 else []
+## Своя доля: видна и достаётся только этому игроку. Кто далеко, тому Чур кладёт её под ноги.
+const NEAR := 34.0
+func mine(p: Vector3, pr: Dictionary, what: String) -> void:
+	if me.dead: # павшему вещи идут сразу в суму
+		for id: String in pr.get("item", []): me.st.add_item(id); Game.ui.item_card(id)
+		me.st.potions = mini(me.st.potions + int(pr.get("potion", 0)), RunState.POTIONS); Game.run.embers = int(Game.run.get("embers", 0)) + int(pr.get("ember", 0)); return
+	var mp := me.global_position; var far := mp.distance_to(p) > NEAR; var to := mp - p; to.y = 0.0
+	if far:
+		var f := Vector3(-sin(me.yaw), 0, -cos(me.yaw)); p = mp + Vector3(0, 1.3, 0); to = f * 3.2; Vfx.burst("magic", p, Color("ffd98a"), 1.2); if pr.has("item") or pr.has("weapon"): Game.ui.toast("%s: ваша доля у ног" % what)
+	var big := []; for q: String in pr.get("item", []): big.append(["item", {"id": q}])
+	for q: Dictionary in pr.get("weapon", []): big.append(["weapon", {"wp": q}])
+	for i in range(big.size() - 1, -1, -1): if big[i][0] == "item" and big[i][1].id in me.st.full(): big.remove_at(i); pr.ember = int(pr.get("ember", 0)) + 3 # больше такого не унести: Древу угли
+	var base := atan2(-to.x, -to.z) if to.length() > 0.1 else randf() * TAU; var hv := clampf(to.length() * 0.62, 1.4, 3.0) if to.length() > 0.1 else 2.4
+	for i in big.size(): var a := base + (i - (big.size() - 1) * 0.5) * 0.75 + randf_range(-0.12, 0.12); drop(big[i][0], p, big[i][1], Vector3(-sin(a) * hv, 6.0, -cos(a) * hv))
+	for k: String in ["heart", "potion", "ember"]:
+		var c := int(pr.get(k, 0)); var nn := c if k == "ember" else 1; if k == "ember": c = mini(c, 1)
+		for i in c: var a := randf() * TAU; var s := randf_range(1.2, 3.0); drop(k, p, {"n": nn}, Vector3(cos(a) * s, randf_range(4.5, 7.0), sin(a) * s), k != "heart")
+## Награда за дело: 1 мелочь, 2 вещь, 3 хорошая вещь, 4 княжья. Каждый в артели получает свою.
+func reward_drop(p: Vector3, tier: int) -> void: Net.ev("h_prize", [p, tier])
+func _prize(p: Vector3, tier: int) -> void:
+	var st := me.st; var l := st.luck(); var r := st.rng; var no := st.full(); var pr := {}; Vfx.light(p, Color("ffd98a"), 5.0, 10.0, 0.6); Vfx.burst("coin", p, Color("ffd23f"), 2.0)
 	match tier:
 		1:
-			if rng.randf() < 0.3: pr.item = [Data.roll_item(l, rng, 0, no)]
-			else: pr[["potion", "heart"][rng.randi() % 2]] = 1
+			if r.randf() < 0.5: pr.item = [Data.roll_item(l, r, 0, no)]
+			else: pr[["potion", "heart"][r.randi() % 2]] = 1
 		2:
-			if rng.randf() < 0.7: pr.item = [Data.roll_item(l + 0.4, rng, 0, no)]
-			else: pr.potion = 1
-		3: pr = {"item": [Data.roll_item(l + 0.8, rng, 1, no)], "ember": 2}
-		_: pr = {"item": [Data.roll_item(l + 0.8, rng, 1, no), Data.roll_item(l + 0.5, rng, 0, no)], "weapon": [Data.roll_weapon(l + 1.5, int(desc.depth) + 1, rng, me.st.weapons.map(func(x: Dictionary) -> String: return x.id))], "ember": 4}
-	if tier > 1: for i in n - 1: if rng.randf() < 0.45: pr.item = pr.get("item", []) + [Data.roll_item(l, rng)]
-	Net.ev("h_shine", [p]); give(p, pr)
+			pr.item = [Data.roll_item(l + 0.4, r, 0, no)]; if r.randf() < 0.3: pr.potion = 1
+		3: pr = {"item": [Data.roll_item(l + 0.8, r, 1, no), Data.roll_item(l, r, 0, no)], "ember": 2}
+		_: pr = {"item": [Data.roll_item(l + 0.8, r, 1, no), Data.roll_item(l + 0.5, r, 1, no), Data.roll_item(l, r, 0, no)], "weapon": [Data.roll_weapon(l + 1.5, int(desc.depth) + 1, r, st.weapons.map(func(x: Dictionary) -> String: return x.id))], "ember": 4}
+	mine(p, pr, "Награда")
+## Земля остаётся позади, а свои вещи, до которых руки не дошли, Чур приносит.
+func sweep() -> void:
+	var n := 0
+	for l in loots: if l.kind == "item" and l.lid == 0 and not l.used and l.id not in me.st.full(): l.used = true; me.st.add_item(l.id); n += 1
+	if n > 0: Game.ui.toast("Чур подобрал забытое: %d" % n)
 
 func _add_hero(id: int) -> void:
 	var h: Hero
@@ -125,6 +149,7 @@ func _add_hero(id: int) -> void:
 	else: h = Hero.new()
 	h.peer = id; h.w = self; var ids := Net.players.keys(); ids.sort(); var a := float(ids.find(id)) * TAU / 4.0; var c: Vector2 = level.pois.spawn
 	add_child(h); h.global_position = level.at(c + Vector2(cos(a), sin(a)) * 1.6, 0.1)
+	if park: h.global_position = park.start_at(ids.find(id)); h.yaw = park.cps[0].yaw; heroes[id] = h; h.build(); return
 	var look_to: Vector2 = level.pois.get("portal", Vector2.ZERO) if desc.kind != "boss" else Vector2.ZERO
 	h.yaw = atan2(-(look_to.x - h.global_position.x), -(look_to.y - h.global_position.z)); heroes[id] = h; h.build()
 func drop_player(id: int) -> void:
@@ -274,6 +299,7 @@ func on_event(from: int, kind: String, a: Array) -> void:
 				else: l.lost(heroes.get(int(a[1])))
 				break
 		"h_open": for th in things: if th.key == a[0]: th.opened(int(a[1]), a[2]); break
+		"h_prize": _prize(a[0], int(a[1]))
 		"h_shine": Vfx.light(a[0], Color("ffd98a"), 5.0, 10.0, 0.6); Vfx.burst("coin", a[0], Color("ffd23f"), 2.0)
 		"h_bolt": _sky(a[0])
 		"h_done":
@@ -338,7 +364,7 @@ func spawn(type: String, pos: Vector3, elite: String = "", big: float = 1.0, hp_
 ## Засидевшимся на одной земле достаётся всё меньше: иначе силу можно копить бесконечно.
 ## Артель отдыхает: на Заставе, на перекрёстке или вся внутри безопасного круга.
 func at_ease() -> bool:
-	if desc.kind in ["hub", "rest"]: return true
+	if desc.kind in ["hub", "rest", "park"]: return true
 	if havens.is_empty(): return false
 	var hs := alive_heroes(); return not hs.is_empty() and hs.all(func(h: Hero) -> bool: return haven(h.global_position))
 ## Тихие места Чура: нечисть туда не входит, но и оттуда не бьют.
@@ -525,12 +551,12 @@ func _act(act: int, was: int) -> void:
 func _place_things() -> void:
 	var add := func(kind: String, p: Vector2, key: String, extra: Dictionary = {}, deed: int = -1, main: bool = false) -> void:
 		var t := Thing.new(); t.w = self; t.kind = kind; t.key = key; t.info = extra; t.deed = deed; t.main = main; add_child(t); t.global_position = level.at(p); t.build(); things.append(t)
-	var P := level.pois
+	var P := level.pois; if park: return
 	add.call("portal", P.portal, "portal")
 	if desc.kind == "hub":
 		_dress_hub()
 		_dummies()
-		for q: Array in [["npc_bear", "forge"], ["npc_bayun", "bayun"], ["npc_yaga", "yaga"], ["npc_fox", "fox"], ["tree", "tree"], ["board", "board"]]: add.call(q[1], P[q[0]], q[1])
+		for q: Array in [["npc_bear", "forge"], ["npc_bayun", "bayun"], ["npc_yaga", "yaga"], ["npc_fox", "fox"], ["cases", "cases"], ["tree", "tree"], ["board", "board"], ["strip", "strip"]]: add.call(q[1], P[q[0]], q[1])
 		return
 	if desc.kind == "boss": return
 	if desc.kind == "rest":

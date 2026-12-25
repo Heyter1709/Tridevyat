@@ -468,12 +468,14 @@ func weapon_title(w: Dictionary) -> String:
 
 ## Надбавка за артель. Набирает полную силу к пятой земле, чтобы первая не сметала.
 func crew(depth: int, players: int) -> float: return (players - 1) * minf(0.5 + 0.1 * depth, 1.0)
+## Оберегов на земле вчетверо больше прежнего, и герой от них бьёт в полтора раза сильнее. Нечисть растёт следом.
+static func bounty(ed: float, k: float, s: float, far: float) -> float: return 1.0 + k * (1.0 - exp(-ed / s)) + far * maxf(ed - 4.0, 0.0)
 func enemy_hp_mult(ed: float, players: int, heat: int) -> float:
-	return 0.70 * pow(1.152, minf(ed, 12.0)) * pow(1.13, maxf(ed - 12.0, 0.0)) * (1.0 + 0.5 * crew(int(ed), players)) * (1.2 if heat >= 1 else 1.0)
+	return bounty(ed, 0.5, 2.5, 0.05) * 0.70 * pow(1.152, minf(ed, 12.0)) * pow(1.13, maxf(ed - 12.0, 0.0)) * (1.0 + 0.6 * crew(int(ed), players)) * (1.2 if heat >= 1 else 1.0)
 func boss_hp_mult(depth: int, ed: float, players: int, heat: int) -> float:
-	return (1.0 + 1.05 * (players - 1)) * (1.2 if heat >= 1 else 1.0) * pow(1.11, maxi(depth - 12, 0)) * lerpf(1.0, 0.78, clampf(depth / 9.0, 0.0, 1.0)) * clampf(1.0 + 0.06 * (ed - depth), 0.85, 1.8)
+	return bounty(ed, 0.45, 2.5, 0.09) * (1.0 + 1.15 * (players - 1)) * (1.2 if heat >= 1 else 1.0) * pow(1.11, maxi(depth - 12, 0)) * lerpf(1.0, 0.78, clampf(depth / 9.0, 0.0, 1.0)) * clampf(1.0 + 0.06 * (ed - depth), 0.85, 1.8)
 func enemy_dmg_mult(ed: float, heat: int, players: int = 1) -> float:
-	return (0.60 + 0.11 * ed) * (1.2 if heat >= 2 else 1.0) * (1.0 + 0.11 * crew(int(ed), players))
+	return bounty(ed, 0.33, 4.0, 0.04) * (0.60 + 0.11 * ed) * (1.2 if heat >= 2 else 1.0) * (1.0 + 0.11 * crew(int(ed), players))
 ## Лихо похода: растёт и с землями, и с минутами. При ровном ходе равно номеру земли.
 func menace(depth: float, minutes: float) -> float: return depth * 0.7 + minutes * 0.055
 const MENACE := [["Тихо", 0.0, Color("8fd07a")], ["Неспокойно", 1.0, Color("c9d86a")], ["Тревожно", 2.4, Color("f0cf5a")], ["Худо", 4.0, Color("f5a94a")], ["Лихо", 5.8, Color("f2803a")], ["Лютое лихо", 7.8, Color("ea5a34")], ["Погибель", 10.0, Color("d6352f")], ["Тьма кромешная", 12.6, Color("a8245a")], ["Ха-ха-ха", 16.0, Color("7a2a9a")]]

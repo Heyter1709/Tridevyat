@@ -27,8 +27,8 @@ var _lidv := 0.0
 var _shake := 0.0
 var _extra: Node3D
 var _mt: ShaderMaterial
-const MODEL := {"chest": "p_chest", "trophy": "p_chest", "cursed": "p_chest_c", "altar": "p_altar", "well": "p_well", "bell": "p_bell", "shop": "p_wagon", "urn": "p_urn", "feather": "p_feather", "beacon": "p_brazier", "cage": "p_cage", "kurgan": "p_kurgan", "race": "p_banner", "tir": "p_target", "stone": "p_menhir", "coal": "p_coal", "furnace": "p_brazier", "seal": "p_seal", "portal": "p_portal", "dummy": "h_dummy", "luck": "p_luck", "mount": "p_mount", "brand": "p_brand", "stall": "p_stall", "mena": "p_mena", "spirit": "p_spiritcage", "timed": "p_chest", "torg": "p_hand", "spring": "p_well", "anvil": "p_anvil", "lore": "p_lore", "churok": "p_churok", "riddle": "p_stump_g", "repka": "p_repka", "plyas": "p_plyas", "ryba": "p_ryba", "banya": "p_banya", "pot": "p_pot"}
-const SOLID := {"chest": "h", "trophy": "h", "cursed": "h", "altar": "h", "well": "h", "bell": "h", "shop": "t", "beacon": "h", "cage": "h", "kurgan": "t", "tir": "h", "stone": "h", "furnace": "h", "portal": "t", "luck": "h", "mount": "h", "brand": "h", "stall": "t", "mena": "h", "spirit": "h", "timed": "h", "torg": "h", "spring": "h", "anvil": "h", "lore": "h", "churok": "h", "riddle": "h", "repka": "h", "plyas": "h", "banya": "t", "pot": "h"}
+const MODEL := {"chest": "p_chest", "cases": "p_chest_c", "strip": "p_stupa", "trophy": "p_chest", "cursed": "p_chest_c", "altar": "p_altar", "well": "p_well", "bell": "p_bell", "shop": "p_wagon", "urn": "p_urn", "feather": "p_feather", "beacon": "p_brazier", "cage": "p_cage", "kurgan": "p_kurgan", "race": "p_banner", "tir": "p_target", "stone": "p_menhir", "coal": "p_coal", "furnace": "p_brazier", "seal": "p_seal", "portal": "p_portal", "dummy": "h_dummy", "luck": "p_luck", "mount": "p_mount", "brand": "p_brand", "stall": "p_stall", "mena": "p_mena", "spirit": "p_spiritcage", "timed": "p_chest", "torg": "p_hand", "spring": "p_well", "anvil": "p_anvil", "lore": "p_lore", "churok": "p_churok", "riddle": "p_stump_g", "repka": "p_repka", "plyas": "p_plyas", "ryba": "p_ryba", "banya": "p_banya", "pot": "p_pot"}
+const SOLID := {"chest": "h", "cases": "h", "strip": "h", "trophy": "h", "cursed": "h", "altar": "h", "well": "h", "bell": "h", "shop": "t", "beacon": "h", "cage": "h", "kurgan": "t", "tir": "h", "stone": "h", "furnace": "h", "portal": "t", "luck": "h", "mount": "h", "brand": "h", "stall": "t", "mena": "h", "spirit": "h", "timed": "h", "torg": "h", "spring": "h", "anvil": "h", "lore": "h", "churok": "h", "riddle": "h", "repka": "h", "plyas": "h", "banya": "t", "pot": "h"}
 const BLOCK := {"shop": 2.4, "bell": 1.2, "well": 1.3, "kurgan": 3.6, "cage": 1.5, "beacon": 1.1, "furnace": 1.3, "stall": 1.7, "mount": 1.4, "mena": 1.2, "spring": 1.3, "repka": 2.4, "plyas": 1.0, "banya": 3.0}
 
 func build() -> void:
@@ -76,6 +76,8 @@ func build() -> void:
 		"pot": _model(); _light(Color("ffd98a"), 0.8, 4.0); reach = 0.4
 		"idol": reach = 1.6
 		"tree": reach = 1.2
+		"strip": _model(); mesh.scale = Vector3.ONE * 1.2; _light(Color("7fe0ff"), 2.2, 8.0); reach = 0.6
+		"cases": _model(); mesh.scale = Vector3.ONE * 1.25; _light(Color("ffb13d"), 2.6, 8.0); reach = 0.6
 		"dummy": _model(); reach = -9.0
 	if SOLID.has(kind) and mesh and not (kind == "portal" and hub):
 		var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; var cs := CollisionShape3D.new(); cs.shape = w.level._shape(MODEL[kind], SOLID[kind]); cs.scale = mesh.scale; b.add_child(cs); add_child(b)
@@ -151,10 +153,13 @@ func _steam(dt: float, puff: bool) -> void:
 	if _hot > 1.0: _hot = 0.0; if w.me.ok() and Vector2(w.me.global_position.x - global_position.x, w.me.global_position.z - global_position.z).length() < 6.0: w.me.hurt(w.me.st.max_hp() * 0.016, global_position, {"dot": 1})
 var _ward: Ward
 
+## Цена сундука зависит только от земли: пока вы на ней, она не растёт. По ней же считаются гроши с нечисти (Director.purse).
+static func chest_price(d: int) -> float: return 34.0 * (1.0 + 0.3 * d)
+func prompt_name() -> String: return {"chest": "Сундук", "trophy": "Сундук нечисти", "cursed": "Проклятый сундук", "timed": "Торопливый ларец", "torg": "Торг с Лихом", "riddle": "Загадка кота", "spring": "Живой ключ"}.get(kind, "Находка")
 func cost() -> int:
 	var d := int(w.desc.depth); var st := w.me.st
 	match kind:
-		"chest": return st.price(34.0 * (1.0 + Game.ed() * 0.36))
+		"chest": return maxi(roundi(chest_price(int(w.desc.depth)) * (1.0 - minf(st.s("shop"), 0.6))), 1)
 		"luck": return st.price(20.0 * (1.0 + Game.ed() * 0.34) * pow(1.3, uses))
 		"stall": return st.price(55.0 * (1.0 + Game.ed() * 0.36))
 		"spirit": return st.price(45.0 * (1.0 + Game.ed() * 0.34))
@@ -172,7 +177,7 @@ func usable() -> bool:
 		"mena": return uses < 2 + Net.count()
 		"churok": return false
 		"timed": return not used and left() > 0.0
-		"shop", "anvil", "lore", "tree", "board", "forge", "bayun", "yaga", "fox": return true
+		"shop", "anvil", "lore", "tree", "board", "forge", "bayun", "yaga", "fox", "cases", "strip": return true
 		"dummy", "seal": return false
 		"beacon": return not used and int(w.obj.get("act", 0)) == 0
 		"race", "tir", "kurgan", "plyas", "banya": return st_deed() < 2
@@ -227,6 +232,8 @@ func prompt() -> String:
 		"bayun": return "Кот Баюн · как играть"
 		"yaga": return "Бабка Ёжка · заговоры"
 		"fox": return "Лиса Патрикеевна · герои и облик"
+		"strip": return "Полоса на ступах · паркур на время"
+		"cases": var nc := Skins.cases(0) + Skins.cases(1) + Skins.cases(2); return "Сундук скинов" + (" · ларцов %d" % nc if nc > 0 else "")
 		"tree": return "Древо умений" if Game.me == null or Drevo.left(Game.me.cls) <= 0 else "Древо умений · свободных очков %d" % Drevo.left(Game.me.cls)
 		"board": return "Доска походов"
 	return ""
@@ -267,52 +274,52 @@ func use() -> void:
 		_: ui.open_panel(kind)
 func smash() -> void: if not used: _ask()
 
-## Хозяин решает, что внутри. Грошей в находках нет: их роняет только нечисть.
+## Хозяин решает, открылось ли. Что внутри, каждый узнаёт сам: доля своя у каждого, и поделить её нечем.
 func serve(from: int, a: Dictionary, x: Variant) -> void:
 	if used or not w.heroes.has(from): return
-	var r := w.rng; var l := float(a.get("l", 0.0)); var no: Array = a.get("no", []); var n := Net.count(); var pr := {}; var res := {}; var d := int(w.desc.depth); var wait := 0.55
-	var item := func(add: float, fl: int = 0) -> String: return Data.roll_item(l + add, r, fl, no)
+	var r := w.rng; var l := float(a.get("l", 0.0)); var n := Net.count(); var res := {}
 	match kind:
-		"chest":
-			if r.randf() < 0.2: pr.weapon = [Data.roll_weapon(l, d, r, a.get("wp", []))]
-			else: pr.item = [item.call(0.0)]
-			for i in n - 1: if r.randf() < 0.3: pr.item = pr.get("item", []) + [item.call(0.0)]
-		"trophy":
-			if r.randf() < 0.34 + 0.22 * w.dry: w.dry = 0; pr.item = [item.call(0.4)]
-			else: w.dry += 1; pr.potion = 1
-			if r.randf() < 0.22: pr.weapon = [Data.roll_weapon(l + 1.0, d, r, a.get("wp", []))]
-			for i in n - 1: if r.randf() < 0.35: pr.item = pr.get("item", []) + [item.call(0.0)]
-		"cursed", "timed":
-			pr.item = [item.call(0.8, 1)]
-			for i in n - 1: if r.randf() < 0.35: pr.item.append(item.call(0.0))
-		"torg": pr.item = [item.call(1.5, 2)]
-		"spring": pr.potion = (n + 1) / 2; wait = 0.35
 		"well":
 			if uses >= 5: return
-			var q := r.randf() - l * 0.02; res.k = "item" if q < 0.15 else ("heal" if q < 0.4 else ("potion" if q < 0.6 else "")); wait = 0.35
-			if res.k == "item": pr.item = [item.call(1.5)]
-			elif res.k == "potion": pr.potion = 1
+			var q := r.randf() - l * 0.02; res.k = "item" if q < 0.22 else ("heal" if q < 0.45 else ("potion" if q < 0.65 else ""))
 		"luck":
 			if wins >= _luck_max(): return
 			res.win = r.randf() < 0.32 + l * 0.02 + 0.1 * _miss
-			if res.win: pr.item = [item.call(0.5)]
 		"mena": if uses >= 2 + n: return
-		"riddle": res.ok = bool(x); if res.ok: pr.item = [item.call(1.0, 1)]
-		"urn":
-			var q := r.randf(); wait = 0.0
-			if q < 0.34: pr.heart = 1
-			elif q < 0.42: pr.potion = 1
-			elif q > 0.98 and w.director: w.director.used(from, "ambush", global_position)
+		"riddle": res.ok = bool(x)
 	Net.ev("h_open", [key, from, res])
 	if w.director and kind in ["cursed", "torg"]: w.director.used(from, kind, global_position)
-	if pr.is_empty(): return
-	var p := global_position + Vector3(0, 0.75 if kind != "urn" else 0.5, 0) * (mesh.scale.y if mesh else 1.0); var to: Vector3 = (w.heroes[from] as Hero).global_position - global_position; to.y = 0.0
-	if wait > 0.0: w.later(wait, func() -> void: w.give(p, pr, to))
-	else: w.give(p, pr, to)
+	if kind != "urn": return
+	var pr := {}; var u := r.randf()
+	if u < 0.34: pr.heart = 1
+	elif u < 0.42: pr.potion = 1
+	elif u > 0.98 and w.director: w.director.used(from, "ambush", global_position)
+	if not pr.is_empty(): w.give(global_position + Vector3(0, 0.5, 0), pr, Vector3.ZERO)
+## Моя доля из этой вещи.
+func _share(mine: bool, res: Dictionary) -> Dictionary:
+	var st := w.me.st; var r := st.rng; var l := st.luck(); var d := int(w.desc.depth); var no := st.full(); var pr := {}; var wp := func(add: float) -> Array: return [Data.roll_weapon(l + add, d, r, st.weapons.map(func(q: Dictionary) -> String: return q.id))]
+	match kind:
+		"chest":
+			pr.item = [Data.roll_item(l, r, 0, no)]; if r.randf() < 0.03: Skins.give_case(0, 1, "На дне сундука")
+			if r.randf() < 0.2: pr.weapon = wp.call(0.0)
+			elif r.randf() < 0.2: pr.item.append(Data.roll_item(l, r, 0, no))
+		"trophy":
+			if r.randf() < 0.65 + 0.2 * w.dry: w.dry = 0; pr.item = [Data.roll_item(l + 0.4, r, 0, no)]
+			else: w.dry += 1; pr.potion = 1
+			if r.randf() < 0.25: pr.weapon = wp.call(1.0)
+		"cursed", "timed": pr.item = [Data.roll_item(l + 0.8, r, 1, no), Data.roll_item(l, r, 0, no)]
+		"torg": pr.item = [Data.roll_item(l + 1.5, r, 2, no)]
+		"spring": pr.potion = 1
+		"riddle": if res.ok: pr.item = [Data.roll_item(l + 1.0, r, 1, no)]
+		"well": if mine and res.k == "item": pr.item = [Data.roll_item(l + 1.5, r, 0, no)]
+		"luck": if mine and res.win: pr.item = [Data.roll_item(l + 0.5, r, 0, no)]
+	if mine and kind == "well" and res.k == "potion": pr.potion = 1
+	return pr
 func _luck_max() -> int: return 1 + (Net.count() + 1) / 2
 ## Вещь открыли: видят все, платит и выбирает тот, кто открывал.
 func opened(from: int, res: Dictionary) -> void:
-	var me := w.me; var st := me.st; var ui := Game.ui; var mine := from == Net.me(); var p := global_position + Vector3(0, 1.0, 0); var h: Hero = w.heroes.get(from); var pay := cost() if mine else 0; st.gold = maxi(st.gold - pay, 0)
+	var me := w.me; var st := me.st; var ui := Game.ui; var mine := from == Net.me(); var p := global_position + Vector3(0, 1.0, 0); var h: Hero = w.heroes.get(from); var pay := cost() if mine else 0; st.gold = maxi(st.gold - pay, 0); var pr := _share(mine, res)
+	if not pr.is_empty(): var up := Vector3(0, 0.75, 0) * (mesh.scale.y if mesh else 1.0); w.later(0.35 if kind in ["spring", "well"] else 0.55, func() -> void: w.mine(global_position + up, pr, prompt_name()))
 	match kind:
 		"chest", "trophy", "timed": _used(); Sfx.at("chest", global_position, 3.0); _pop_open(); Voice.note("chest", h, 0.45)
 		"cursed": _used(); Sfx.at("curse", global_position, 3.0); Vfx.explosion(p, 3.0, Color("ff2a4a"), false); _pop_open(); Voice.note("cursed", h)

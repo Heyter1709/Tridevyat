@@ -83,6 +83,11 @@ func refresh_info() -> void:
 	hname = i.name
 	if w.desc.kind == "hub" and (st.cls != i.cls or st.weapons[0].id != i.w): Game.me = RunState.new(); st = Game.me; st.setup(i.cls); cls = i.cls; if vm: equip()
 	for m in Models.meshes(vm) if vm else []: m.set_instance_shader_parameter("paint_a", Color(i.pa)); m.set_instance_shader_parameter("paint_b", Color(i.pb))
+	_fp_skin(); _reskin()
+## Свои руки и оружие у глаз.
+func _fp_skin() -> void:
+	for q: Node3D in [arm_r, arm_l]: if q: Skins.dress(q, Skins.of(peer, "h"))
+	if gm: Skins.dress(gm, Skins.of(peer, "g", gun))
 func max_dash() -> int: return 1 + int(st.s("dash"))
 
 func equip() -> void:
@@ -92,6 +97,7 @@ func equip() -> void:
 	if g.has("grip_l"): arm_l.position = g.grip_l.position
 	var i: Dictionary = Net.players[peer]
 	for m in Models.meshes(vm): m.set_instance_shader_parameter("paint_a", Color(i.pa)); m.set_instance_shader_parameter("paint_b", Color(i.pb)); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.layers = 1 << 10
+	_fp_skin()
 	if st.ammo[st.cur] <= 0 and st.mag(st.cur) > 0: st.ammo[st.cur] = st.mag(st.cur) if w.desc.kind == "hub" else 0
 	Sfx.play("swap", -6.0)
 func _collect(n: Node) -> void:
@@ -125,7 +131,10 @@ func _read() -> void:
 	if Input.is_action_just_pressed("potion"): drink()
 	if Input.is_action_just_pressed("ping"): _ping()
 func _input(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and active and not Game.ui.blocking(): switch_to(1 - st.cur)
+	if not (e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and active and not Game.ui.blocking()): return
+	if w.park: cam_d = clampf(cam_d + (-1.1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.1), 0.0, 10.9); return
+	if Game.ui.hud.big_map: Game.ui.hud.sheet.scale_by(1.3 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.3)
+	else: switch_to(1 - st.cur)
 ## Мягкая помощь геймпаду: прицел чуть липнет к врагу.
 func _assist(dt: float) -> void:
 	var e := w.nearest(cam.global_position, 40.0, false, look(), 0.985)
@@ -143,8 +152,54 @@ func _haul() -> void:
 	_pit = 0.0; var c := w.level._near(w.level.cell(Vector2(global_position.x, global_position.z)), 40); if c.x < 0: return
 	Vfx.burst("magic", eye(), Color("ffd98a"), 1.4); global_position = w.level.at(w.level.grid.get_point_position(c), 0.4); velocity = Vector3.ZERO; _cur = global_position; _prev = _cur
 	Vfx.ring(global_position, 3.0, Color("ffd98a"), 0.6); Sfx.play("phoenix", -8.0, 1.3); Game.ui.toast("Чур вытащил вас из ямы")
+# ---------- Полоса ----------
+var fuel := 0.0                ## запас парения от 0 до 1
+var pdash := true
+var pdash_cd := 0.0
+var knock := 0.0               ## сбит вертушкой, руль не слушается
+var glide := 0.0               ## летит из кольца
+var flung := false             ## подброшен: отпущенный прыжок высоту не режет
+var cam_d := 6.5
+var _far := 6.5
+var _puff := 0.0
+func ride_reset() -> void: fuel = 1.0; pdash = true; knock = 0.0; glide = 0.0; flung = false; dash_t = 0.0; jbuf = 0.0; _cur = global_position; _prev = _cur
+## Подбросило грибом, ветром или кольцом: запас снова полон.
+func launch(g_t: float) -> void: fuel = 1.0; pdash = true; flung = true; glide = g_t; dash_t = 0.0; coyote = 0.0
+## Скачка по полосе. Скорость и прыжок у всех равные: ни древо, ни обереги сюда не вмешиваются.
+func _ride(dt: float) -> void:
+	_prev = _cur; var mv: Vector2 = inp.mv; var dir := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y); var was := velocity.y; ground = is_on_floor(); coyote = 0.12 if ground else maxf(coyote - dt, 0.0); jbuf = maxf(jbuf - dt, 0.0); knock = maxf(knock - dt, 0.0); glide = maxf(glide - dt, 0.0); pdash_cd = maxf(pdash_cd - dt, 0.0)
+	if ground: fuel = 1.0; pdash = true; flung = false
+	if dash_t > 0.0:
+		dash_t -= dt; velocity = dash_d * 28.0; if dash_t <= 0.0: velocity = dash_d * Park.RUN * 1.15
+	else:
+		var hv := Vector3(velocity.x, 0, velocity.z); var want := dir * Park.RUN; var acc := (90.0 if mv != Vector2.ZERO else 75.0) if ground else 40.0
+		if knock > 0.0: acc = 3.0
+		elif glide > 0.0: acc = 12.0
+		elif not ground and hv.length() > Park.RUN + 0.5: acc = 20.0 if dir.dot(hv) >= 0.0 else 48.0 # разгон из кольца тает не сразу
+		hv = hv.move_toward(want, dt * acc); velocity.x = hv.x; velocity.z = hv.z; var hov: bool = inp.jump_h and velocity.y < 0.0 and fuel > 0.0 and not ground and knock <= 0.0
+		if glide > 0.0: velocity.y = move_toward(velocity.y, 0.6, dt * 8.0)
+		elif hov:
+			fuel -= dt / Park.HOVER; velocity.y = move_toward(velocity.y, -1.4, dt * 110.0); _puff -= dt; if _puff <= 0.0: _puff = 0.09; Vfx.burst("puff", global_position - Vector3(0, 0.1, 0), Color("bfe8ff"), 0.5)
+		elif not ground: velocity.y = maxf(velocity.y - Park.G * dt * (1.9 if velocity.y > 0.0 and not inp.jump_h and not flung else (1.2 if velocity.y < 0.0 else 1.0)), -42.0)
+		if jbuf > 0.0 and coyote > 0.0 and knock <= 0.0: jbuf = 0.0; coyote = 0.0; velocity.y = Park.JUMP; Sfx.play("jump", -8.0)
+	move_and_slide(); _cur = global_position
+	if is_on_floor() and not ground and was < -7.0: land = clampf(-was / 30.0, 0.0, 1.0); Sfx.play("land", -10.0 + land * 8.0)
+	w.park.tick(self, dt)
+func _pdash() -> void:
+	if not pdash or pdash_cd > 0.0 or knock > 0.0: return
+	pdash = false; pdash_cd = 0.5; dash_t = 0.19; glide = 0.0; dash_d = (Basis(Vector3.UP, yaw) * Vector3(inp.mv.x, 0, inp.mv.y)).normalized() if inp.mv.length() > 0.2 else -Vector3(sin(yaw), 0, cos(yaw)); Sfx.play("dash", -5.0); Vfx.burst("dust", global_position, Color("bfe8ff"), 0.7)
+func _ride_cam(p: Vector3, dt: float) -> void:
+	if model == null: _body(); model.visible = true; if gun_n: gun_n.visible = false
+	pose(dt); vm.visible = false; if model == null: return
+	var sh := trauma * trauma * float(Save.opt("shake")); var tm := w.time * 28.0; var eye1 := cam_d < 1.0; model.visible = not eye1; var c := p + Vector3(0, 2.0 if eye1 else 1.9, 0); var b := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	if not eye1:
+		var d := b * Vector3(0, 0.09, 1.0); var q := w.ray(c, c + d * (cam_d + 0.3)); var far := maxf(c.distance_to(q.position) - 0.3, 1.0) if q else cam_d
+		_far = minf(_far + dt * 14.0, far); c += d * _far
+	cam.global_position = c; cam.rotation = Vector3(pitch + sin(tm * 1.1) * sh * 0.04, yaw + sin(tm * 0.9 + 2.0) * sh * 0.04, tilt); var v := Vector2(velocity.x, velocity.z).length()
+	var hf := float(Save.opt("fov")) + clampf((v - Park.RUN) * 0.9, 0.0, 14.0); cam.fov = lerpf(cam.fov, rad_to_deg(2.0 * atan(tan(deg_to_rad(hf) * 0.5) * 9.0 / 16.0)), 1.0 - exp(-dt * 9.0))
 func _physics_process(dt: float) -> void:
 	if w == null or not active: return
+	if w.park: _ride(dt); return
 	_prev = _cur; var mv: Vector2 = inp.mv if ok() else Vector2.ZERO; var dir := Basis(Vector3.UP, yaw) * Vector3(mv.x, 0, mv.y); var sp := st.speed() * (1.0 + haste * 0.01 + (fury_run if fury > 0.0 else 0.0) + (0.3 if veil > 0.0 else 0.0)) * (0.62 if slow_t > 0.0 else 1.0) * (2.05 if mounted else 1.0) * (0.86 if carry != "" else 1.0) * (1.35 if boots > 0.0 else 1.0) * (1.15 if song > 0.0 else 1.0) * (1.0 - 0.32 * spin_up if gun == "kartech" else 1.0) * (1.0 - 0.25 * draw) * lerpf(1.0, 0.72, ads); var was := velocity.y
 	var deep := w.level.water_y > -50.0 and global_position.y < w.level.water_y - 0.55
 	if deep and not mounted: sp *= 0.72
@@ -175,6 +230,7 @@ func _physics_process(dt: float) -> void:
 	if ground and v2 > 2.0 and not mounted: _step += v2 * dt; if _step > 2.5: _step = 0.0; Sfx.play("step_water" if deep else ("step_snow" if w.desc.biome == "koschei" else "step"), -15.0, 1.0, 0.12)
 
 func toggle_mount() -> void:
+	if w.park: return
 	if mounted: set_mount(false); return
 	if carry != "": Game.ui.toast("С углём в руках в ступу не сесть"); return
 	if mount_lock > 0.0 or not ok(): Game.ui.toast("Ступа ещё не готова"); return
@@ -190,7 +246,8 @@ func set_mount(on: bool) -> void:
 	if on == mounted: return
 	if on: talk("stupa", 0.4)
 	mounted = on; Sfx.play("mount", -3.0); vm.visible = not on; Vfx.burst("smoke", global_position, Color("b8c8d8"), 0.8)
-	if on and stupa == null: stupa = Models.inst("p_stupa", Models.prop_mat("stupa")); add_child(stupa); stupa.scale = Vector3.ONE * 1.1
+	if on and stupa == null: _stupa()
+	if stupa: stupa.scale = Vector3.ONE * 1.1
 	stupa.visible = on
 
 # ---------- Кадр ----------
@@ -211,7 +268,7 @@ func _timers(dt: float) -> void:
 	heal(minf(st.s("regen"), 3.0) * dt * (1.0 if since_hurt > 5.0 else 0.25), true); if since_hurt > 6.0 and st.hp < st.max_hp() * 0.5: st.hp = minf(st.hp + st.max_hp() * 0.014 * dt, st.max_hp() * 0.5) # передышка: отбежал и отдышался до половины
 	_sip = minf(_sip + st.max_hp() * 0.008 * dt, st.max_hp() * 0.02); _veil_cd -= dt; streak_t -= dt; if streak_t <= 0.0: streak = 0
 	if since_hurt > 7.0 and st.barrier < st.max_barrier(): st.barrier = minf(st.barrier + 12.0 * dt, st.max_barrier())
-	if w.desc.kind != "hub": _trinkets(dt)
+	if w.desc.kind not in ["hub", "park"]: _trinkets(dt)
 var _hst := 0.0
 var _veil_cd := 0.0
 var streak := 0                ## убийств подряд с турьим рогом
@@ -226,6 +283,9 @@ func w_mult() -> float: return Data.enemy_dmg_mult(Game.ed(), int(w.desc.heat), 
 
 func _act(dt: float) -> void:
 	if inp.jump: jbuf = 0.13
+	if w.park:
+		if inp.dash: _pdash()
+		return
 	if carry != "":
 		if inp.fire_p or inp.s1 or inp.s2 or inp.abil or inp.dash: carry_drop()
 		vm.visible = false; _was_carry = true; _heat -= dt
@@ -576,7 +636,7 @@ func reward(r: String) -> void:
 		"spell": Game.ui.offer_spell()
 		"boon": st.gifts += 1; Game.ui.toast("Дар предков: выберите, что окрепнет"); Game.ui.hud.level_up()
 		"embers": Game.run.embers = int(Game.run.get("embers", 0)) + 18 + 3 * int(w.desc.depth); Game.ui.toast("Угли для Древа: +%d" % (18 + 3 * int(w.desc.depth)))
-		"boss": st.potions = mini(st.potions + 1, RunState.POTIONS); heal(st.max_hp() * 0.4); Game.ui.pick_items(0, 3, 1, "Добыча с вожака"); Game.ui.offer_weapon(Data.roll_weapon(st.luck() + 2.0, int(w.desc.depth) + 1, st.rng, st.weapons.map(func(x: Dictionary) -> String: return x.id)))
+		"boss": Skins.give_case(1 if randf() < 0.3 else 0, 1, "С вожака"); st.potions = mini(st.potions + 1, RunState.POTIONS); heal(st.max_hp() * 0.4); Game.ui.pick_items(0, 3, 1, "Добыча с вожака"); Game.ui.offer_weapon(Data.roll_weapon(st.luck() + 2.0, int(w.desc.depth) + 1, st.rng, st.weapons.map(func(x: Dictionary) -> String: return x.id)))
 		"potion": st.potions = mini(st.potions + 2, RunState.POTIONS); Game.ui.toast("Два зелья")
 
 func _find_use(dt: float) -> void:
@@ -605,6 +665,7 @@ func _find_use(dt: float) -> void:
 func shake(a: float) -> void: trauma = minf(trauma + a, 1.0)
 func _camera(dt: float) -> void:
 	var f := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0); var p := _prev.lerp(_cur, f); trauma = maxf(trauma - dt * 1.7, 0.0); cam_kick = lerpf(cam_kick, 0.0, 1.0 - exp(-dt * 9.0)); land = move_toward(land, 0.0, dt * 3.5); tilt = lerpf(tilt, -inp.mv.x * 0.018 if ok() else 0.0, 1.0 - exp(-dt * 8.0))
+	if w.park: _ride_cam(p, dt); return
 	if dead: _spectate(dt); return
 	if emo != "": _emo_cam(p, dt); return
 	var sh := trauma * trauma * float(Save.opt("shake")); var t := w.time * 28.0; var v := Vector2(velocity.x, velocity.z).length(); bob += v * dt * 1.55 if ground else 0.0; var ba := clampf(v / 8.0, 0.0, 1.0) * lerpf(1.0, 0.25, ads) * (0.0 if mounted else 1.0)

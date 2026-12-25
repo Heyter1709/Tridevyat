@@ -49,6 +49,18 @@ func start_host(p: int, upnp: bool) -> String:
 	var e := Net.host(p, upnp)
 	if e != OK: return "Не удалось открыть порт %d. Возможно, игра уже запущена: выберите другой порт." % p
 	enter_hub(); return ""
+## Комната: сначала все собираются в ней, а уж потом идут на Заставу или сразу в поход.
+func open_room(o: Dictionary) -> String:
+	var e := Net.host(int(o.port), bool(o.upnp)); if e != OK: return "Не удалось открыть порт %d. Возможно, игра уже запущена: выберите другой порт." % int(o.port)
+	Net.scan(false); if String(o.name) != "": Net.room.name = String(o.name).left(28)
+	Net.room.max = clampi(int(o.max), 2, 4); Net._pass = Net.print_of(String(o.pw)); Net.room.lock = String(o.pw) != ""; Net.room.mode = String(Save.p.get("mode", "path")); Net.room.heat = clampi(int(Save.p.get("heat", 0)), 0, int(Save.p.heat_max)); state = "lobby"; ui.show_lobby(); return ""
+## Хозяин не пустил или связь не вышла. С паролем можно попробовать ещё раз.
+func refused(m: String) -> void:
+	var ad: Array = Net._addr.duplicate(); if not m.begins_with("#"): to_menu(m); return
+	to_menu(); Lobby.ask(ui, ad[0], ad[1], m == "#badpass")
+## Полоса: отдельная земля для скачек в ступе, без нечисти и добычи.
+func start_park(k: String, day: String = Park.today()) -> void:
+	load_level({"kind": "park", "biome": Park.info(k, day).bio, "seed": 4000 + Park.KEYS.find(k), "objective": "", "depth": 0, "heat": 0, "course": k, "day": day})
 func enter_hub() -> void: load_level({"kind": "hub", "biome": "hub", "seed": 777, "objective": "", "depth": 0, "heat": 0})
 
 func to_menu(msg: String = "") -> void:
@@ -71,9 +83,10 @@ func load_level(d: Dictionary) -> void:
 	Net.admit(); d.players = Net.count(); Net.ev("h_load", [d])
 
 func _load(d: Dictionary) -> void:
-	_desc = d; state = "load"; _loaded = {}; _load_t = 0.0; paused = false; ui.show_loading(d); await get_tree().process_frame; await get_tree().process_frame
+	_no_hold(); _desc = d; state = "load"; Net.ready_me = false; _loaded = {}; _load_t = 0.0; paused = false; ui.show_loading(d); await get_tree().process_frame; await get_tree().process_frame
+	if world and world.me and world.ready_go and me and d.kind not in ["hub", "park"] and not d.get("first", false): world.sweep()
 	_free_world(); await get_tree().process_frame
-	if d.kind == "hub": me = RunState.new(); me.setup(Save.p.cls); run = {}
+	if d.kind in ["hub", "park"]: me = RunState.new(); me.setup(Save.p.cls); run = {}
 	elif d.get("first", false) or not run.get("on", false):
 		me = RunState.new(); me.setup(Save.p.cls); run = {"on": true, "t": 0.0, "kills": 0, "embers": 0, "heat": int(d.heat), "players": int(d.players), "ct": int(d.depth) * 300.0 / 0.917, "bosses": 0, "mode": String(d.get("mode", "path")), "len": int(d.get("len", 13)), "waves": 0}
 		me.prep(int(d.depth), {"bosses": 1, "arena": 0}.get(run.mode, 0))
@@ -98,16 +111,41 @@ func _link(s: String) -> void:
 		"back": ui.toast("Связь восстановлена")
 func _go() -> void:
 	if world == null: return
-	state = "hub" if _desc.kind == "hub" else "stage"; ui.hide_loading(); world.go(); Sfx.place(_desc.biome); Sfx.theme("prival" if _desc.kind == "rest" else (Data.BIOMES[_desc.biome].music if _desc.kind != "boss" else "")); Sfx.heat = 0.0
-	if state == "hub" and Save.p.has("regrow"):
+	state = "hub" if _desc.kind in ["hub", "park"] else "stage"; ui.hide_loading(); world.go(); Sfx.place(_desc.biome); Sfx.theme("prival" if _desc.kind == "rest" else (Data.BIOMES[_desc.biome].music if _desc.kind != "boss" else "")); Sfx.heat = 0.0
+	if _desc.kind == "hub" and Save.p.has("regrow"):
 		Save.p.erase("regrow"); Save.save(); ui.queue.append(func() -> void: ui.notice("Древа героев выросли до 157 узлов, и расплаты в них больше нет.\nСтупени героев целы, все очки снова свободны: разложите их у древа."))
-	if state == "hub" and Save.p.has("back"):
+	if _desc.kind == "hub" and Save.p.has("back"):
 		var bk := int(Save.p.back); Save.p.erase("back"); Save.save()
 		if bk > 0: ui.queue.append(func() -> void: ui.notice("Древо рода сменилось древами героев: теперь у каждого своё, на 157 узлов.\nУгли за старое древо вернулись: %d. На память о нём у каждого героя уже есть очков: %d." % [bk, int(Save.p.legacy)]))
 	if state == "stage" and _desc.get("first", false): Save.p.runs = int(Save.p.runs) + 1; Save.save()
 
+## Общая пауза: пока кто-то в артели выбирает, стоят все. Хозяин помнит, кто держит и сколько ему ещё можно.
+const HOLD := 45.0
+const HOLD_ALL := 120.0
+var holds := {}                ## у хозяина: игрок -> [окно, осталось, всего держит]
+var held := {}                 ## у всех: игрок -> окно
+var hold_left := 0.0
+var thaw := 0.0                ## миг на то, чтобы взяться за оружие
+var _spent := {}               ## кто исчерпал срок, тому до этой минуты паузы нет
+func frozen() -> bool: return state == "stage" and (thaw > 0.0 or not held.is_empty())
+func _hold(from: int, k: String) -> void:
+	var no: bool = k == "" or not bool(Net.room.get("pause", true)) or state != "stage" or _desc.get("kind", "") == "rest"
+	if no and not holds.erase(from): return
+	elif no: pass
+	elif time < float(_spent.get(from, 0.0)): return
+	else: holds[from] = [k, 600.0 if k == "vote" else HOLD, (holds[from] as Array)[2] if holds.has(from) else 0.0]
+	_tell_hold()
+func _tell_hold() -> void:
+	var d := {}; var l := 0.0
+	for id: int in holds: d[id] = holds[id][0]; l = maxf(l, holds[id][1])
+	Net.ev("h_hold", [d, l])
+func _no_hold() -> void: holds = {}; held = {}; thaw = 0.0; _spent = {}
 func _process(dt: float) -> void:
-	time += dt
+	time += dt; thaw = maxf(thaw - dt, 0.0); hold_left = maxf(hold_left - dt, 0.0)
+	if Net.is_host() and not holds.is_empty():
+		for id: int in holds.keys():
+			var q: Array = holds[id]; q[1] -= dt; q[2] += dt
+			if q[1] <= 0.0 or q[2] > HOLD_ALL and q[0] != "vote": holds.erase(id); _spent[id] = time + 20.0; _tell_hold(); Net.ev("h_msg", ["Время вышло", "Игра идёт дальше, выбор остаётся открытым"])
 	if state == "stage" and not get_tree().paused: run.t = float(run.get("t", 0.0)) + dt
 	if state == "over" and home_t > 0.0:
 		home_t -= dt
@@ -216,14 +254,19 @@ func _bank(how: String) -> Dictionary:
 	if win:
 		Save.p.wins = int(Save.p.wins) + 1
 		if mode == "path" or over: Save.p.heat_max = clampi(maxi(int(Save.p.heat_max), int(run.heat) + 1), 0, 5)
-	Save.save(); return {"embers": e, "win": win, "how": "win" if over else how, "rows": rows, "mult": mult}
+	var cs := 2 if over or win and mode == "path" else (1 if daily or win and mode in ["short", "bosses"] else (0 if num >= 3 or mode == "arena" and int(run.get("waves", 0)) > 0 else -1)); if cs >= 0: Skins.give_case(cs)
+	Save.save(); return {"case": cs, "embers": e, "win": win, "how": "win" if over else how, "rows": rows, "mult": mult}
 
 # ---------- Сетевые события ----------
 func on_peer_joined(id: int) -> void:
 	if Net.is_host() and state in ["hub", "load"]: Net.to(id, "h_load", [_desc])
+	if state == "lobby": Net.to(id, "h_lobby"); Net.ev("chat_sys", ["%s входит в комнату" % Net.players[id].name]); Sfx.play("ring", -6.0); return
 	ui.toast("%s приходит на Заставу" % Net.players[id].name)
 func on_peer_left(id: int, n: String) -> void:
-	ui.toast("%s уходит" % n); _loaded.erase(id); homers.erase(id); _check_home()
+	if state == "lobby" and ui.menu is Lobby: (ui.menu as Lobby).say("", "%s уходит" % n)
+	else: ui.toast("%s уходит" % n)
+	_loaded.erase(id); homers.erase(id); _check_home()
+	if holds.erase(id): _tell_hold()
 	if world: world.drop_player(id)
 	if not vote.is_empty() and vote.has("v"): (vote.v as Dictionary).erase(id); _check_vote()
 
@@ -231,30 +274,41 @@ func on_event(from: int, kind: String, a: Array) -> void:
 	if Net.spectate and kind not in ["h_load", "chat"]: return
 	match kind:
 		"h_load": _load(a[0])
+		"h_lobby": state = "lobby"; ui.show_lobby()
+		"chat_sys": if from == 1 and ui.menu is Lobby: (ui.menu as Lobby).say("", String(a[0]).left(80))
 		"h_go": _go()
+		"park": if world and world.park: world.park.news(from, a)
+		"h_park": if world and world.park and not Net.is_host(): world.park._want = float(a[0])
 		"h_go_one": if state == "load": _go()
 		"h_vote":
 			if not Net.is_host(): vote = {"opts": a[0], "v": {}}
 			ui.show_vote(a[0])
 		"h_votes": ui.set_votes(a[0])
 		"h_ready": homers = a[0]
+		"h_hold":
+			if (a[0] as Dictionary).is_empty() and not held.is_empty(): thaw = 1.0
+			held = a[0]; hold_left = float(a[1])
 		"h_over":
 			if state != "stage": return
 			state = "over"; home_t = 45.0; homers = {}; var r := _bank(String(a[0])); Sfx.music(""); Sfx.place(""); Sfx.play("win" if a[0] != "lose" else "lose"); if world and world.me: world.me._said = -99.0; world.me.speak("win") if a[0] != "lose" else null
 			run.on = false; ui.show_results(r)
-		"chat": ui.chat(Net.players[from].name, String(a[0]).left(140))
+		"chat":
+			if ui.menu is Lobby: (ui.menu as Lobby).say(Net.players[from].name, String(a[0]).left(140))
+			else: ui.chat(Net.players[from].name, String(a[0]).left(140))
 		_: if world and world.ready_go or kind.begins_with("h_spawn"): if world: world.on_event(from, kind, a)
 
 func on_request(from: int, kind: String, a: Array) -> void:
 	match kind:
+		"hold": _hold(from, String(a[0]).left(8))
 		"loaded":
 			_loaded[from] = true
 			if state in ["hub"]: Net.to(from, "h_go_one"); world.sync_to(from)
 		"vote":
 			if vote.is_empty(): return
 			vote.v[from] = clampi(int(a[0]), 0, (vote.opts as Array).size() - 1); Net.ev("h_votes", [vote.v]); _check_vote()
-		"start_run": if state == "hub" and from == 1: start_run(clampi(int(a[0]), 0, 5), String(a[1]) if a.size() > 1 and Data.MODES.has(a[1]) else "path")
-		"to_hub": if from == 1 and state in ["over", "stage"]: enter_hub()
+		"start_run": if state in ["hub", "lobby"] and from == 1: start_run(clampi(int(a[0]), 0, 5), String(a[1]) if a.size() > 1 and Data.MODES.has(a[1]) else "path")
+		"to_hub": if from == 1 and (state in ["over", "stage", "lobby"] or _desc.get("kind", "") == "park"): enter_hub()
+		"park": if from == 1 and state in ["hub", "lobby", "menu"] and a[0] in Park.KEYS: start_park(a[0])
 		"home_ready": if state == "over": homers[from] = true; Net.ev("h_ready", [homers]); _check_home()
 		_: if world and world.ready_go: world.on_request(from, kind, a)
 func _check_vote() -> void:

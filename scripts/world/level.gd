@@ -109,22 +109,26 @@ const RELIEF_NAME := {"hollows": "низины и озёра", "hills": "хол�
 static func relief_of(b: String, sd: int) -> String: var l: Array = RELIEF[b]; return l[posmod(sd / 7, l.size())]
 func setup(d: Dictionary) -> void:
 	desc = d; biome = d.biome; kind = d.kind; look = LOOK[biome]
-	rng.seed = int(d.seed); R = {"stage": 156.0, "boss": 54.0, "hub": 34.0, "rest": 40.0}[kind]; relief = String(d.get("relief", "")) if String(d.get("relief", "")) != "" else relief_of(biome, int(d.seed))
+	rng.seed = int(d.seed); R = {"stage": 156.0, "boss": 54.0, "hub": 34.0, "rest": 40.0, "park": 118.0}[kind]; relief = String(d.get("relief", "")) if String(d.get("relief", "")) != "" else relief_of(biome, int(d.seed))
 	if kind in ["boss", "rest"]: relief = "arena"
+	if kind == "park": relief = "park"
 	match kind:
 		"stage": STEP = 1.5; N = 257
 		"boss", "rest": N = 193
 		"hub": N = 161
+		"park": STEP = 2.5; N = 129
 	HALF = (N - 1) * STEP * 0.5; GN = int(HALF * 2.0 / CELL); _dir = Vector2.from_angle(float(int(d.seed) % 628) * 0.01)
 	for i in 5:
 		var n: FastNoiseLite = [n1, n2, n3, n4, n5][i]; n.seed = int(d.seed) % 100000 + i * 77; n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; n.frequency = [0.014, 0.045, 0.02, 0.0068, 0.0082][i]; n.fractal_octaves = [3, 3, 2, 2, 2][i]
 	if look.has("water") or biome in ["swamp", "luko", "dno"]: water_y = -0.38
 	if biome == "burnt" and kind == "stage": lava_y = -2.35
+	if kind == "park": water_y = -39.5 if water_y > -50.0 else water_y; lava_y = -38.0 if biome == "burnt" else lava_y
 
 func build(progress: Callable) -> void:
 	_place_pois(); progress.call(0.08); await get_tree().process_frame
 	await _heights(); if kind == "stage": await _ramps()
-	_reach(); if kind == "stage": _spots()
+	if kind != "park": _reach()
+	if kind == "stage": _spots()
 	progress.call(0.35); await get_tree().process_frame
 	_terrain(); progress.call(0.5); await get_tree().process_frame
 	_atmosphere()
@@ -133,8 +137,10 @@ func build(progress: Callable) -> void:
 	if kind == "rest": _rest()
 	if kind == "stage": _dress_sites(); progress.call(0.6); await get_tree().process_frame
 	_props(); progress.call(0.78); await get_tree().process_frame
-	await _grass(); progress.call(0.9); await get_tree().process_frame
-	_grid(); if kind == "stage": await _map()
+	if kind != "park": await _grass()
+	progress.call(0.9); await get_tree().process_frame
+	if kind != "park": _grid()
+	if kind == "stage": _map()
 	progress.call(1.0)
 ## Разложить тяжёлый расчёт по ядрам. f(i) не должна трогать дерево сцены.
 ## Землю могут убрать, не достроив: сперва дождаться рабочих, они читают её высоты.
@@ -169,6 +175,7 @@ func _place_pois() -> void:
 		_poi("spawn", Vector2(0, 9), 30.0); pois["portal"] = Vector2(0, -21); return
 	if kind == "boss":
 		_poi("center", Vector2.ZERO, 44.0); pois["spawn"] = Vector2(0, 37); pois["portal"] = Vector2(0, -37); return
+	if kind == "park": pois["spawn"] = Vector2(92, 0); pois["portal"] = Vector2(0, 92); return
 	if kind == "rest":
 		_poi("center", Vector2.ZERO, 29.0); pois["spawn"] = Vector2(0, 21); pois["portal"] = Vector2(0, -22); return
 	var a := rng.randf() * TAU
@@ -217,6 +224,7 @@ func _raw(x: float, z: float) -> float:
 	var h := 0.0; var a := n1.get_noise_2d(x, z); var b := n2.get_noise_2d(x, z); var c := n4.get_noise_2d(x, z)
 	match relief:
 		"hub": h = a * 3.0 + b * 0.6
+		"park": return -42.0 + a * 9.0 + b * 1.5 + maxf(c, 0.0) * 34.0
 		"arena": h = a * 6.0 + b * 1.3
 		"hollows": h = a * 5.0 + b * 1.1 + maxf(c, 0.0) * 22.0
 		"hills": h = smoothstep(-0.4, 0.5, c) * 19.0 + a * 6.5 + b * 1.0 - 1.5
@@ -265,7 +273,7 @@ func _road_line(e: Array) -> Array:
 
 func _heights() -> void:
 	hs.resize(N * N); masks.resize(N * N); var stage := kind == "stage"
-	var rows := []; rows.resize(N); var mx := Mutex.new(); var ew := {"hub": 9.0, "stage": 30.0, "boss": 26.0, "rest": 18.0}[kind] as float
+	var rows := []; rows.resize(N); var mx := Mutex.new(); var ew := {"hub": 9.0, "stage": 30.0, "boss": 26.0, "rest": 18.0, "park": 34.0}[kind] as float
 	if stage: _level_nodes()
 	# дороги разложены по строкам сетки: каждая строка потом считается отдельно
 	var by := []; by.resize(N); for j in N: by[j] = []
@@ -402,22 +410,30 @@ func _stain(c: Vector2, r: float) -> void:
 		for i in range(maxi(int((c.x - r + HALF) / STEP), 0), mini(int((c.x + r + HALF) / STEP) + 1, N - 1) + 1):
 			var x := i * STEP - HALF; var z := j * STEP - HALF; var v := smoothstep(r, r * 0.55, Vector2(x - c.x, z - c.y).length() + n2.get_noise_2d(x * 2.0, z * 2.0) * 2.5) * 0.8; var m := masks[j * N + i]; if v > m.r: m.r = v; m.g *= 1.0 - v; masks[j * N + i] = m
 ## Схема земли сверху: для карты и круга в углу экрана.
-var map_tex: ImageTexture
-const MAPN := 256
+## Рисует карту шейдер прямо по высотам и маскам: мылу взяться неоткуда.
+var map_h: ImageTexture        ## высоты
+var map_m: ImageTexture        ## тропы и второй слой земли
+var map_t: ImageTexture        ## деревья и камни: по одному на клетку
+var map_lo := 0.0
+var map_hi := 20.0
+const MAPC := 3.0
 func map_r() -> float: return R + 14.0
 func _map() -> void:
-	var rows := []; rows.resize(MAPN); var mx := Mutex.new(); var mr := map_r(); var c0 := Color(look.base[0]).lerp(Color(look.base[1]), 0.45); var c1 := Color(look.path[1]); var c2 := Color(look.sec[1]).lerp(Color(look.sec[0]), 0.3); var cw := Color("1f5a6a"); var cl := Color("ff6a1e")
-	await _parallel(MAPN, func(j: int) -> void:
-		var b := PackedByteArray(); b.resize(MAPN * 4); var z := (float(j) / MAPN * 2.0 - 1.0) * mr
-		for i in MAPN:
-			var x := (float(i) / MAPN * 2.0 - 1.0) * mr; var m := mask(x, z); var h := height(x, z); var sh := clampf(0.72 + (h - height(x + 2.5, z + 2.5)) * 0.22, 0.35, 1.25); var c := c0.lerp(c2, m.g * 0.7).lerp(c1, m.r * 0.85) * sh * (0.86 + clampf(h, 0.0, 30.0) * 0.016); var r := sqrt(x * x + z * z)
-			if h < water_y: c = cw.darkened(clampf((water_y - h) * 0.4, 0.0, 0.5))
-			if h < lava_y: c = cl
-			if r > R + 2.0: c = c.lerp(Color(0.05, 0.06, 0.1), clampf((r - R - 2.0) / 8.0, 0.0, 1.0))
-			b[i * 4] = int(clampf(c.r, 0, 1) * 255.0); b[i * 4 + 1] = int(clampf(c.g, 0, 1) * 255.0); b[i * 4 + 2] = int(clampf(c.b, 0, 1) * 255.0); b[i * 4 + 3] = int(clampf((mr - r) / 3.0, 0.0, 1.0) * 255.0)
-		mx.lock(); rows[j] = b; mx.unlock())
-	var all := PackedByteArray(); for b: PackedByteArray in rows: all.append_array(b)
-	map_tex = ImageTexture.create_from_image(Image.create_from_data(MAPN, MAPN, false, Image.FORMAT_RGBA8, all))
+	map_h = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RF, hs.to_byte_array())); var b := PackedByteArray(); b.resize(N * N * 4); var l := []
+	for k in N * N: var c := masks[k]; b[k * 4] = int(c.r * 255.0); b[k * 4 + 1] = int(c.g * 255.0); b[k * 4 + 3] = 255
+	for k in range(0, N * N, 17): var x := (k % N) * STEP - HALF; var z := (k / N) * STEP - HALF; if x * x + z * z < R * R: l.append(hs[k])
+	l.sort(); map_lo = l[int(l.size() * 0.04)]; map_hi = l[int(l.size() * 0.97)]
+	map_m = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RGBA8, b)); var n := ceili(HALF * 2.0 / MAPC); var t := PackedByteArray(); t.resize(n * n * 4)
+	for q: Array in glyphs:
+		var p: Vector2 = (q[0] + Vector2(HALF, HALF)) / MAPC; var c := Vector2i(p); if c.x < 0 or c.y < 0 or c.x >= n or c.y >= n: continue
+		var k := (c.y * n + c.x) * 4; if t[k + 3] == 0: t[k] = int((p.x - c.x) * 255.0); t[k + 1] = int((p.y - c.y) * 255.0); t[k + 2] = int(clampf(float(q[1]), 0.0, 1.0) * 255.0); t[k + 3] = [75, 140, 255][q[2]]
+	map_t = ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, t))
+var glyphs := []               ## [место, размер 0..1, вид: крона, ель, камень]
+static func glyph(m: String) -> int:
+	for k: String in ["pine", "spire", "idol"]: if m.contains(k): return 1
+	for k: String in ["tree", "birch", "apple", "coral", "mush_big"]: if m.contains(k): return 0
+	for k: String in ["rock", "cliff", "crystal", "ice_a", "brain", "stone", "cairn", "baba", "hay"]: if m.contains(k): return 2
+	return -1
 
 func height(x: float, z: float) -> float:
 	var fx := clampf((x + HALF) / STEP, 0.0, N - 1.001); var fz := clampf((z + HALF) / STEP, 0.0, N - 1.001); var i := int(fx); var j := int(fz); fx -= i; fz -= j; var k := j * N + i
@@ -472,6 +488,7 @@ func _atmosphere() -> void:
 	env = Environment.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sky.gdshader")
 	for k: Array in [["top", "top"], ["mid", "mid"], ["hor", "hor"], ["ground", "ground"], ["cloud_a", "ca"], ["cloud_b", "cb"], ["moon_col", "mcol"]]: sm.set_shader_parameter(k[0], Color(look[k[1]]))
 	for k: String in ["clouds", "stars", "aurora", "moon"]: sm.set_shader_parameter(k, look[k])
+	if kind == "park": sm.set_shader_parameter("ground", Color(look.hor).lerp(Color(look.fog), 0.6)) # с высоты видно и то небо, что ниже горизонта
 	sm.set_shader_parameter("moon_dir", look.mdir); sm.set_shader_parameter("noise_tex", load("res://assets/textures/fx_noise.png"))
 	var sky := Sky.new(); sky.sky_material = sm; sky.process_mode = Sky.PROCESS_MODE_QUALITY; sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(look.amb); env.ambient_light_energy = look.amb_e; env.ambient_light_sky_contribution = 0.35
@@ -620,6 +637,7 @@ func _props() -> void:
 			if row[6] != "-":
 				solid(model, row[6], t, row[5])
 			if (row[5] > 0.0 or where == "s") and where != "e": taken.append([p, rad])
+			if row[5] > 0.0 or where == "s": var gl := glyph(model); if gl >= 0: glyphs.append([p, clampf((sc - 0.5) * (0.42 if not model.contains("cliff") else 1.0), 0.05, 1.0), gl])
 			if model == "p_crystal_a" and xs.size() <= 9: lamp(t.origin + Vector3(0, 2.0 * sc, 0), Color("3dffb0"), 1.6, 9.0 * sc)
 			if model == "p_mush_big" and xs.size() <= 12: lamp(t.origin + Vector3(0, 2.6 * sc, 0), Color("3fd6c8"), 1.5, 7.0 * sc)
 			if model == "p_lavarock" and xs.size() <= 12: lamp(t.origin + Vector3(0, 0.9 * sc, 0), Color("ff7a26"), 1.3, 6.5 * sc)
@@ -786,7 +804,7 @@ func _hub() -> void:
 		var a := TAU * i / 46.0; var p := Vector2(sin(a), -cos(a)) * 29.5
 		if absf(angle_difference(a, 0.0)) < 0.3: continue
 		place("h_palisade", at(p, -0.1), -a, 1.0, "h", 1.5)
-	pois["npc_bear"] = Vector2(-11.0, 2.8); pois["npc_bayun"] = Vector2(10.2, 0.4); pois["npc_yaga"] = Vector2(-8.8, -9.0); pois["npc_fox"] = Vector2(8.2, 13.6); pois["tree"] = Vector2(0, -2.0); pois["board"] = Vector2(6.1, -11.0)
+	pois["npc_bear"] = Vector2(-11.0, 2.8); pois["npc_bayun"] = Vector2(10.2, 0.4); pois["npc_yaga"] = Vector2(-8.8, -9.0); pois["npc_fox"] = Vector2(8.2, 13.6); pois["cases"] = Vector2(3.6, 14.6); pois["strip"] = Vector2(-4.2, 14.8); pois["tree"] = Vector2(0, -2.0); pois["board"] = Vector2(6.1, -11.0)
 	pois["dummy"] = [Vector2(20.5, 1.2), Vector2(22.5, 4.6), Vector2(20.8, 8.0)]; pois["range"] = Vector2(14.6, 7.0)
 	for q: Array in [["p_pumpkins", -13.0, -5.6, 0.3], ["p_pumpkins", 15.6, 3.0, 2.2], ["p_pumpkins", 9.4, -13.2, 1.1], ["p_pumpkins", -13.4, 10.0, 4.0], ["p_stump_g", -4.6, 14.2, 0.5], ["p_stump_g", 12.8, 17.4, 2.0], ["p_tools", -11.6, -0.6, 1.4], ["p_fence", 16.4, 11.6, 0.8], ["p_fence", -20.6, 6.6, 1.6]]: place(q[0], at(Vector2(q[1], q[2])), q[3], 1.0, "-")
 	for q: Vector2 in pois.dummy: c.call(q.x, q.y, 0.9)

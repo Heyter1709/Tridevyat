@@ -52,17 +52,28 @@ func refresh_info() -> void:
 	hname = i.name
 	if cls != i.cls or model == null: cls = i.cls; if self is not Player: _body()
 	if tag: tag.text = hname
-	if rig: rig.inst("paint_a", Color(i.pa)); rig.inst("paint_b", Color(i.pb))
+	if rig: rig.inst("paint_a", Color(i.pa)); rig.inst("paint_b", Color(i.pb)); Skins.paint(rig.mis, Skins.of(peer, "h"))
+	_reskin()
 	if w.desc.kind == "hub" and self is not Player: set_gun(i.w)
 func _body() -> void:
 	if model: model.queue_free()
-	var i: Dictionary = Net.players[peer]; cls = i.cls; model = Models.inst(Data.CLASSES[cls].model); add_child(model); rig = Rig.new(); rig.setup(model); rig.inst("paint_a", Color(i.pa)); rig.inst("paint_b", Color(i.pb)); var g := gun; gun = ""; set_gun(g if g != "" else String(i.w))
+	var i: Dictionary = Net.players[peer]; cls = i.cls; model = Models.inst(Data.CLASSES[cls].model); add_child(model); rig = Rig.new(); rig.setup(model); rig.inst("paint_a", Color(i.pa)); rig.inst("paint_b", Color(i.pb)); Skins.paint(rig.mis, Skins.of(peer, "h")); var g := gun; gun = ""; set_gun(g if g != "" else String(i.w))
 	if tag == null and self is not Player: tag = Label3D.new(); tag.font = load("res://assets/fonts/AlegreyaSans-Bold.ttf"); tag.font_size = 44; tag.pixel_size = 0.0045; tag.outline_size = 12; tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED; tag.position.y = 2.25; tag.modulate = Color("ffe9c0"); tag.text = hname; tag.fixed_size = false; add_child(tag)
 func set_gun(g: String) -> void:
 	if g == gun or not Data.WEAPONS.has(g): return
 	gun = g
 	if gun_n: gun_n.queue_free(); gun_n = null
-	if rig and rig.has("weapon"): gun_n = Models.inst(Data.WEAPONS[g].model); rig.n("weapon").add_child(gun_n)
+	if rig and rig.has("weapon"): gun_n = Models.inst(Data.WEAPONS[g].model); rig.n("weapon").add_child(gun_n); Skins.dress(gun_n, Skins.of(peer, "g", gun))
+## Роспись ступы, раскраска оружия и спутник: меняются на ходу, когда игрок переоделся на Заставе.
+var pet: Pet
+func _reskin() -> void:
+	if gun_n: Skins.dress(gun_n, Skins.of(peer, "g", gun))
+	if stupa: stupa.queue_free(); stupa = null; if mounted: _stupa()
+	var id := Skins.of(peer, "p")
+	if pet and pet.id != id: pet.queue_free(); pet = null
+	if pet == null and id != "" and w and not w.backdrop: pet = Pet.new(); pet.h = self; pet.id = id; w.add_child(pet)
+func _stupa() -> void:
+	var id := Skins.of(peer, "s"); stupa = Models.inst("p_stupa", Models.prop_mat("stupa") if id == "" else null); add_child(stupa); if id != "": Skins.dress(stupa, id)
 
 func pack() -> PackedByteArray:
 	var b := PackedByteArray(); b.resize(28); var p := global_position; b.encode_float(0, p.x); b.encode_float(4, p.y); b.encode_float(8, p.z); b.encode_half(12, velocity.x); b.encode_half(14, velocity.y); b.encode_half(16, velocity.z); b.encode_half(18, fposmod(yaw, TAU)); b.encode_half(20, pitch)
@@ -76,7 +87,7 @@ func unpack(b: PackedByteArray) -> void:
 func set_mount(on: bool) -> void:
 	if on == mounted: return
 	mounted = on
-	if on and stupa == null: stupa = Models.inst("p_stupa", Models.prop_mat("stupa")); add_child(stupa)
+	if on and stupa == null: _stupa()
 	if stupa: stupa.visible = on
 	Vfx.burst("smoke", global_position, Color("b8c8d8"), 0.8); Sfx.at("mount", global_position, -2.0)
 

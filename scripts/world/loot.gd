@@ -1,6 +1,6 @@
 class_name Loot
 extends Node3D
-## Добыча на земле: вылетает из сундука, скачет, ложится и ждёт хозяина. Гроши у каждого свои, остальное общее: кто поднял, того и вещь.
+## Добыча на земле: вылетает из сундука, скачет, ложится и ждёт хозяина. Почти вся она своя у каждого (lid 0); общее только то, что выпало из горшков и что положили друзья.
 var w: World
 var kind := ""                 ## coin, heart, potion, ember, item, weapon, spell
 var id := ""
@@ -78,6 +78,7 @@ func step(dt: float) -> void:
 			var v := Vector2(p.x, p.z).move_toward(_roll, dt * 7.0); global_position = Vector3(v.x, maxf(w.level.height(v.x, v.y), w.level.water_y) + 0.02, v.y); if v.is_equal_approx(_roll): _roll = Vector2.INF
 		if big(): mesh.rotation = Vector3(0.0 if kind != "weapon" else 0.12, mesh.rotation.y + dt * 1.5, 0); mesh.position.y = lerpf(mesh.position.y, 0.95 + sin(age * 2.2) * 0.1, 0.12)
 		elif kind != "coin": mesh.rotation = Vector3(0, mesh.rotation.y + dt * 2.0, 0); mesh.position.y = lerpf(mesh.position.y, 0.4 + sin(age * 2.6) * 0.07, 0.15)
+	if kind == "item" and lid == 0 and rest and age > delay and me.ok() and me.global_position.distance_to(p) < 2.1 and id not in me.st.full(): take(); if used: return # своя вещь сама прыгает в суму
 	if age > delay and me.ok() and not big():
 		var d := me.global_position.distance_to(global_position); var need := kind == "coin" or kind == "ember" or (kind == "heart" and me.st.hp < me.st.max_hp() * 0.92) or (kind == "potion" and me.st.potions < RunState.POTIONS)
 		if need and d < (5.0 if kind != "heart" else 3.4) or auto_home and age > 0.55: _home = true; age = 0.0

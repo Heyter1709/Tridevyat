@@ -29,25 +29,12 @@ static func card(icon: String, name: String, sub: String, text: String, col: Col
 static func main_menu(ui: Ui) -> Control:
 	var c := Control.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var sh := TextureRect.new(); sh.texture = Deco.tex("side"); sh.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; sh.set_anchors_preset(Control.PRESET_LEFT_WIDE); sh.offset_right = 900; sh.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.add_child(sh)
 	var v := Deco.vbox(10); v.set_anchors_preset(Control.PRESET_CENTER_LEFT); v.grow_vertical = Control.GROW_DIRECTION_BOTH; v.offset_left = 96; c.add_child(v); var t := Deco.label("Тридевять", 118, Deco.CREAM, Deco.title()); t.add_theme_constant_override("outline_size", 14); t.add_theme_color_override("font_outline_color", Color(0.04, 0.03, 0.06, 0.7)); v.add_child(t); var sb := Deco.label("Живой Огонь угас. Нечисть перешла Калинов мост.", 24, Deco.GOLD); sb.add_theme_constant_override("outline_size", 9); sb.add_theme_color_override("font_outline_color", Color(0.05, 0.03, 0.08, 0.85)); v.add_child(sb); var st := Deco.strip(480); st.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; v.add_child(st); v.add_child(Deco.gap(12))
-	for q: Array in [["Играть одному", func() -> void: Game.start_solo()], ["Собрать артель", func() -> void: host(ui)], ["Присоединиться", func() -> void: join(ui)], ["Настройки", func() -> void: settings(ui, 0)], ["Выйти", func() -> void: Save.save(); ui.get_tree().quit()]]:
+	for q: Array in [["Играть одному", func() -> void: Game.start_solo()], ["Создать комнату", func() -> void: Lobby.create(ui)], ["Найти комнату", func() -> void: Lobby.browse(ui)], ["Полоса на ступах", func() -> void: strip(ui)], ["Скины и ларцы" + _new_cases(), func() -> void: Wardrobe.cases(ui) if Skins.cases(0) + Skins.cases(1) + Skins.cases(2) > 0 else Wardrobe.open(ui)], ["Настройки", func() -> void: settings(ui, 0)], ["Выйти", func() -> void: Save.save(); ui.get_tree().quit()]]:
 		var b := Deco.btn(q[0], q[1], 340, 26); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b)
 	v.add_child(Deco.gap(14)); var h := Deco.hbox(12); v.add_child(h); h.add_child(Deco.label("Ваше имя", 20, Deco.DIM)); var n := LineEdit.new(); n.text = Save.p.name; n.max_length = 18; n.custom_minimum_size = Vector2(240, 0); n.text_changed.connect(func(s: String) -> void: if s.strip_edges() != "": Save.p.name = s.strip_edges(); Save.save()); h.add_child(n)
 	if int(Save.p.runs) > 0: v.add_child(Deco.label("Походов: %d   Побед: %d   Углей: %d" % [Save.p.runs, Save.p.wins, Save.p.embers], 19, Deco.DIM))
 	return c
-static func host(ui: Ui) -> void:
-	var f := _frame("Собрать артель", 560); var v: VBoxContainer = f[1]; v.add_child(Deco.wrap("До четырёх чуров. Друзья в вашей домашней сети увидят игру сами. Через интернет им нужен ваш адрес и открытый порт UDP.", 20, Deco.DIM, 560, 1)); var h := Deco.hbox(14); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); h.add_child(Deco.label("Порт", 21)); var e := LineEdit.new(); e.text = str(Net.PORT); e.custom_minimum_size.x = 120; h.add_child(e)
-	var cb := CheckButton.new(); cb.text = "  Попросить роутер открыть порт (UPnP)"; v.add_child(_center(cb)); var er := Deco.label("", 19, Color("ff8a6a"), null, 1); v.add_child(er)
-	var hb := Deco.hbox(12); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb); hb.add_child(Deco.btn("Открыть Заставу", func() -> void: er.text = Game.start_host(clampi(int(e.text), 1024, 65535), cb.button_pressed), 240)); hb.add_child(Deco.btn("Назад", ui.close, 140)); ui.open(f[0], "host")
-static func join(ui: Ui) -> void:
-	Net.scan(true); var f := _frame("Присоединиться", 620); var v: VBoxContainer = f[1]; v.add_child(Deco.label("Игры рядом", 22, Deco.GOLD, Deco.bold())); var l := Deco.vbox(6); l.custom_minimum_size.y = 120; v.add_child(l); var seen := [""]
-	var tm := Timer.new(); tm.wait_time = 0.5; tm.autostart = true; v.add_child(tm); var er := Deco.label("", 19, Deco.GOLD, null, 1); var go := func(ip: String, p: int) -> void:
-		er.text = "Стучимся к %s…" % ip; Save.p.last_ip = ip; Save.save(); if Net.join(ip, p) != OK: er.text = "Адрес не подходит"
-	var fill := func() -> void:
-		var k := JSON.stringify(Net.lan.values().map(func(g: Dictionary) -> Array: return [g.ip, g.port, g.count, g.run, g.name])); if k == seen[0]: return
-		seen[0] = k; for x in l.get_children(): x.queue_free()
-		if Net.lan.is_empty(): l.add_child(Deco.label("Пока никого. Ищем…", 20, Deco.DIM))
-		for g: Dictionary in Net.lan.values(): var b := Deco.btn("%s · %d из 4 · %s%s" % [g.name, g.count, g.ip, "  (в походе: войдёте на следующей земле)" if g.run else ("  (другая версия)" if g.v != Net.PROTO else "")], func() -> void: go.call(g.ip, g.port), 600, 20); b.disabled = g.v != Net.PROTO or int(g.count) >= 4; l.add_child(b)
-	tm.timeout.connect(fill); fill.call(); v.add_child(Deco.label("По адресу", 22, Deco.GOLD, Deco.bold())); var h := Deco.hbox(10); v.add_child(h); var e := LineEdit.new(); e.text = Save.p.last_ip; e.placeholder_text = "192.168.0.10"; e.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(e); var pe := LineEdit.new(); pe.text = str(Net.PORT); pe.custom_minimum_size.x = 110; h.add_child(pe); h.add_child(Deco.btn("Войти", func() -> void: go.call(e.text.strip_edges(), clampi(int(pe.text), 1024, 65535)), 130)); v.add_child(er); v.add_child(_center(Deco.btn("Назад", func() -> void: Net.scan(false); ui.close(), 160))); ui.open(f[0], "join")
+static func _new_cases() -> String: var n := Skins.cases(0) + Skins.cases(1) + Skins.cases(2); return " · %d" % n if n > 0 else ""
 
 # ---------- Настройки ----------
 static func settings(ui: Ui, tab: int) -> void:
@@ -89,11 +76,15 @@ static func _talk_rows(ui: Ui, s: Dictionary, row: Callable, slide: Callable, pc
 static func pause(ui: Ui) -> void:
 	var f := _frame("Передышка", 360); var v: VBoxContainer = f[1]; v.add_child(Deco.btn("Продолжить", ui.close, 360)); v.add_child(Deco.btn("Как играть", func() -> void: help(ui), 360)); v.add_child(Deco.btn("Настройки", func() -> void: settings(ui, 0), 360))
 	if Game.state == "stage" and Net.is_host(): v.add_child(Deco.btn("Бросить поход (угли на треть меньше)", func() -> void: ui.close(); Game.finish("lose"), 360))
+	if Game.world and Game.world.park:
+		v.add_child(Deco.btn("Полосу сначала", func() -> void: ui.close(); Game.world.park.back(Game.world.me, true), 360))
+		if Net.is_host(): v.add_child(Deco.btn("Другая полоса", func() -> void: strip(ui), 360)); v.add_child(Deco.btn("На Заставу", func() -> void: ui.close(); Net.req("to_hub"), 360))
+	if Net.online(): v.add_child(Deco.btn("Комната: %d из %d" % [Net.count(), int(Net.room.get("max", 4))], func() -> void: Lobby.window(ui), 360))
 	v.add_child(Deco.btn("Выйти в меню", func() -> void: ui.close(); Game.to_menu(), 360)); ui.open(f[0], "pause")
 static func help(ui: Ui) -> void:
 	var f := _frame("Как играть", 860); var v: VBoxContainer = f[1]; var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 34); g.add_theme_constant_override("v_separation", 6); v.add_child(g); var K := func(a: String) -> String: return Controls.label(a)
-	for q: Array in [["Ходить", "W A S D" if not Controls.pad else "Левый стик"], ["Стрелять / прицел", "%s / %s" % [K.call("fire"), K.call("aim")]], ["Рывок (спасает от удара)", K.call("dash")], ["Прыжок", K.call("jump")], ["Заговоры", "%s и %s" % [K.call("spell1"), K.call("spell2")]], ["Умение героя", K.call("ability")], ["Действие, поднять друга", K.call("use")], ["Летучая ступа", K.call("mount")], ["Зелье", K.call("potion")], ["Выбрать дар", K.call("gift")], ["Сводка похода", K.call("info")], ["Метка для артели", K.call("ping")], ["Говорить голосом (держать)", K.call("voice")], ["Колесо эмоций (держать)", K.call("emote")]]: g.add_child(Deco.label(q[0], 20)); g.add_child(Deco.label(q[1], 20, Deco.GOLD, Deco.bold()))
-	v.add_child(Deco.wrap("Поход идёт через пять царств: восемь вылазок, пять вожаков и тихие перекрёстки. Нечисть стоит у своих мест и выходит, когда вы берётесь за дело. Зажгите сторожевой огонь, сделайте дело и удержите Врата. Лихо растёт с каждой минутой. Гроши падают с нечисти, обереги лежат только в сундуках и за дела. Находки общие: кто поднял, того и вещь. Угли остаются навсегда: на них куются оружие и заговоры на Заставе, а опыт растит древо героя.", 20, Deco.CREAM, 860)); v.add_child(Deco.wrap("Стихии складываются: гниль и огонь дают вспышку, мороз и гроза раскалывают, огонь и мороз ошпаривают паром, гроза и гниль разносят заразу.", 20, Deco.DIM, 860)); v.add_child(_center(Deco.btn("Понятно", ui.close, 200))); ui.open(f[0], "help")
+	for q: Array in [["Ходить", "W A S D" if not Controls.pad else "Левый стик"], ["Стрелять / прицел", "%s / %s" % [K.call("fire"), K.call("aim")]], ["Рывок (спасает от удара)", K.call("dash")], ["Прыжок", K.call("jump")], ["Заговоры", "%s и %s" % [K.call("spell1"), K.call("spell2")]], ["Умение героя", K.call("ability")], ["Действие, поднять друга", K.call("use")], ["Летучая ступа", K.call("mount")], ["Зелье", K.call("potion")], ["Выбрать дар", K.call("gift")], ["Сводка похода", K.call("info")], ["Карта земли (колесо: ближе)", K.call("map")], ["Метка для артели", K.call("ping")], ["Говорить голосом (держать)", K.call("voice")], ["Колесо эмоций (держать)", K.call("emote")]]: g.add_child(Deco.label(q[0], 20)); g.add_child(Deco.label(q[1], 20, Deco.GOLD, Deco.bold()))
+	v.add_child(Deco.wrap("Поход идёт через пять царств: восемь вылазок, пять вожаков и тихие перекрёстки. Нечисть стоит у своих мест и выходит, когда вы берётесь за дело. Зажгите сторожевой огонь, сделайте дело и удержите Врата. Лихо растёт с каждой минутой. Гроши падают с нечисти, обереги лежат в сундуках и достаются за дела. Сундук открывает один, а своя вещь падает каждому. Пока кто-то выбирает, игра стоит у всех. Угли остаются навсегда: на них куются оружие и заговоры на Заставе, а опыт растит древо героя.", 20, Deco.CREAM, 860)); v.add_child(Deco.wrap("Стихии складываются: гниль и огонь дают вспышку, мороз и гроза раскалывают, огонь и мороз ошпаривают паром, гроза и гниль разносят заразу.", 20, Deco.DIM, 860)); v.add_child(_center(Deco.btn("Понятно", ui.close, 200))); ui.open(f[0], "help")
 
 # ---------- Выборы в походе ----------
 static func _row(cs: Array) -> HBoxContainer:
@@ -255,13 +246,14 @@ static func results(ui: Ui, r: Dictionary) -> void:
 		var b := Deco.vbox(6); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; two.add_child(b)
 		for q: Array in rows: var h := Deco.hbox(8); var a := Deco.label(q[0], 20); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; h.add_child(a); h.add_child(Deco.label(str(q[1]), 20, c, Deco.bold())); b.add_child(h)
 	col.call([["Поход", Data.MODES[mode].name], ["Время", "%d:%02d" % [tm / 60, tm % 60]], ["Убито вами", st.kills], ["Нанесено урона", roundi(st.damage)], ["Поднято друзей", st.revives], ["Ступень", st.level]], Deco.GOLD); col.call(r.rows + ([["Множитель", "×%.2f" % r.mult]] if absf(float(r.mult) - 1.0) > 0.01 else []), Color("ff9a4a"))
-	v.add_child(Deco.label("Угли: +%d" % r.embers, 38, Color("ff9a4a"), Deco.heavy(), 1)); var g := GridContainer.new(); g.columns = 11; g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(Deco.label("Угли: +%d" % r.embers, 38, Color("ff9a4a"), Deco.heavy(), 1)); if int(r.get("case", -1)) >= 0: v.add_child(Deco.label("Награда: %s" % Skins.CASES[int(r.case)].name, 25, Skins.CASES[int(r.case)].col, Deco.bold(), 1))
+	var g := GridContainer.new(); g.columns = 11; g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	for id: String in st.items: g.add_child(_chip("it_" + id, int(st.items[id]), Data.RARITY_COL[int(Data.ITEMS[id].r)], "%s\n%s" % [Data.ITEMS[id].name, Data.item_text(id, st.items[id])]))
 	v.add_child(g)
-	var solo: bool = Net.count() < 2; var note := Deco.label("", 20, Deco.DIM, null, 1); var go: Button
-	go = Deco.btn("На Заставу", func() -> void:
+	var solo: bool = Net.count() < 2; var note := Deco.label("", 20, Deco.DIM, null, 1); var go := Deco.btn("На Заставу", func() -> void: pass, 260, 25)
+	go.pressed.connect(func() -> void:
 		if solo: ui.close(); Net.req("to_hub"); return
-		go.disabled = true; go.text = "Ждём остальных"; Net.req("home_ready"), 260, 25)
+		go.disabled = true; go.text = "Ждём остальных"; Net.req("home_ready"))
 	v.add_child(_center(go))
 	if not solo:
 		v.add_child(note); var tick := Timer.new(); tick.wait_time = 0.25; tick.autostart = true; note.add_child(tick)
@@ -271,7 +263,8 @@ static func results(ui: Ui, r: Dictionary) -> void:
 # ---------- Застава ----------
 static func _embers(v: VBoxContainer) -> void: v.add_child(Deco.label("Угли: %d" % int(Save.p.embers), 26, Color("ff9a4a"), Deco.heavy(), 1))
 static func _renew() -> void: # на Заставе чур пересобирается сразу
-	Save.save(); if Game.state == "hub": Net.send_info(); Game.me = RunState.new(); Game.me.setup(Save.p.cls); if Game.world and Game.world.me: Game.world.me.st = Game.me; Game.world.me.equip()
+	Save.save(); if Game.state == "lobby": Net.send_info()
+	if Game.state == "hub": Net.send_info(); Game.me = RunState.new(); Game.me.setup(Save.p.cls); if Game.world and Game.world.me: Game.world.me.st = Game.me; Game.world.me.equip()
 static func tree(ui: Ui) -> void:
 	var cls: String = Save.p.cls if Game.me == null else Game.me.cls; var S := Drevo.state(cls); var c: Dictionary = Data.CLASSES[cls]; var f := _frame(""); var v: VBoxContainer = f[1]; var lv := int(S.lvl); var hd := Deco.hbox(18); v.add_child(hd)
 	var pic := TextureRect.new(); pic.texture = Deco.icon("hero_" + cls); pic.custom_minimum_size = Vector2(84, 84); pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; hd.add_child(pic)
@@ -344,7 +337,7 @@ static func fox(ui: Ui, look: String = "") -> void:
 					Save.p.paints.append(i)
 				var np := [int(pq[0]), int(pq[1])]; np[part] = i; Save.p.paint[Save.p.cls] = np; Sfx.play("ui_click"); _renew(); fox(ui)); h.add_child(b)
 		v.add_child(h)
-	v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); ui.open(f[0], "fox")
+	var fb := Deco.hbox(12); fb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(fb); fb.add_child(Deco.btn("Скины", func() -> void: Wardrobe._from_fox = true; Wardrobe.open(ui), 220)); fb.add_child(Deco.btn("Ларцы" + _new_cases(), func() -> void: Wardrobe._from_fox = true; Wardrobe.cases(ui), 220)); fb.add_child(Deco.btn("Закрыть", ui.close, 180)); ui.open(f[0], "fox")
 ## Новый герой приходит со своим оружием и заговором.
 static func _take_hero(ui: Ui, id: String) -> void:
 	var c: Dictionary = Data.CLASSES[id]
@@ -354,6 +347,17 @@ static func _take_hero(ui: Ui, id: String) -> void:
 		if c.weapon not in Save.p.weapons: Save.p.weapons.append(c.weapon)
 		if c.spell not in Save.p.spells: Save.p.spells.append(c.spell)
 	Save.p.cls = id; _renew(); Voice.sample(id); fox(ui)
+## Полосы: лучшие времена, медали и вход.
+static func strip(ui: Ui) -> void:
+	var f := _frame("Полоса на ступах", 1180); var v: VBoxContainer = f[1]; v.add_child(Deco.wrap("Паркур над пропастью на время. Ступа здесь у всех одинаковая: древо и обереги не помогают, решает рука. Новая медаль даёт ларец со скином, золото даёт Расписной.", 20, Deco.DIM, 1000, 1)); var cs := []; var host := Game.state == "menu" or Net.is_host()
+	for k: String in Park.KEYS:
+		var q := Park.info(k); var b := Park.saved(k); var m := int(b.get("m", 0)); var go := func() -> void:
+			ui.close()
+			if Game.state == "menu": Net.solo()
+			Net.req("park", [k])
+		var cd := card(q.icon, q.name, "лучшее: " + Park.clock(float(b.t)) if float(b.get("t", 0.0)) > 0.0 else "ещё не пройдена", q.text, Park.MCOL[m] if m > 0 else Deco.CREAM, go, Vector2(270, 390), Park.MEDAL[m] if m > 0 else "без медали"); cd.disabled = not host; cs.append(cd)
+	v.add_child(_row(cs)); if not host: v.add_child(Deco.label("Полосу выбирает хозяин комнаты.", 20, Deco.DIM, null, 1))
+	v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); ui.open(f[0], "strip")
 static func board(ui: Ui) -> void:
 	var f := _frame("Доска походов", 1180); var v: VBoxContainer = f[1]; var hm := int(Save.p.heat_max); var sel := [clampi(int(Save.p.get("heat", 0)), 0, hm)]; var cur := String(Save.p.get("mode", "path")); var cs := []
 	for id: String in Data.MODES:
@@ -368,6 +372,7 @@ static func board(ui: Ui) -> void:
 	if hm == 0: v.add_child(Deco.label("Новые ступени откроет победа над Кощеем в полном походе.", 18, Deco.DIM, null, 1))
 	if Net.count() > 1: v.add_child(Deco.label("В артели: %s. Врагов больше, они крепче, а углей на %d%% больше." % [", ".join(Net.players.values().map(func(p: Dictionary) -> String: return p.name)), 10 * (Net.count() - 1)], 20, Color("8fe0ff"), null, 1))
 	var hb := Deco.hbox(12); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb)
-	if Net.is_host(): hb.add_child(Deco.btn("Выступаем!", func() -> void: ui.close(); Net.req("start_run", [sel[0], cur]), 260, 26))
+	if Game.state == "lobby": hb.add_child(Deco.btn("Готово", func() -> void: Net.room.heat = sel[0]; Net.set_room("mode", cur); ui.close(), 260, 26))
+	elif Net.is_host(): hb.add_child(Deco.btn("Выступаем!", func() -> void: ui.close(); Net.req("start_run", [sel[0], cur]), 260, 26))
 	else: hb.add_child(Deco.label("Поход начинает хозяин игры.", 20, Deco.DIM))
 	hb.add_child(Deco.btn("Позже", ui.close, 150)); ui.open(f[0], "board")

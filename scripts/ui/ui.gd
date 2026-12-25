@@ -19,7 +19,7 @@ var _votes := {}
 var _vote_lab: Array = []
 var _cards: VBoxContainer
 var _ban_t := 0.0
-const TIPS := ["Гниль и огонь дают вспышку. Мороз и гроза раскалывают врага.", "Вихорь впитывает стихию: пустите в него огненного петуха.", "Рывок на миг делает вас неуязвимым.", "Через волну по земле надо перепрыгнуть.", "Щит рудокопа держит лоб. Зайдите сбоку, оглушите или бейте в голову.", "Проклятый сундук даёт вещь не хуже доброй, но вокруг встанет нечисть.", "Каждый третий заговор Полыни бьёт на треть сильнее.", "Стрельба со ступы невозможна: чур спрыгнет сам и начнёт стрелять.", "Павшего друга поднимают три секунды. Рядом безопаснее под оберегом «Чур меня!».", "Избушка открывает дверь: это её слабое место.", "Горынычу можно сбить голову. Пока она повисла, змей лежит.", "Угли остаются с вами и после гибели: на них куются оружие, заговоры и новые герои.", "Опыт героя не пропадает. Вложите очки в древо, а разонравится расклад: верните их бесплатно.", "У каждого героя три лада древа. Один под вожаков, другой под толпу.", "В тихом месте Чура нечисть не тронет, а лихо стоит, пока внутри вся артель.", "У каждого оружия свой предел: дальше него пуля гаснет. Если прицел потускнел, подойдите ближе.", "Лихо растёт со временем. Долгие сборы дают больше добычи, но и нечисть злее.", "Усилиться на земле можно самое большее в одном месте: у лавки, наковальни, алтаря или иной святыни. А бывает, что и негде."]
+const TIPS := ["Гниль и огонь дают вспышку. Мороз и гроза раскалывают врага.", "Вихорь впитывает стихию: пустите в него огненного петуха.", "Рывок на миг делает вас неуязвимым.", "Через волну по земле надо перепрыгнуть.", "Щит рудокопа держит лоб. Зайдите сбоку, оглушите или бейте в голову.", "Проклятый сундук даёт вещь не хуже доброй, но вокруг встанет нечисть.", "Каждый третий заговор Полыни бьёт на треть сильнее.", "Стрельба со ступы невозможна: чур спрыгнет сам и начнёт стрелять.", "Павшего друга поднимают три секунды. Рядом безопаснее под оберегом «Чур меня!».", "Избушка открывает дверь: это её слабое место.", "Горынычу можно сбить голову. Пока она повисла, змей лежит.", "Угли остаются с вами и после гибели: на них куются оружие, заговоры и новые герои.", "Опыт героя не пропадает. Вложите очки в древо, а разонравится расклад: верните их бесплатно.", "У каждого героя три лада древа. Один под вожаков, другой под толпу.", "В тихом месте Чура нечисть не тронет, а лихо стоит, пока внутри вся артель.", "У каждого оружия свой предел: дальше него пуля гаснет. Если прицел потускнел, подойдите ближе.", "Лихо растёт со временем. Долгие сборы дают больше добычи, но и нечисть злее.", "Усилиться на земле можно самое большее в одном месте: у лавки, наковальни, алтаря или иной святыни. А бывает, что и негде.", "Сундук открывает один, а своя вещь падает каждому в артели.", "Перебейте стражу у мест: грошей хватит на все сундуки земли.", "На карте колесо мыши приближает. Закрытые сундуки там отмечены, если вы их уже видели.", "Ларцы со скинами дают за походы, вожаков и медали на Полосе.", "Полоса на ступах: держите прыжок, чтобы парить, а рывок оставьте на самый край.", "Друзьям нужен только код комнаты: нажмите на него в лобби, и он скопируется."]
 
 func _ready() -> void:
 	layer = 10; process_mode = Node.PROCESS_MODE_ALWAYS; root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.theme = Deco.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); hud = Hud.new(); root.add_child(hud); wheel = Wheel.new(); root.add_child(wheel)
@@ -37,14 +37,41 @@ func _process(dt: float) -> void:
 		var mm := Input.MOUSE_MODE_CAPTURED if play and not Controls.pad else (Input.MOUSE_MODE_HIDDEN if Controls.pad else Input.MOUSE_MODE_VISIBLE)
 		if play: mm = Input.MOUSE_MODE_CAPTURED
 		if Input.mouse_mode != mm: Input.mouse_mode = mm
-	var pz: bool = Net.mode == "solo" and win != null and win_kind not in ["results"] and Game.state in ["stage", "hub"]
+	var pz: bool = Net.mode == "solo" and win != null and win_kind not in ["results"] and Game.state in ["stage", "hub"] or Net.online() and Game.frozen()
 	if get_tree().paused != pz: get_tree().paused = pz
 	if win == null and queue.size() > 0 and Game.state in ["stage", "hub"] and loading == null: (queue.pop_front() as Callable).call()
+	_hold_tick()
 	if ban:
 		_ban_t -= dt; ban.modulate.a = clampf(minf(_ban_t * 1.6, (3.6 - _ban_t) * 3.0), 0.0, 1.0)
 		if _ban_t <= 0.0: ban.queue_free(); ban = null
 	if _bar: _bar.value = lerpf(_bar.value, _prog, 0.2)
 var _prog := 0.0
+## Окна выбора останавливают игру всей артели.
+const HOLDERS := {"gift": "выбирает дар", "choice": "выбирает награду", "vote": "выбирает тропу", "shop": "торгуется", "tree": "у древа умений"}
+var _win_n := 0
+var _told_hold := ""
+var _veil: Control
+var _veil_l: Label
+var _veil_s: Label
+func _hold_tick() -> void:
+	if not Net.online():
+		_told_hold = ""; if _veil: _veil.visible = false
+		return
+	var k := "%s#%d" % [win_kind, _win_n] if Game.state == "stage" and win != null and HOLDERS.has(win_kind) else ""
+	if k != _told_hold: _told_hold = k; Net.req("hold", [k.get_slice("#", 0)])
+	var on: bool = Game.frozen() and win == null
+	if not on:
+		if _veil: _veil.visible = false
+		return
+	if _veil == null:
+		_veil = ColorRect.new(); (_veil as ColorRect).color = Color(0.02, 0.03, 0.06, 0.42); _veil.set_anchors_preset(Control.PRESET_FULL_RECT); _veil.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(_veil); root.move_child(_veil, hud.get_index() + 1)
+		var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); cc.mouse_filter = Control.MOUSE_FILTER_IGNORE; _veil.add_child(cc); var v := Deco.vbox(6); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; cc.add_child(v)
+		_veil_l = Deco.label("", 46, Deco.CREAM, Deco.title(), 1); _veil_s = Deco.label("", 24, Deco.GOLD, Deco.bold(), 1)
+		for l: Label in [_veil_l, _veil_s]: l.add_theme_constant_override("outline_size", 10); l.add_theme_color_override("font_outline_color", Color(0.03, 0.04, 0.07, 0.85)); v.add_child(l)
+	_veil.visible = true
+	if Game.held.is_empty(): _veil_l.text = "Продолжаем"; _veil_s.text = "Приготовьтесь"; return
+	var who := []; for id: int in Game.held: if Net.players.has(id): who.append("%s %s" % [Net.players[id].name, HOLDERS.get(Game.held[id], "выбирает")])
+	_veil_l.text = "Общая пауза"; _veil_s.text = "%s%s%s" % ["\n".join(who), "\nЕщё %d с" % ceili(Game.hold_left) if Game.hold_left < 100.0 else "", "\n%s: выбрать и свой дар" % Controls.label("gift") if Game.me and Game.me.gifts > 0 else ""]
 
 func _input(e: InputEvent) -> void:
 	if _bind_btn != null: _capture(e); return
@@ -68,7 +95,7 @@ func _input(e: InputEvent) -> void:
 
 # ---------- Окна ----------
 func open(c: Control, kind: String, dim: float = 0.62) -> void:
-	close(); win = Control.new(); win.set_anchors_preset(Control.PRESET_FULL_RECT); win_kind = kind; var bg := ColorRect.new(); bg.color = Color(0.02, 0.03, 0.06, dim); bg.set_anchors_preset(Control.PRESET_FULL_RECT); win.add_child(bg); var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); win.add_child(cc); cc.add_child(c); root.add_child(win); win.modulate.a = 0.0; create_tween().tween_property(win, "modulate:a", 1.0, 0.14); focus_first(c); Sfx.play("ui_open", -8.0)
+	close(); _win_n += 1; win = Control.new(); win.set_anchors_preset(Control.PRESET_FULL_RECT); win_kind = kind; var bg := ColorRect.new(); bg.color = Color(0.02, 0.03, 0.06, dim); bg.set_anchors_preset(Control.PRESET_FULL_RECT); win.add_child(bg); var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); win.add_child(cc); cc.add_child(c); root.add_child(win); win.modulate.a = 0.0; create_tween().tween_property(win, "modulate:a", 1.0, 0.14); focus_first(c); Sfx.play("ui_open", -8.0)
 func close() -> void:
 	if win: win.queue_free(); win = null; win_kind = ""; _vote_lab = []
 	if menu: focus_first(menu)
@@ -86,6 +113,11 @@ func open_panel(k: String) -> void:
 		"forge": Panels.forge(self)
 		"yaga": Panels.yaga(self)
 		"fox": Panels.fox(self)
+		"strip": Panels.strip(self)
+		"cases":
+			Wardrobe._from_fox = false
+			if Skins.cases(0) + Skins.cases(1) + Skins.cases(2) > 0: Wardrobe.cases(self)
+			else: Wardrobe.open(self)
 		"board": Panels.board(self)
 		"bayun": Panels.help(self)
 
@@ -93,13 +125,18 @@ func open_panel(k: String) -> void:
 func show_menu(msg: String = "") -> void:
 	close(); hide_loading(); queue.clear(); hud.reset(); if menu: menu.queue_free()
 	menu = Panels.main_menu(self); root.add_child(menu); Sfx.theme("hub"); Sfx.place("hub"); Sfx.heat = 0.0; if msg != "": notice(msg)
+func show_lobby() -> void:
+	close(); hide_loading(); if menu is Lobby: (menu as Lobby).refresh(); return
+	if menu: menu.queue_free()
+	menu = Lobby.make(self); root.add_child(menu); root.move_child(menu, hud.get_index() + 1)
 func hide_menu() -> void: if menu: menu.queue_free(); menu = null
 func notice(msg: String) -> void:
 	var p := PanelContainer.new(); var v := Deco.vbox(18); p.add_child(v); v.add_child(Deco.wrap(msg, 23, Deco.CREAM, 520, 1)); var b := Deco.btn("Понятно", close, 200); b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(b); open(p, "notice")
 func show_loading(d: Dictionary) -> void:
 	close(); hide_menu(); hide_loading(); hud.reset(); queue.clear(); _prog = 0.0; loading = ColorRect.new(); (loading as ColorRect).color = Color("0a0d17"); loading.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(loading); var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); loading.add_child(cc); var v := Deco.vbox(14); v.alignment = BoxContainer.ALIGNMENT_CENTER; cc.add_child(v)
 	var b: Dictionary = Data.BIOMES[d.biome]; v.add_child(Deco.label(b.name, 78, Deco.CREAM, Deco.title(), 1)); v.add_child(Deco.label(b.sub if d.kind != "boss" else ", ".join((d.get("bosses", [b.boss]) as Array).map(func(k: String) -> String: return Data.BOSSES[k].name)), 25, Deco.GOLD, null, 1)); var st := Deco.strip(480); st.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(st)
-	if d.kind != "hub": v.add_child(Deco.label("%s · %s" % [Data.OBJECTIVES[d.objective].name, Data.OBJECTIVES[d.objective].text], 22, Deco.CREAM, null, 1))
+	if d.kind == "park": var pk := Park.info(d.course, d.day); v.add_child(Deco.label(pk.name, 34, Deco.CREAM, Deco.bold(), 1)); v.add_child(Deco.wrap(pk.text, 21, Deco.DIM, 700, 1))
+	elif d.kind != "hub": v.add_child(Deco.label("%s · %s" % [Data.OBJECTIVES[d.objective].name, Data.OBJECTIVES[d.objective].text], 22, Deco.CREAM, null, 1))
 	_bar = ProgressBar.new(); _bar.show_percentage = false; _bar.max_value = 1.0; _bar.step = 0.001; _bar.custom_minimum_size = Vector2(480, 10); _bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var f := StyleBoxFlat.new(); f.bg_color = Color("c8502f"); var g := StyleBoxFlat.new(); g.bg_color = Color("1c2233"); _bar.add_theme_stylebox_override("fill", f); _bar.add_theme_stylebox_override("background", g); v.add_child(_bar); v.add_child(Deco.gap(16)); var tip := Deco.wrap(TIPS[randi() % TIPS.size()], 20, Deco.DIM, 640, 1); v.add_child(tip)
 ## Ждём хозяина игры: связь прервалась или артель ещё в прошлой земле.
 func show_wait(a: String, b: String) -> void:
