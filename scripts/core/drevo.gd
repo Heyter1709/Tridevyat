@@ -4,31 +4,31 @@ extends RefCounted
 ## Очки даёт рост героя. Вложенное можно вернуть в любом безопасном месте.
 const CAP := 60                ## последняя ступень героя
 const EXTRA := 10              ## столько очков можно докупить за угли
-static func need(lvl: int) -> int: return 500 + 160 * lvl
+static func need(lvl: int) -> int: return 650 + 210 * lvl
 static func extra_cost(n: int) -> int: return 60 + 40 * n
 
 # свойство: [прибавка за очко, имя, значок]
 const STEP := {
-	"dmg": [0.015, "Сила удара", "whetstone"], "rate": [0.015, "Скорый огонь", "flint"], "reload": [0.03, "Скорый взвод", "pouch"], "mag": [0.035, "Подсумок", "pouch"], "crit": [0.0125, "Меткость", "eagle"], "crit_dmg": [0.05, "Лютость", "fang"],
-	"head": [0.04, "Бить в голову", "poppy"], "boss": [0.03, "Гроза вожаков", "tooth"], "elite": [0.035, "Гроза лихих", "nail"], "melee": [0.035, "Рубака", "axe"], "area": [0.025, "Широкий размах", "ring"], "near": [0.025, "Вплотную", "hedgehog"], "far": [0.025, "Издалека", "eagle"], "move": [0.02, "На ходу", "boots"],
-	"max_hp": [4.0, "Крепость", "belt"], "armor": [2.0, "Дублёная кожа", "chainmail"], "regen": [0.175, "Живица", "onion"], "barrier": [3.5, "Заслон", "mirror"], "revive": [0.075, "Братский долг", "matryoshka"], "healx": [0.035, "Впрок", "honey"], "steal": [0.001, "Кровопийца", "fang"], "speed": [0.0075, "Лёгкие ноги", "lapti"],
-	"spell": [0.025, "Крепкое слово", "book"], "cdr": [0.02, "Быстрое слово", "hourglass"], "elem": [0.03, "Стихийник", "sun"], "fire": [0.01, "Искра", "flint"], "frost": [0.01, "Стужа", "icicle"], "storm": [0.01, "Разряд", "thunderstone"], "rot": [0.01, "Гниль", "toadstool"], "abil": [0.04, "Дар крови", "wolfpaw"], "acd": [0.025, "Скорый дар", "hourglass"],
-	"luck": [0.125, "Везение", "horseshoe"], "gold": [0.025, "Лёгкая рука", "abacus"], "xp": [0.02, "Ученик", "owl"], "embers": [0.03, "Жар рода", "firebird"], "shop": [0.02, "Торговая хватка", "abacus"],
+	"dmg": [0.007, "Сила удара", "whetstone"], "rate": [0.006, "Скорый огонь", "flint"], "reload": [0.015, "Скорый взвод", "pouch"], "mag": [0.02, "Подсумок", "pouch"], "crit": [0.005, "Меткость", "eagle"], "crit_dmg": [0.02, "Лютость", "fang"],
+	"head": [0.017, "Бить в голову", "poppy"], "boss": [0.014, "Гроза вожаков", "tooth"], "elite": [0.016, "Гроза лихих", "nail"], "melee": [0.01, "Рубака", "axe"], "area": [0.012, "Широкий размах", "ring"], "near": [0.01, "Вплотную", "hedgehog"], "far": [0.01, "Издалека", "eagle"], "move": [0.008, "На ходу", "boots"],
+	"max_hp": [2.5, "Крепость", "belt"], "armor": [1.2, "Дублёная кожа", "chainmail"], "regen": [0.1, "Живица", "onion"], "barrier": [2.0, "Заслон", "mirror"], "revive": [0.05, "Братский долг", "matryoshka"], "healx": [0.02, "Впрок", "honey"], "steal": [0.001, "Кровопийца", "fang"], "speed": [0.005, "Лёгкие ноги", "lapti"],
+	"spell": [0.011, "Крепкое слово", "book"], "cdr": [0.01, "Быстрое слово", "hourglass"], "elem": [0.012, "Стихийник", "sun"], "fire": [0.005, "Искра", "flint"], "frost": [0.005, "Стужа", "icicle"], "storm": [0.005, "Разряд", "thunderstone"], "rot": [0.005, "Гниль", "toadstool"], "abil": [0.012, "Дар крови", "wolfpaw"], "acd": [0.01, "Скорый дар", "hourglass"],
+	"luck": [0.08, "Везение", "horseshoe"], "gold": [0.015, "Лёгкая рука", "abacus"], "xp": [0.015, "Ученик", "owl"], "embers": [0.02, "Жар рода", "firebird"], "shop": [0.012, "Торговая хватка", "abacus"],
 }
 # умения сверх родного: имя, что делает, перезарядка, значок
 const ABIL := {
 	"smith_2": ["Походный горн", "Горн раскалён 7 с: вокруг вас горит всё, что подойдёт на 6 шагов.", 20.0, "it_flint"], "smith_3": ["Раскол земли", "Молотом о землю: вперёд бегут пять разломов, 130 урона каждый, врагов подбрасывает.", 13.0, "it_axe"],
 	"witch_2": ["Кипучее слово", "Заговоры готовы сразу, а 8 с после зреют вдвое быстрее.", 26.0, "it_fang"], "witch_3": ["Ведьмин круг", "Кольцо из шести гиблых кочек: всё внутри гниёт 7 с.", 19.0, "it_toadstool"],
-	"ranger_2": ["Ливень стрел", "Туча стрел на 4 с накрывает место, куда вы смотрите.", 17.0, "it_nail"], "ranger_3": ["Соколиная стая", "Семь соколов сами находят врагов: по 75 урона.", 16.0, "it_eagle"],
+	"ranger_2": ["Ливень стрел", "Туча стрел на 4 с накрывает место, куда вы смотрите.", 17.0, "it_nail"], "ranger_3": ["Соколиная стая", "Семь соколов сами находят врагов: по 45 урона.", 16.0, "it_eagle"],
 	"jester_2": ["Отвод глаз", "Вместо вас остаётся обманка, а вы 4 с неуязвимы и бежите быстрее.", 20.0, "it_cap"], "jester_3": ["Колесо доли", "Что выпадет: гром, пламя, лёд, гроши, лекарство или всё разом.", 14.0, "p_coin"],
-	"bogatyr_2": ["Таран", "Рывок щитом на 16 шагов: 150 урона и оглушение всем на пути.", 14.0, "it_belt"], "bogatyr_3": ["Богатырский клич", "Артель рядом 9 с бьёт на 35% сильнее, а вы получаете заслон.", 24.0, "it_whistle"],
-	"pushkar_2": ["Пороховая бочка", "Бросаете бочку. Через полторы секунды 230 урона на 8 шагов вокруг.", 15.0, "it_thunderstone"], "pushkar_3": ["Огневой вал", "Двенадцать ядер падают туда, куда вы смотрите.", 20.0, "it_sun"],
+	"bogatyr_2": ["Таран", "Рывок щитом на 16 шагов: 150 урона и оглушение всем на пути.", 14.0, "it_belt"], "bogatyr_3": ["Богатырский клич", "Артель рядом 9 с бьёт на 20% сильнее, а вы получаете заслон.", 24.0, "it_whistle"],
+	"pushkar_2": ["Пороховая бочка", "Бросаете бочку. Через полторы секунды 170 урона на 8 шагов вокруг.", 15.0, "it_thunderstone"], "pushkar_3": ["Огневой вал", "Двенадцать ядер падают туда, куда вы смотрите.", 20.0, "it_sun"],
 	"guslar_2": ["Плясовая", "Враги вокруг пляшут 4 с и ничего не могут. Вожаков не берёт.", 23.0, "it_bell"], "guslar_3": ["Плач", "7 с молнии бьют всех врагов в 10 шагах.", 21.0, "it_echo"],
 	"moroz_2": ["Метель", "8 с метель идёт за вами: студит и ранит всех в 8 шагах.", 21.0, "it_icicle"], "moroz_3": ["Ледяные копья", "Девять копий веером: по 85 урона, насквозь.", 12.0, "it_frostring"],
 	"polyanica_2": ["Стая клинков", "Пять сабель летят веером и возвращаются: 55 урона каждая.", 15.0, "w_shashka"], "polyanica_3": ["Наскок", "Прыжок к цели до 18 шагов: 130 урона и оглушение вокруг.", 14.0, "it_boots"],
 	"medovar_2": ["Пенный вал", "Волна пены катится вперёд: 110 урона, сбивает с ног и вяжет.", 16.0, "it_kvas"], "medovar_3": ["Хмельной дух", "5 с враги в 9 шагах шатаются: бьют вдвое слабее и через раз промахиваются.", 22.0, "it_mask"],
-	"gost_2": ["Водяной столб", "Три столба воды у цели: по 95 урона, подбрасывают.", 15.0, "sp_vodovorot"], "gost_3": ["Косяк", "Двенадцать рыбин сами находят врага: по 42 урона.", 19.0, "it_pearl"],
-	"volhv_2": ["Волчья шкура", "10 с урон больше на 35%, бег быстрее, удары лечат.", 24.0, "it_wolfpaw"], "volhv_3": ["Хватка корней", "Корни держат врагов в 10 шагах 3 с и травят: 140 урона.", 18.0, "it_thread"],
+	"gost_2": ["Водяной столб", "Три столба воды у цели: по 75 урона, подбрасывают.", 15.0, "sp_vodovorot"], "gost_3": ["Косяк", "Двенадцать рыбин сами находят врага: по 28 урона.", 19.0, "it_pearl"],
+	"volhv_2": ["Волчья шкура", "10 с урон больше на 20%, бег быстрее, удары лечат.", 24.0, "it_wolfpaw"], "volhv_3": ["Хватка корней", "Корни держат врагов в 10 шагах 3 с и травят: 140 урона.", 18.0, "it_thread"],
 }
 # ветвь: [имя, цвет, семь малых узлов, три знатных, два боковых, умение ("" — усилить родное), завет]
 # знатный: [имя, значок, прибавки, особые свойства]
@@ -50,7 +50,7 @@ const ARMS := {
 		["Кувырок", "7fe0ff", "speed rate crit speed move rate reload", [["Лишний кувырок", "boots", {"dash": 1.0}], ["Увёртка", "cap", {}, {"dodge": [5]}], ["Рикошет", "mirror", {}, {"reflect": [8]}]], [["Без кольчуги", "bast", {"speed": 0.04, "rate": 0.05}], ["На цыпочках", "cricket", {"crit": 0.065}]], "jester_2", ["Неуловимый", "cap", {"speed": 0.04}, {"dodge": [10]}]],
 		["Шутиха", "ff7ad0", "area rate mag area dmg fire mag", [["Двойной заряд", "matryoshka", {}, {"split": [7]}], ["Хлопушка", "doll", {}, {"kill_blast": [15, 30]}], ["Бездонные карманы", "pouch", {"mag": 0.125}]], [["Сыплю без счёта", "flint", {"rate": 0.105}], ["Кривое ружьё", "nail", {"dmg": 0.09}]], "jester_3", ["Безумный смех", "whistle", {"rate": 0.145, "mag": 0.125}]]],
 	"bogatyr": [
-		["Щит", "ffd98a", "armor barrier max_hp armor abil barrier revive", [["Червлёный щит", "mirror", {"barrier": 14.0}], ["За други своя", "phoenix", {"revive": 0.25, "lives": 1.0}], ["Отбить", "mirror", {}, {"reflect": [10]}]], [["Стою насмерть", "chainmail", {"armor": 16.0}], ["Щит вместо меча", "belt", {"barrier": 20.0}]], "", ["Китеж-стена", "ring", {"armor": 22.0, "barrier": 18.0}]],
+		["Щит", "ffd98a", "armor barrier max_hp armor abil barrier revive", [["Червлёный щит", "mirror", {"barrier": 14.0}], ["За други своя", "phoenix", {"revive": 0.25, "max_hp": 8.0}], ["Отбить", "mirror", {}, {"reflect": [10]}]], [["Стою насмерть", "chainmail", {"armor": 16.0}], ["Щит вместо меча", "belt", {"barrier": 20.0}]], "", ["Китеж-стена", "ring", {"armor": 22.0, "barrier": 18.0}]],
 		["Удаль", "ff5a3a", "melee near speed melee crit steal dmg", [["Размах", "axe", {"melee": 0.105}], ["Разгон", "wolfpaw", {}, {"kill_haste": [9]}], ["Живая сила", "spoon", {}, {"kill_heal": [3]}]], [["Щит за спину", "bast", {"dmg": 0.085}], ["Последняя сила", "whistle", {"low": 0.21}]], "bogatyr_2", ["Бешеная сеча", "fang", {"melee": 0.17, "near": 0.105, "steal": 0.01}]],
 		["Дружина", "8fb8ff", "max_hp regen dmg xp elite max_hp boss", [["Воевода", "snakecrown", {"dmg": 0.035, "max_hp": 7.0}], ["Сытый обоз", "loaf", {"potions": 1.0}], ["Старая школа", "tooth", {"boss": 0.085}]], [["На вожака", "tooth", {"boss": 0.125}], ["Широкая кость", "loaf", {"max_hp": 20.0}]], "bogatyr_3", ["Святогорова сила", "axe", {"dmg": 0.105, "max_hp": 27.0}]]],
 	"pushkar": [
@@ -84,7 +84,7 @@ const ARMS := {
 }
 const COMMON := [
 	["Сила", "ff6a4a", "dmg reload crit rate mag dmg crit_dmg", [["Рука деда", "axe", {"dmg": 0.03}], ["Полный подсумок", "pouch", {"mag": 0.105, "reload": 0.04}], ["Убийца вожаков", "tooth", {"boss": 0.065, "elite": 0.065}]], [["Горячий ствол", "flint", {"rate": 0.075}], ["Тяжёлая пуля", "nail", {"dmg": 0.085}]], ["Точный расчёт", "eagle", {"crit": 0.025, "head": 0.04}], ["Рука Святогора", "sun", {"dmg": 0.085, "rate": 0.04}]],
-	["Тело", "6fce5a", "max_hp armor regen max_hp speed barrier armor", [["Древесный сок", "onion", {"regen": 0.4, "healx": 0.04}], ["Вторая весна", "phoenix", {"lives": 1.0}], ["Долгий рывок", "boots", {"dash": 1.0}]], [["Толстая кость", "belt", {"max_hp": 16.0}], ["Жилистый", "lapti", {"speed": 0.04}]], ["Летун", "carpet", {"jumps": 1.0}], ["Тысячелетний дуб", "livingwater", {"max_hp": 29.0, "armor": 8.0}]],
+	["Тело", "6fce5a", "max_hp armor regen max_hp speed barrier armor", [["Древесный сок", "onion", {"regen": 0.4, "healx": 0.04}], ["Вторая весна", "phoenix", {"max_hp": 8.0}], ["Долгий рывок", "boots", {"dash": 1.0}]], [["Толстая кость", "belt", {"max_hp": 16.0}], ["Жилистый", "lapti", {"speed": 0.04}]], ["Летун", "carpet", {"jumps": 1.0}], ["Тысячелетний дуб", "livingwater", {"max_hp": 29.0, "armor": 8.0}]],
 	["Доля", "ffc53d", "spell gold luck cdr xp embers luck", [["Второй заговор", "echo", {}, {"spell2": [1]}], ["Бабкин подарок", "spoon", {"start_item": 1.0}], ["Щедрый выбор", "rooster_i", {"choices": 1.0}]], [["Должник Лиха", "horseshoe", {"luck": 0.8}], ["Скупой", "abacus", {"gold": 0.19}]], ["Заначка", "pouch", {"start_gold": 30.0, "potions": 1.0, "reroll": 1.0}], ["Живой Огонь", "firebird", {"dmg": 0.04, "spell": 0.065, "max_hp": 9.0, "embers": 0.125}]],
 ]
 const INNER := [["Быстрые руки", "pouch", {"reload": 0.065}], ["Бычья шея", "loaf", {"max_hp": 7.0}], ["Кровь с молоком", "onion", {"regen": 0.3}], ["Лисий шаг", "goosefat", {"speed": 0.015}], ["Сорочий глаз", "ring", {"luck": 0.2}], ["Тихий наговор", "bell", {"cdr": 0.035}]]
@@ -102,10 +102,10 @@ static var _c := {}
 static func _grand(n: Dictionary, sm: PackedStringArray, i: int) -> void:
 	var u := []
 	for k in sm: if k not in u: u.append(k)
-	var a: String = u[i % u.size()]; var b: String = u[(i + 1) % u.size()]; n.kind = "n"; n.name = BIG[a]; n.icon = "it_" + String(STEP[a][2]); n.mods = {a: float(STEP[a][0]) * 2.5}; if b != a: n.mods[b] = float(STEP[b][0]) * 1.5
+	var a: String = u[i % u.size()]; var b: String = u[(i + 1) % u.size()]; n.kind = "n"; n.name = BIG[a]; n.icon = "it_" + String(STEP[a][2]); n.mods = {a: float(STEP[a][0]) * 2.0}; if b != a: n.mods[b] = float(STEP[b][0])
 ## Верхушка ветви: понемногу всего, чем она живёт.
 static func _crown(n: Dictionary, sm: PackedStringArray, nm: String) -> void:
-	n.kind = "k"; n.name = "Крона: " + nm.to_lower(); n.icon = "it_oak"; n.mods = {}; for k in sm: n.mods[k] = float(STEP[k][0]) * 2.0
+	n.kind = "k"; n.name = "Крона: " + nm.to_lower(); n.icon = "it_oak"; n.mods = {}; for k in sm: n.mods[k] = float(STEP[k][0]) * 1.5
 ## Все узлы древа героя: где стоит, что даёт, с кем связан.
 static func nodes(cls: String) -> Dictionary:
 	if _c.has(cls): return _c[cls]
@@ -123,7 +123,7 @@ static func nodes(cls: String) -> Dictionary:
 				"z": _crown(n, sm, B[0])
 				"a":
 					if not own: n.kind = "n"; _fill(n, B[5])
-					elif String(B[5]) == "": n.kind = "n"; n.name = "%s: мастер" % Data.CLASSES[cls].ability; n.icon = "ab_" + cls; n.mods = {"abil": 0.18, "acd": 0.06}
+					elif String(B[5]) == "": n.kind = "n"; n.name = "%s: мастер" % Data.CLASSES[cls].ability; n.icon = "ab_" + cls; n.mods = {"abil": 0.06, "acd": 0.03}
 					else: n.abil = B[5]; n.name = ABIL[B[5]][0]; n.icon = ABIL[B[5]][3]; n.mods = {}
 			N[id] = n; for l: String in q[5]: _link(N, id, "%d%s" % [i, l])
 			if q[0] == "a": _link(N, id, "root")
@@ -132,7 +132,13 @@ static func nodes(cls: String) -> Dictionary:
 		for w: Array in [["x", INNER, 2.95, "b2", "b1", "t"], ["y", OUTER, 5.0, "t2", "t1", "t"], ["o", FAR, 7.55, "w2", "w1", "t"]]:
 			var id := "%d%s" % [i, w[0]]; var n := {"p": o * float(w[2]) * RING, "kind": w[5], "max": 1, "trig": {}, "links": [], "col": {"x": Color("c8b8a0"), "y": Color("e8a05a"), "o": Color("9fb8e8")}[w[0]], "abil": "", "arm": -1}; _fill(n, (w[1] as Array)[i]); N[id] = n; _link(N, id, "%d%s" % [i, w[3]]); _link(N, id, "%d%s" % [(i + 1) % 6, w[4]])
 	_c[cls] = N; return N
-static func _fill(n: Dictionary, q: Array) -> void: n.name = q[0]; n.icon = "it_" + String(q[1]); n.mods = q[2]; n.trig = q[3] if q.size() > 3 else {}
+## Знатные узлы записаны в полную силу, а дают долю от неё: так всё древо можно подтянуть одной строкой.
+const WHOLE := ["dash", "jumps", "lives", "potions", "start_item", "start_gold", "choices", "reroll"]   ## штуки, их не дробим
+const BODY := ["max_hp", "armor", "barrier", "regen", "healx", "revive", "speed", "hurt", "luck", "gold", "xp", "embers", "shop", "steal"]
+static func _fill(n: Dictionary, q: Array) -> void:
+	n.name = q[0]; n.icon = "it_" + String(q[1]); n.mods = {}; n.trig = {}
+	for k: String in q[2]: n.mods[k] = float(q[2][k]) if k in WHOLE else snappedf(float(q[2][k]) * (0.55 if k in BODY else 0.4), 1.0 if k in ["max_hp", "armor", "barrier"] else (0.05 if k in ["regen", "luck"] else 0.005))
+	if q.size() > 3: for k: String in q[3]: n.trig[k] = (q[3][k] as Array).map(func(x: float) -> float: return maxf(roundf(x * 0.55), 1.0))
 static func _link(N: Dictionary, a: String, b: String) -> void: (N[a].links as Array).append(b); (N[b].links as Array).append(a)
 static func arm_name(cls: String, i: int) -> String: return ARMS[cls][i / 2][0] if i % 2 == 0 else COMMON[i / 2][0]
 static func arm_col(cls: String, i: int) -> Color: return Color(ARMS[cls][i / 2][1] if i % 2 == 0 else COMMON[i / 2][1])
@@ -190,7 +196,7 @@ static func join(a: Array, b: Array, _k: String) -> Array:
 static func text(cls: String, id: String) -> String:
 	var n: Dictionary = nodes(cls)[id]; var out := []
 	if id == "root": return "Отсюда растут все ветви. Очки даёт рост героя: он учится на каждом поверженном враге."
-	if n.abil != "": return "%s Готово раз в %d с." % [ABIL[n.abil][1], int(ABIL[n.abil][2])]
+	if n.abil != "": return "%s Готово раз в %d с." % [Data.abil_text(ABIL[n.abil][1]), int(ABIL[n.abil][2])]
 	if not (n.mods as Dictionary).is_empty(): var d := Data.describe(n.mods); out.append(d.substr(0, 1).to_upper() + d.substr(1) + ".")
 	for k: String in n.trig:
 		if k == "spell2": out.append("В поход можно взять второй заговор."); continue
@@ -204,5 +210,5 @@ static func learn(cls: String, n: int) -> int:
 	return up
 ## Умение героя с учётом древа: [имя, описание, перезарядка, значок, ключ].
 static func ability(cls: String, ab: String) -> Array:
-	if ABIL.has(ab): var q: Array = ABIL[ab]; return [q[0], q[1], q[2], q[3], ab]
-	var c: Dictionary = Data.CLASSES[cls]; return [c.ability, c.ability_text, c.ability_cd, "ab_" + cls, cls]
+	if ABIL.has(ab): var q: Array = ABIL[ab]; return [q[0], Data.abil_text(q[1]), q[2], q[3], ab]
+	var c: Dictionary = Data.CLASSES[cls]; return [c.ability, Data.abil_text(c.ability_text), c.ability_cd, "ab_" + cls, cls]

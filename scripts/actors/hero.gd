@@ -142,10 +142,10 @@ func gun_col(g: String) -> Color: return {"samostrel": Color("ffe2a0"), "zharper
 func ghost(g: String, from: Vector3, v: Vector3) -> void:
 	var s := make_shot(g, from, v); s.side = 1; w.shoot(s)
 func make_shot(g: String, from: Vector3, v: Vector3) -> Shot:
-	var d: Dictionary = Data.WEAPONS[g]; var s := Shot.new(); s.pos = from; s.vel = v; s.col = gun_col(g); s.life = 2.6; s.homing = d.get("homing", 0.0)
+	var d: Dictionary = Data.WEAPONS[g]; var s := Shot.new(); s.pos = from; s.vel = v; s.col = gun_col(g); s.life = 4.0; s.far = float(d.range); s.homing = d.get("homing", 0.0)
 	match String(d.mode):
-		"lob" when g == "medomet": s.node = _thrown("fx_honeypot", 1.0); s.grav = 17.0; s.blast = float(d.blast); s.life = 2.4; s.spin = Vector3(9, 2, 0); s.trail = "puff"; s.r = 0.18; s.on_end = func(p: Vector3) -> void: p.y = w.level.height(p.x, p.z); Vfx.burst("splash", p, Color("ffc24a"), 1.0); w.add_zone("goo", p, 2.3, 2.6, peer, 1.0, 0)
-		"lob": s.node = Node3D.new(); var b := Models.inst("p_barrel_fire" if g != "repomet" else "fx_turnip"); b.scale = Vector3.ONE * (0.26 if g != "repomet" else 1.0); s.node.add_child(b); s.grav = 17.0; s.bounce = 2 if g != "repomet" else 3; s.o = {"pop": 1, "damp": 0.72} if g == "repomet" else {}; s.blast = float(d.blast); s.life = 2.1; s.spin = Vector3(9, 2, 0); s.trail = "puff"; s.r = 0.18
+		"lob" when g == "medomet": s.node = _thrown("fx_honeypot", 1.0); s.grav = 17.0; s.blast = float(d.blast); s.spin = Vector3(9, 2, 0); s.trail = "puff"; s.r = 0.18; s.on_end = func(p: Vector3) -> void: p.y = w.level.height(p.x, p.z); Vfx.burst("splash", p, Color("ffc24a"), 1.0); w.add_zone("goo", p, 2.3, 2.6, peer, 1.0, 0)
+		"lob": s.node = Node3D.new(); var b := Models.inst("p_barrel_fire" if g != "repomet" else "fx_turnip"); b.scale = Vector3.ONE * (0.26 if g != "repomet" else 1.0); s.node.add_child(b); s.grav = 17.0; s.bounce = 2 if g != "repomet" else 3; s.o = {"pop": 1, "damp": 0.72} if g == "repomet" else {}; s.blast = float(d.blast); s.life = 2.4; s.spin = Vector3(9, 2, 0); s.trail = "puff"; s.r = 0.18
 		"bow": s.node = _thrown("fx_arrow", 1.0); s.grav = 5.0; s.r = 0.1; s.trail = "puff" if v.length() > 80.0 else ""
 		"disc": s.node = _disc(); s.spin = Vector3(0, 30, 0); s.r = 0.35; s.bounce = 3; s.o = {"damp": 0.95}
 		_ when g == "ostroga": s.node = _thrown("fx_harpoon", 0.85); s.grav = 3.0; s.r = 0.16

@@ -65,7 +65,7 @@ static func _gear(dp: int) -> void:
 	st.recompute(); st.hp = st.max_hp()
 var _fire := false
 func _process(dt: float) -> void:
-	if Game.bot and not a.has("--bot") and Game.world and Game.world.me: for k: String in ["s1", "s2", "abil", "dash", "reload", "use_p", "fire_p"]: Game.world.me.inp[k] = false
+	if Game.bot and not a.has("--bot") and not _bn and Game.world and Game.world.me: for k: String in ["s1", "s2", "abil", "dash", "reload", "use_p", "fire_p"]: Game.world.me.inp[k] = false
 	if _fire and Game.world and Game.world.me: var ip: Variant = Game.world.me.inp; ip.fire = Game.world.me.gun != "luk" or Game.world.me.draw < 1.0; ip.fire_p = int(t * 8.0) % 2 == 0
 	if Net.spectate: t += dt
 	if Game.state in ["stage", "hub", "menu", "over"] and (Game.world and (Game.world.ready_go or Game.world.backdrop and Game.world._cam)):
@@ -109,6 +109,60 @@ func _check() -> void:
 	for q: String in bad: print("ПЛОХО: ", q)
 	print("ПЛОХОГО %d" % bad.size()); get_tree().quit()
 var _d0 := 0.0
+var _bn := false                 ## идёт стенд: ввод держит он
+## Вложить очки туда, где больше урона: так растит героя игрок, который хочет только бить.
+const DMGK := {"dmg": 1.0, "rate": 1.0, "crit": 0.8, "crit_dmg": 0.12, "elem": 0.3, "fire": 1.0, "storm": 1.0, "rot": 1.0, "frost": 0.4, "near": 0.6, "move": 0.7, "melee": 0.3, "spell": 0.4, "abil": 0.3, "reload": 0.3, "mag": 0.2, "far": 0.2}
+func _best(n: int) -> void:
+	var c := Game.me.cls; var s := Drevo.state(c); s.lvl = mini(n, 60); s.extra = maxi(n - 60, 0); Drevo.taken(c).clear(); var N := Drevo.nodes(c)
+	var val := func(id: String) -> float:
+		var v := 0.002
+		for k: String in N[id].mods: v += float(N[id].mods[k]) * float(DMGK.get(k, 0.0))
+		return v
+	for i in n:
+		var b := ""; var bv := -1.0
+		for id: String in N:
+			if not Drevo.can_add(c, id): continue
+			var v: float = val.call(id); for l: String in N[id].links: if Drevo.rank(c, l) == 0 and l != "root": v = maxf(v, 0.45 * (float(val.call(id)) + float(val.call(l))))
+			if v > bv: bv = v; b = id
+		if b == "": break
+		Drevo.add(c, b)
+	Game.me.retree(); print("ДРЕВО ", Drevo.spent(c), " ", Game.me.tree)
+## Найти ровное место, откуда видно всех мишеней.
+func _flat(pl: Player, w: World, far: float) -> void:
+	var c := Vector2(pl.global_position.x, pl.global_position.z)
+	for i in 400:
+		var p := c + Vector2.from_angle(i * 2.4) * 0.9 * sqrt(float(i)); var y := i * 1.7; var f := Vector2(-sin(y), -cos(y)); var h := w.level.height(p.x, p.y); var good := w.level.walkable(p)
+		for v: Vector2 in [Vector2(0, 0), Vector2(1.7, 0.6), Vector2(-1.7, 0.6), Vector2(0, 2.2), Vector2(0, -far * 0.5)]:
+			if not good: break
+			var t := p + f * (far + v.y) + Vector2(-f.y, f.x) * v.x; var th := w.level.height(t.x, t.y); good = w.level.walkable(t) and absf(th - h) < 0.5 and w.sees(Vector3(p.x, h + 1.5, p.y), Vector3(t.x, th + 0.9, t.y))
+		if good: pl.set_mount(false); pl.global_position = Vector3(p.x, h + 0.05, p.y); pl._cur = pl.global_position; pl._prev = pl._cur; pl.velocity = Vector3.ZERO; pl.yaw = y; return
+	print("СТЕНД не нашёл ровного места")
+## Стенд: bench:g:даль:редкость:секунд:a+b+c (оружие), bench:s:даль:0:секунд:a+b (заговоры), bench:a:... (умения). Урон в секунду по одному и по четверым.
+func _bench(q: PackedStringArray) -> void:
+	var w := Game.world; var pl := w.me; var far := float(q[2]); var sec := float(q[4]); var st := Game.me; Game.bot = true; w.director.on = false; _bn = true
+	for id in q[5].split("+"):
+		for e in w.elist.duplicate(): e.queue_free(); w.enemies.erase(e.id); w.elist.erase(e)
+		if q[1] == "g": st.weapons[0] = {"id": id, "r": int(q[3]), "aff": []}; st.cur = 0; st.ammo[0] = st.mag(0); pl.equip(); pl.rel = -1.0
+		_flat(pl, w, far); var d := minf(far, float(Data.WEAPONS[id].range) - 1.2) if q[1] == "g" and Data.WEAPONS[id].mode == "melee" else (5.0 if q[1] == "g" and Data.WEAPONS[id].mode == "stream" else far)
+		var f := Vector2(-sin(pl.yaw), -cos(pl.yaw)); var o := Vector2(pl.global_position.x, pl.global_position.z); var l: Array[Enemy] = []
+		for v: Vector2 in [Vector2(0, 0), Vector2(1.7, 0.6), Vector2(-1.7, 0.6), Vector2(0, 2.2)]: l.append(w.spawn("upyr", w.level.at(o + f * (d + v.y) + Vector2(-f.y, f.x) * v.x), "", 1.0, 1.0))
+		for e in l: e.hp = 1e7; e.asleep = false; e.set_physics_process(true)
+		var at := l.map(func(e: Enemy) -> Vector3: return e.global_position); var t0 := w.time; var h0 := pl.global_position; pl.fcd = 0.0; st.scd = [0.0, 0.0]; pl.acd = 0.0; pl.spin_up = 0.0
+		if q[1] == "s": st.spells[0] = {"id": id, "lvl": 0}
+		if q[1] == "a": st.abil = id
+		var first := true
+		while w.time - t0 < sec:
+			for i in l.size(): l[i].stun = 9.0; l[i].global_position = at[i]; l[i].knock = Vector3.ZERO
+			pl.global_position = h0; pl.velocity = Vector3.ZERO; var to := l[0].aim_point() - pl.eye(); pl.yaw = atan2(-to.x, -to.z); pl.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+			if q[1] == "g": pl.inp.fire = id != "luk" or pl.draw < 1.0; pl.inp.fire_p = int(w.time * 12.0) % 2 == 0
+			elif first: first = false; pl.inp["s1" if q[1] == "s" else "abil"] = true
+			else: pl.inp.s1 = false; pl.inp.abil = false
+			await get_tree().process_frame
+		pl.inp.fire = false; pl.inp.fire_p = false; var one := (1e7 - l[0].hp); var all := 0.0; for e in l: all += 1e7 - e.hp
+		if q[1] == "g":
+			print("СТЕНД %s %.0f %.0f" % [id, one / sec, all / sec])
+			if a.has("--why"): print("  оружие %s выстрелов %d патронов %s видно %s дошёл %.1f высота %.2f/%.2f" % [pl.gun, pl.shot_n, st.ammo, w.sees(pl.eye(), l[0].aim_point()), pl.eye().distance_to(l[0].aim_point()), pl.eye().y, l[0].aim_point().y])
+		else: print("СТЕНД %s %.0f %.0f %.1f" % [id, one, all, st.spell_cd(0) if q[1] == "s" else st.ability_cd()])
 func _cmd(c: String) -> void:
 	print("CMD ", c)
 	for x in c.split(","):
@@ -136,11 +190,25 @@ func _cmd(c: String) -> void:
 		elif x == "homer": Net.req("home_ready")
 		elif x == "cut": print("ОБРЫВ"); Net.multiplayer.multiplayer_peer.close(); Net._lost()
 		elif x == "state": print("СОСТОЯНИЕ %s режим %s игроков %d ждём %s окно %s" % [Game.state, Net.mode, Net.players.size(), Net.spectate, Game.ui.win_kind])
-		elif x == "settings": Panels.settings(Game.ui, 0)
+		elif x.begins_with("settings"): Panels.settings(Game.ui, int(x.get_slice(":", 1)) if ":" in x else 0)
 		elif x == "keys": Panels.settings(Game.ui, 2)
 		elif x == "join": Panels.join(Game.ui)
 		elif x == "rich": Save.p.embers = 900
 		elif x.begins_with("pts:"): Drevo.state(Game.me.cls).lvl = int(x.substr(4))
+		elif x.begins_with("bench:"): await _bench(x.split(":"))
+		elif x.begins_with("best:"): _best(int(x.substr(5)))
+		elif x.begins_with("mytree:"): # mytree:1a*3+1b1*3
+			var st0 := Drevo.state(Game.me.cls); st0.lvl = 60; var tk := Drevo.taken(Game.me.cls); tk.clear(); for q in x.substr(7).split("+"): tk[q.split("*")[0]] = int(q.split("*")[1])
+			Game.me.retree(); print("ДРЕВО ", Drevo.spent(Game.me.cls), " ", Game.me.tree)
+		elif x.begins_with("gear:"): seed(7); Game.me.rng.seed = 7; _gear(int(x.substr(5))); print("СНАРЯЖЕНИЕ ", Game.me.items, " ", Game.me.boons)
+		elif x == "quit": quit_t = 0.01
+		elif x == "mus": print("МУЗЫКА %s, слой %s %.0f дБ, жар %.2f, играет %s, громкость %.0f, земля %s" % [Sfx.cur, "есть" if Sfx.drum.playing else "нет", Sfx.drum.volume_db, Sfx.heat, Sfx.mus[0].playing, Sfx.mus[0].volume_db, Sfx.land])
+		elif x == "sys": # места усиления на этой земле и частота их на многих зёрнах
+			var l := []; for th in Game.world.things: if th.kind in Deeds.BOONS: l.append(th.kind)
+			var n := {}; for i in 6000: var k := Deeds.boon_of(i * 37 + 5, false); n[k] = int(n.get(k, 0)) + 1
+			var r := 0; for i in 6000: r += 1 if Deeds.boon_of(i * 37 + 5, true) != "" else 0
+			var K := {}; for th in Game.world.things: if th.kind not in ["urn", "chest", "pot", "stone"]: K[th.kind] = int(K.get(th.kind, 0)) + 1
+			print("МЕСТА %d %s | стай %d | всё: %s" % [l.size(), l, Game.world.deeds.packs.size() if Game.world.deeds else 0, K]); print("ЧАСТОТА %.3f, перекрёсток %.3f %s" % [1.0 - n.get("", 0) / 6000.0, r / 6000.0, n])
 		elif x == "dmg0": _d0 = Game.me.damage
 		elif x.begins_with("dmg:"): print("УРОН %s %.0f" % [x.substr(4), (Game.me.damage) - _d0])
 		elif x == "grow": for i in 900: Drevo.add(Game.me.cls, Drevo.nodes(Game.me.cls).keys()[randi() % Drevo.nodes(Game.me.cls).size()])
@@ -202,9 +270,25 @@ func _cmd(c: String) -> void:
 			print("ГОЛОС сжатие %.2f мс, раскрытие %.2f мс на посылку, чистота %.1f дБ, частота %d" % [ce / 70000.0, cd / 70000.0, 10.0 * log(ss / maxf(es, 1e-9)) / log(10.0), int(mr)])
 		elif x.begins_with("fake:"): var pb2 := (load("res://assets/voice/%s.ogg" % x.substr(5)) as AudioStream).instantiate_playback(); pb2.start(0.0); Talk.fake = pb2
 		elif x == "listen": Talk.keep = true
+		elif x.begins_with("opt:"): var oq := x.split(":"); Save.p.set[oq[1]] = float(oq[2]); Sfx.apply_volumes()
+		elif x.begins_with("quiet:"): Talk.fake_k = float(x.substr(6))
+		elif x == "talkeven": # одна и та же речь с микрофонов разной громкости: что слышал друг раньше и что слышит теперь
+			for f: String in ["rus_gate_0", "witch_gate_0"]:
+				for k: float in [1.0, 0.3, 0.1, 0.03, 0.01]:
+					var pb := (load("res://assets/voice/%s.ogg" % f) as AudioStream).instantiate_playback(); pb.start(0.0); var mr := AudioServer.get_mix_rate(); var need := ceili(640 * mr / 16000.0); var o1 := []; var o2 := []; var pk := 0.0; var idle := []
+					Talk.agc = 6.0; Talk._env = 0.025; Talk._hush = 0.0015
+					for i in 100:
+						var b := pb.mix_audio(1.0, need); if b.size() < need: b.resize(need)
+						for j in need: b[j] = b[j] * k + Vector2.ONE * randf_range(-0.0006, 0.0006)
+						var pcm := Talk.even(b, mr / 16000.0, 1.0); var s := 0.0
+						for v in pcm: s += v * v; pk = maxf(pk, absf(v))
+						if Talk.speech and i > 20: o1.append(Talk.raw); o2.append(sqrt(s / 640.0))
+						if Talk._hang <= 0.2: idle.append(sqrt(s / 640.0))
+					o1.sort(); o2.sort(); idle.sort(); var db := func(l: Array, q: float) -> float: return 20.0 * log(maxf(l[int(l.size() * q)], 1e-6)) / log(10.0) if l.size() > 0 else -120.0
+					print("РОВНО %s ×%.2f: было %.0f дБ (с ползунком ×3 %.0f), стало %.0f дБ, пик %.2f, шум в паузе %.0f дБ, усиление %.1f, речи %d" % [f, k, db.call(o1, 0.6), db.call(o1, 0.6) + 9.5, db.call(o2, 0.6), pk, db.call(idle, 0.5), Talk.agc, o1.size()])
 		elif x == "heard":
 			for id: int in Talk.ears: print("СЛЫШУ %d: посылок %d, громкость %.2f, говорит сейчас %.2f" % [id, Talk.ears[id].got, Talk.ears[id].level, Talk.talking(id)])
-			print("ГОВОРЮ послано %d, вещаю %s" % [Talk.sent, Talk.live]); var by := PackedByteArray(); by.resize(Talk.dump.size() * 2)
+			print("ГОВОРЮ послано %d, вещаю %s, усиление %.1f | на выходе пик %.1f дБ" % [Talk.sent, Talk.live, Talk.agc, Talk.loud]); var by := PackedByteArray(); by.resize(Talk.dump.size() * 2)
 			for i in Talk.dump.size(): by.encode_s16(i * 2, clampi(int(Talk.dump[i] * 32767.0), -32768, 32767))
 			if by.size() > 0: var wv := AudioStreamWAV.new(); wv.format = AudioStreamWAV.FORMAT_16_BITS; wv.mix_rate = 16000; wv.data = by; wv.save_to_wav(OS.get_environment("TRI_SHOTS").path_join("heard_%s.wav" % Net.mode))
 		elif x.begins_with("emf:"): var ef := x.split(":"); var pm: Player = Game.world.me; pm.emo_freeze = float(ef[2]); pm._emo_last = -9.0; pm.start_emote(ef[1])

@@ -17,6 +17,7 @@ var _t := 0.0
 var _scan := 0.0
 var _star_at := 0.0
 var _rings: Array = []
+var _told := false
 var _demo := {}                  ## дело -> до какого времени камни показывают напев
 var moon := 0.0
 
@@ -31,8 +32,10 @@ func plan() -> void:
 	var row: Array = rows.get(ob, rows.slay)
 	for i in int(row[0]): var from: Array = [sp, main.beacon] + pts; pts.append((take.call(from, row[1], 200.0 if ob not in ["coals", "hunt"] else 70.0, row[2]) as Dictionary).p)
 	main.pts = pts
-	_add("shop", take.call([sp], 26.0, 56.0, ["village", "camp"]))
-	var misc := ["altar", "well", "bell", "cursed"]; _mix(misc, g); for i in 2: _add(misc[i], take.call([sp], 25.0, 200.0, ["ruins", "graves", "work"]))
+	boon = boon_of(int(w.desc.seed), false)
+	if boon == "shop": _add("shop", take.call([sp], 26.0, 56.0, ["village", "camp"]))
+	elif boon in ["altar", "well"]: _add(boon, take.call([sp], 25.0, 200.0, ["ruins", "graves", "work"]))
+	_add(["bell", "cursed"][g.randi() % 2], take.call([sp], 25.0, 200.0, ["ruins", "graves", "work"]))
 	var pool := ["cage", "kurgan", "race", "tir", "choir", "champion", "repka", "plyas", "ryba", "banya", "domovoy"]; _mix(pool, g); if Game.dev and OS.get_environment("TRI_DEED") != "": pool.erase(OS.get_environment("TRI_DEED")); pool.push_front(OS.get_environment("TRI_DEED"))
 	var want := {"cage": ["camp"], "kurgan": ["graves"], "race": ["village", "work"], "tir": ["village", "camp"], "choir": ["stones"], "champion": ["ruins", "work"], "repka": ["village", "work"], "plyas": ["village", "stones"], "ryba": ["ruins", "work"], "banya": ["village", "camp"], "domovoy": ["village", "ruins"]}
 	for i in 3: _add(pool[i], take.call([sp], 34.0, 200.0, want[pool[i]]))
@@ -41,7 +44,7 @@ func plan() -> void:
 	for i in S.size():
 		if busy.has(i) or (S[i].p as Vector2).distance_to(sp) <= 30.0: continue
 		if camps < 3: camps += 1; _add("camp", S[i])
-		elif g.randf() < 0.6: _pack(S[i].p, S[i].r, 7.5, "road", "", -1)
+		elif g.randf() < minf(0.7 + 0.03 * dp, 1.0): _pack(S[i].p, S[i].r, 7.5, "road", "", -1)
 	for d: Dictionary in list: # у каждого дела своя стая: кто хочет добра, пусть сперва разгонит сторожей
 		match String(d.k):
 			"cage", "camp": _pack(d.p, d.r, 9.0, d.k, "", d.id)
@@ -50,22 +53,34 @@ func plan() -> void:
 	_pack(main.beacon, 9.0, 5.0, "watch", "", -1)
 	if ob == "slay": for i in pts.size(): _pack(pts[i], 10.0, 15.0, "slay", "elite", i, 1)
 	elif ob not in ["escort", "defend"]: for i in pts.size(): _pack(pts[i], 9.0, 8.0, "guard", "", i, 1)
-	for i in 3 + dp / 3: # дозоры на дорогах
+	for i in 4 + dp / 2: # дозоры на дорогах
 		var a: Vector2 = S[g.randi() % S.size()].p; var b: Vector2 = S[g.randi() % S.size()].p; var m := (a + b) * 0.5
 		if a.distance_to(b) < 90.0 and m.distance_to(sp) > 34.0 and S.all(func(q: Dictionary) -> bool: return (q.p as Vector2).distance_to(m) > 13.0) and L.walkable(m): _pack(m, 5.0, 5.0, "road", "", -1)
 func _mix(a: Array, g: RandomNumberGenerator) -> void: for i in range(a.size() - 1, 0, -1): var j := g.randi() % (i + 1); var t: Variant = a[i]; a[i] = a[j]; a[j] = t
 func _add(k: String, s: Dictionary) -> void: list.append({"id": list.size(), "k": k, "p": s.p, "r": float(s.r), "st": 0, "n": 0, "max": {"race": 10, "tir": 12, "choir": 3, "repka": 100, "plyas": 10, "ryba": 3, "banya": 100, "domovoy": 1}.get(k, 1), "t": 0.0, "ex": []})
 func _pack(p: Vector2, r: float, b: float, tag: String, lead: String, d: int, act: int = 0) -> void: packs.append({"p": p, "r": r, "b": b, "on": false, "left": 0, "tag": tag, "lead": lead, "d": d, "act": act})
 ## Святыни на тихих прогалинах: стоят поодиночке, каждая со своей сделкой.
-const NOOKS := ["luck", "brand", "stall", "mount", "mena", "spirit", "riddle", "timed", "torg", "spring"]
-const NOOK_N := 6
+const NOOKS := ["brand", "mount", "riddle", "timed", "spring"]
+const NOOK_N := 4
+## Места, где за плату усиливают героя и снаряжение. На одной земле такое стоит самое большее одно, и то не всегда.
+const BOONS := ["shop", "stall", "anvil", "lore", "mena", "luck", "well", "altar", "spirit", "torg"]
+const REST_BOONS := ["shop", "anvil", "lore", "mena", "luck", "spirit"]
+const BOON_P := 0.55
+const REST_P := 0.8            ## на перекрёстке между местностями везёт чаще
+var boon := ""
+static func boon_of(sd: int, rest: bool) -> String:
+	if Game.dev and OS.get_environment("TRI_BOON") != "": return OS.get_environment("TRI_BOON").replace("нет", "")
+	var g := RandomNumberGenerator.new(); g.seed = hash([sd, "boon"]); var l := REST_BOONS if rest else BOONS
+	return l[g.randi() % l.size()] if g.randf() < (REST_P if rest else BOON_P) else ""
 func nooks(add: Callable) -> void:
 	var g := RandomNumberGenerator.new(); g.seed = int(w.desc.seed) * 11 + 77; var L: Array = w.level.pois.get("nook", []); var sp: Vector2 = w.level.pois.spawn; var kinds := NOOKS.duplicate(); _mix(kinds, g)
-	for i in mini(L.size(), NOOK_N): add.call(kinds[i], L[i], "nook%d" % i, {"t": 95.0 + (L[i] as Vector2).distance_to(sp) * 0.75} if kinds[i] == "timed" else {})
-	var hv: Array = w.level.pois.get("haven", [])
+	for i in mini(L.size() - 1, NOOK_N): add.call(kinds[i], L[i], "nook%d" % i, {"t": 95.0 + (L[i] as Vector2).distance_to(sp) * 0.75} if kinds[i] == "timed" else {})
+	var hv: Array = w.level.pois.get("haven", []); var lone: bool = boon in ["stall", "mena", "luck", "spirit", "torg"] or boon in ["anvil", "lore"] and hv.is_empty()
+	if lone and L.size() > 0: add.call(boon, L[mini(NOOK_N, L.size() - 1)], "boon")
+	var home := g.randi() % maxi(hv.size(), 1)
 	for i in hv.size():
 		var c: Vector2 = hv[i]; var a := g.randf() * TAU; add.call("churok", c, "haven%d" % i); var k := 0
-		for q: String in ["anvil", "lore", "spring"]: add.call(q, c + Vector2.from_angle(a + k * TAU / 3.0) * 6.0, "%s_h%d" % [q, i]); k += 1
+		for q: String in ["spring", boon if boon in ["anvil", "lore"] and i == home else ""]: if q != "": add.call(q, c + Vector2.from_angle(a + k * TAU / 2.0) * 6.0, "boon" if q == boon else "spring_h%d" % i); k += 1
 ## Расставить вещи этих дел. Зовётся у всех в одном порядке.
 func place(add: Callable) -> void:
 	for d: Dictionary in list:
@@ -92,6 +107,7 @@ func active() -> Dictionary:
 func _process(dt: float) -> void:
 	if not w.ready_go or Game.state != "stage": return
 	_t += dt; moon = maxf(moon - dt, 0.0)
+	if not _told and _t > 9.0: _told = true; var nm: String = INFO[boon][0] if INFO.has(boon) else (Hud.NOOK[boon][0] if Hud.NOOK.has(boon) else ""); if nm != "": Game.ui.toast("Молва: на этой земле есть «%s». Ищите" % nm)
 	for d: Dictionary in list: if int(d.st) == 2 and float(d.t) > 0.0: d.t = maxf(float(d.t) - dt, 0.0)
 	_spin(dt)
 	if Net.is_host() and w.director: _host(dt)
@@ -152,7 +168,7 @@ func _target(d: Dictionary) -> void:
 
 ## Поднять стаю на месте: она спит, пока её не потревожат.
 func _wake_pack(q: Dictionary) -> void:
-	q.on = true; var D := w.director; var b := D.call_size(float(q.b)) * D.many() * w.om("count") * Director.few; var ix := packs.find(q); var fl := 3 if q.tag == "slay" else 1; var c: Vector2 = q.p; var spent := 0
+	q.on = true; var D := w.director; var b := D.call_size(float(q.b)) * D.many() * w.om("count") * Director.few * clampf((120.0 + 8.0 * Net.count() - w.elist.size()) / 50.0, 0.25, 1.0); var ix := packs.find(q); var fl := 3 if q.tag == "slay" else 1; var c: Vector2 = q.p; var spent := 0
 	if q.lead != "":
 		var ty: String = D.heavy(); var e := w.spawn(ty, _spot(c, 2.0, 3.5), ["fire", "frost", "storm", "rot"][rng.randi() % 4], 1.45 if q.lead == "lead" else 1.2, 2.4 if q.lead == "lead" else 1.0, fl); e.pack = ix; spent += 1; b -= float(Data.ENEMIES[ty].cost); if q.lead == "lead": _lead[ix] = e.id
 	for x: Array in D.compose(maxf(b, 2.0)): var e := w.spawn(x[0], _spot(c, 2.5, float(q.r) * 0.95), x[1], 1.0, 1.0, fl); e.pack = ix; spent += 1

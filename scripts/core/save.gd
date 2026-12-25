@@ -5,7 +5,7 @@ var p := {}
 const DEFAULT := {
 	"v": 1, "name": "", "embers": 0, "embers_total": 0, "tree": ["root"], "hero": {}, "legacy": 0, "weapons": ["pishal", "samopal", "samostrel", "zharpero"], "spells": ["rooster", "storm", "whirl", "chur"], "mastery": {},
 	"cls": "smith", "classes": ["smith", "witch", "ranger", "jester"], "weapon": {}, "spell": {}, "spell2": "storm", "paint": {}, "paints": [0], "runs": 0, "wins": 0, "best": 0, "kills": 0, "heat_max": 0, "bosses": [], "seen_help": false, "hints": [], "last_ip": "127.0.0.1",
-	"set": {"master": 0.9, "music": 0.65, "sfx": 0.9, "voice": 1.0, "talk": 1.0, "vmode": 1, "mic": "", "mic_gain": 1.0, "subs": true, "sens": 1.0, "fov": 90.0, "shake": 1.0, "flash": true, "invert": false, "quality": 2, "scale": 1.0, "vsync": true, "full": true, "fps": 0, "bright": 1.0, "dmgnum": true, "keys": {}},
+	"set": {"master": 0.9, "music": 0.65, "sfx": 0.9, "voice": 1.0, "talk": 1.0, "vmode": 1, "mic": "", "mic_vol": 1.0, "subs": true, "sens": 1.0, "fov": 90.0, "shake": 1.0, "flash": true, "invert": false, "quality": 2, "scale": 1.0, "vsync": true, "full": true, "fps": 0, "bright": 1.0, "dmgnum": true, "keys": {}},
 }
 var dir_override := ""
 

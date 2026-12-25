@@ -132,7 +132,7 @@ func gait(ph: float, a: float, crouch: float = 0.0, st: float = 0.6) -> void:
 
 func build() -> void:
 	super.build(); st_t = intro; rage = (1.25 if int(w.desc.heat) >= 5 else 1.0) * (1.0 + 0.07 * (Net.count() - 1)); bound = 14.0; yaw = 0.0; var c := w.level.at(Vector2.ZERO); look_at_flat(w.me.global_position)
-	Game.ui.banner(def.name, def.sub); Sfx.play("boss", 0.0); w.later(0.4, func() -> void: Game.shake_at(c, 0.8, 80.0)); Sfx.heat = 1.0
+	Game.ui.banner(def.name, def.sub); Sfx.play("boss", 0.0); w.later(0.4, func() -> void: Game.shake_at(c, 0.8, 80.0)); Sfx.boss_music(type); Sfx.heat = 0.3
 func look_at_flat(p: Vector3) -> void: var q := p - global_position; yaw = atan2(-q.x, -q.z)
 func part(n: String, off: Vector3, r: float, mul: float, weak: bool = false) -> void: parts.append({"n": j[n], "off": off, "r": r, "mul": mul, "weak": weak})
 func part_pos(i: int) -> Vector3: var q: Dictionary = parts[i]; return (q.n as Node3D).global_transform * (q.off as Vector3)
@@ -181,7 +181,7 @@ func think(_dt: float) -> void: pass
 var _spoke := false
 func attack(k: String, a: Array) -> void:
 	if k == "phase" or not _spoke or randf() < 0.07: _spoke = true; Voice.boss(self)
-	if k == "phase": phase = a[0]; Game.ui.banner("", ("%s в ярости" if phase == 2 else "%s бьётся насмерть") % def.name); w.wave(at_ground(global_position), 30.0, 12.0, dmg() * 0.6, def.blood); Sfx.at("roar", center(), 6.0, 0.85); Vfx.ring(global_position, 18.0, def.blood, 1.2); Game.shake_at(center(), 0.9, 60.0)
+	if k == "phase": phase = a[0]; Sfx.heat = maxf(Sfx.heat, [0.3, 0.65, 1.0][clampi(phase, 1, 3) - 1]); Game.ui.banner("", ("%s в ярости" if phase == 2 else "%s бьётся насмерть") % def.name); w.wave(at_ground(global_position), 30.0, 12.0, dmg() * 0.6, def.blood); Sfx.at("roar", center(), 6.0, 0.85); Vfx.ring(global_position, 18.0, def.blood, 1.2); Game.shake_at(center(), 0.9, 60.0)
 	elif k == "cancel": pass
 	elif k == "env": env(a)
 	elif k.begins_with("x_"): common(k, a, a.size() > 3)
@@ -205,7 +205,7 @@ func isles(g: RandomNumberGenerator, n: int = 3) -> Array:
 	return l
 func seq(t: float, f: Callable) -> void: w.later(t, func() -> void: if not dead: f.call())
 func die(dir: Vector3) -> void:
-	dead = true; knock = Vector3.ZERO; vy = 0.0; _dir = dir; Sfx.at("roar", center(), 6.0, 0.7); Sfx.heat = 0.0; w.waves.clear(); get_tree().call_group("hazard", "fade")
+	dead = true; knock = Vector3.ZERO; vy = 0.0; _dir = dir; Sfx.at("roar", center(), 6.0, 0.7); Sfx.heat = 0.0; w.waves.clear(); w.later(2.5, func() -> void: if not w.elist.any(func(e: Enemy) -> bool: return e.is_boss() and not e.dead): Sfx.theme(Data.BIOMES[w.desc.biome].music)); get_tree().call_group("hazard", "fade")
 	for i in 9: w.later(i * 0.22, func() -> void: var c := part_pos(randi() % parts.size()) if is_instance_valid(self) and not gone else global_position; Vfx.explosion(c, randf_range(2.5, 5.0), def.blood); Sfx.at("boom", c, 0.0, randf_range(0.8, 1.2)))
 	Game.slow(0.25, 1.1)
 var _dir := Vector3.ZERO

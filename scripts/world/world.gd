@@ -421,7 +421,7 @@ func _shots(dt: float) -> void:
 		s.life -= dt; s.age += dt; s.tt -= dt
 		if s.life <= 0.0: _end(s, s.pos, Vector3.UP, s.blast > 0.0); continue
 		if s.homing > 0.0:
-			if s.side < 2 and not (is_instance_valid(s.target) and s.target is Enemy and not (s.target as Enemy).dead) and s.tt <= 0.0: s.target = nearest(s.pos, 24.0, false, s.vel.normalized(), 0.55, s.seen)
+			if s.side < 2 and not (is_instance_valid(s.target) and s.target is Enemy and not (s.target as Enemy).dead) and s.tt <= 0.0: s.target = nearest(s.pos, 11.0 if s.far > 0.0 else 18.0, false, s.vel.normalized(), 0.55, s.seen)
 			if s.target and is_instance_valid(s.target):
 				var tp: Vector3 = (s.target as Enemy).aim_point() if s.target is Enemy else s.target.global_position + Vector3(0, 1.0, 0); s.vel = s.vel.lerp((tp - s.pos).normalized() * s.vel.length(), clampf(s.homing * dt, 0.0, 1.0)).normalized() * s.vel.length()
 		if s.back and s.age > float(s.o.turn) and is_instance_valid(s.back):
@@ -449,9 +449,9 @@ func _shots(dt: float) -> void:
 				if q.size() > 0:
 					s.seen[e.id] = true; var hp2 := a + dir * float(q[0])
 					if s.blast > 0.0: _end(s, hp2, -dir, true); stop = true; break
-					me.hit(e, s.dmg, s.o.merged({"head": q[1], "part": q[2], "dir": dir, "pos": hp2, "nth": s.seen.size() - 1}, true))
+					me.hit(e, s.dmg, s.o.merged({"head": q[1], "part": q[2], "dir": dir, "pos": hp2, "dist": s.gone + float(q[0]), "nth": s.seen.size() - 1}, true))
 					if s.o.has("hops"):
-						s.o.hops -= 1; var nx := nearest(e.aim_point(), 13.0, false, Vector3.ZERO, 0.0, s.seen)
+						s.o.hops -= 1; var nx := nearest(e.aim_point(), 7.0, true, Vector3.ZERO, 0.0, s.seen)
 						if s.o.hops <= 0 or nx == null: _end(s, hp2, -dir, true); stop = true; break
 						s.vel = (nx.aim_point() - hp2).normalized() * s.vel.length(); b = hp2; Sfx.at("disc_hit", hp2, -4.0); break
 					if s.pierce <= 0 and s.back == null: _end(s, hp2, -dir, true); stop = true; break
@@ -467,7 +467,8 @@ func _shots(dt: float) -> void:
 				s.vel = s.vel.bounce(nn) * float(s.o.get("damp", 0.55)); b = g.position + nn * 0.05; Sfx.at("tick", b, -6.0); if s.vel.length() < 2.0: s.bounce = 0
 			elif s.back: s.age = maxf(s.age, float(s.o.turn))
 			else: _end(s, g.position, g.normal, true); continue
-		s.pos = b
+		s.pos = b; s.gone += l
+		if s.far > 0.0 and s.gone >= s.far: Vfx.burst("spark", b, s.col, 0.4); _end(s, b, Vector3.UP, s.blast > 0.0) # дальше оружие не бьёт
 		if s.node:
 			s.node.global_position = b; if s.vel.length_squared() > 0.1 and s.spin == Vector3.ZERO: s.node.basis = Basis.looking_at(s.vel.normalized(), Vector3.UP if absf(s.vel.normalized().y) < 0.98 else Vector3.RIGHT)
 		elif s.spin != Vector3.ZERO: pass
@@ -533,7 +534,7 @@ func _place_things() -> void:
 		return
 	if desc.kind == "boss": return
 	if desc.kind == "rest":
-		for q: Array in [["npc_fox", "shop"], ["anvil", "anvil"], ["mena", "mena"], ["lore", "lore"], ["luck", "luck"], ["spring", "spring"], ["cage", "spirit"]]: add.call(q[1], P[q[0]], "rest_" + String(q[1]))
+		for q: Array in [["npc_fox", "shop"], ["anvil", "anvil"], ["mena", "mena"], ["lore", "lore"], ["luck", "luck"], ["spring", "spring"], ["cage", "spirit"]]: if q[1] in ["spring", Deeds.boon_of(int(desc.seed), true)]: add.call(q[1], P[q[0]], "rest_" + String(q[1]))
 		return
 	for i in (P.chest as Array).size(): add.call("chest", P.chest[i], "chest%d" % i)
 	for i in (P.urn as Array).size(): add.call("urn", P.urn[i], "urn%d" % i)

@@ -108,10 +108,10 @@ func reload_time() -> float: return float(w().reload) / maxf(1.0 + s("reload") +
 func mastery(i: int = -1) -> int: return int((Save.p.mastery as Dictionary).get(weapons[cur if i < 0 else i].id, 0))
 func w_mult(i: int = -1) -> float:
 	var q := cur if i < 0 else i
-	return Data.RARITY_MULT[int(weapons[q].r)] * (1.0 + wmod("w_dmg", q) + 0.03 * mastery(q))
+	return Data.RARITY_MULT[int(weapons[q].r)] * (1.0 + wmod("w_dmg", q) + 0.015 * mastery(q))
 func crit() -> float: return 0.05 + s("crit") + wmod("w_crit")
 func crit_mult() -> float: return 1.75 + s("crit_dmg") + wmod("w_critd")
-func steal() -> float: return minf(s("steal") + wmod("w_steal"), 0.03)
+func steal() -> float: return minf(s("steal") + wmod("w_steal"), 0.02)
 ## Обереги, которых больше не взять.
 func full() -> Array: return items.keys().filter(func(k: String) -> bool: return int(items[k]) >= Data.item_max(k))
 func set_weapon(slot: int, wp: Dictionary) -> void:
@@ -120,11 +120,12 @@ func set_weapon(slot: int, wp: Dictionary) -> void:
 	ammo[slot] = mag(slot)
 
 # ---------- Заговоры ----------
-func spell_cd(i: int) -> float: return float(Data.SPELLS[spells[i].id].cd) * pow(0.95, int(spells[i].lvl)) / maxf(1.0 + s("cdr"), 0.4)
-func spell_power(i: int) -> float: return (1.0 + s("spell")) * (1.0 + 0.16 * int(spells[i].lvl)) * (1.0 + (s("dmg") * 0.4))
+func spell_cd(i: int) -> float: return float(Data.SPELLS[spells[i].id].cd) * pow(0.96, int(spells[i].lvl)) / maxf(1.0 + s("cdr"), 0.4)
+func spell_power(i: int) -> float: return (1.0 + s("spell") + 0.03 * (level - 1)) * (1.0 + 0.08 * int(spells[i].lvl))
 func area() -> float: return 1.0 + s("area")
 func ability_cd() -> float: return float(Drevo.ability(cls, abil)[2]) / maxf(1.0 + s("cdr") * 0.5 + s("acd"), 0.4)
-func ability_power() -> float: return 0.64 * (1.0 + s("abil") + 0.05 * (level - 1))
+const ABIL_K := 0.42           ## сила умения у новичка; на неё же умножены числа в описаниях (Data.abil_text)
+func ability_power() -> float: return ABIL_K * (1.0 + s("abil") + 0.03 * (level - 1))
 
 # ---------- Рост ----------
 func add_item(id: String) -> void:

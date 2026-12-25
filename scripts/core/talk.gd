@@ -32,22 +32,28 @@ var _seq := 0
 var _idx := 0
 var _self := Ear.new()
 var _silent := 0.0
+var _amp: AudioEffectAmplify
+var fake_k := 1.0               ## проверкам: насколько тих микрофон
 var fake: AudioStreamPlayback   ## проверкам: вместо микрофона звучит запись
 var _fake_t := 0.0
 var sent := 0
 var dump := PackedFloat32Array() ## проверкам: что услышано
 var keep := false
+var loud := -99.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if AudioServer.get_bus_index("Talk") < 0:
 		AudioServer.add_bus(); var i := AudioServer.bus_count - 1; AudioServer.set_bus_name(i, "Talk"); AudioServer.set_bus_send(i, "Master")
-		var hp := AudioEffectHighPassFilter.new(); hp.cutoff_hz = 110.0; AudioServer.add_bus_effect(i, hp)
-		var c := AudioEffectCompressor.new(); c.threshold = -22.0; c.ratio = 3.0; c.gain = 5.0; AudioServer.add_bus_effect(i, c)
+		var c := AudioEffectCompressor.new(); c.threshold = -20.0; c.ratio = 1.6; c.gain = 4.0; c.attack_us = 3000.0; c.release_ms = 160.0; AudioServer.add_bus_effect(i, c)
+		_amp = AudioEffectAmplify.new(); AudioServer.add_bus_effect(i, _amp) # ползунок стоит после сжатия, иначе оно съест прибавку
+		var lm := AudioEffectHardLimiter.new(); lm.ceiling_db = -1.0; AudioServer.add_bus_effect(i, lm)
+		for n: String in ["SFX", "Voice"]: # под речь друга бой звучит вдвое тише
+			var k := AudioEffectCompressor.new(); k.sidechain = "Talk"; k.threshold = -36.0; k.ratio = 1.4; k.attack_us = 6000.0; k.release_ms = 320.0; AudioServer.add_bus_effect(AudioServer.get_bus_index(n), k)
 		var m := AudioServer.get_bus_index("Music"); var d := AudioEffectCompressor.new(); d.sidechain = "Talk"; d.threshold = -38.0; d.ratio = 5.0; d.attack_us = 8000.0; d.release_ms = 420.0; AudioServer.add_bus_effect(m, d) # пока друг говорит, музыка тише
 	volume(); Net.roster_changed.connect(_roster)
 func volume() -> void:
-	var i := AudioServer.get_bus_index("Talk"); var v := float(Save.opt("talk")); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(v, 0.0001))); AudioServer.set_bus_mute(i, v < 0.005)
+	var i := AudioServer.get_bus_index("Talk"); var v := float(Save.opt("talk")); _amp.volume_db = linear_to_db(maxf(v, 0.001)); AudioServer.set_bus_mute(i, v < 0.005)
 	var dev := String(Save.opt("mic")); if dev != "" and dev in AudioServer.get_input_device_list() and AudioServer.get_input_device() != dev: AudioServer.set_input_device(dev)
 func _roster() -> void:
 	for id: int in ears.keys(): if not Net.players.has(id): (ears[id] as Ear).p.queue_free(); ears.erase(id)
@@ -85,6 +91,7 @@ func _process(dt: float) -> void:
 	if _open: _take(dt, press or _tail > 0.0)
 	else: live = false; level = 0.0
 	for id: int in ears: _play(ears[id], dt)
+	if keep: var i := AudioServer.get_bus_index("Talk"); loud = maxf(loud, AudioServer.get_bus_peak_volume_left_db(i, 0))
 	if _self.p: _play(_self, dt); if not test and _self.q.is_empty() and not _self.on: _self.p.queue_free(); _self.p = null
 func _typing() -> bool:
 	if Game.ui == null: return false
@@ -98,7 +105,7 @@ func _take(dt: float, held: bool) -> void:
 		guard += 1; var b: PackedVector2Array
 		if fake != null: # запись идёт с той же скоростью, что и живая речь
 			_fake_t += dt if guard == 1 else 0.0; if _fake_t < float(N) / RATE: return
-			_fake_t -= float(N) / RATE; b = fake.mix_audio(1.0, need)
+			_fake_t -= float(N) / RATE; b = fake.mix_audio(1.0, need); for i in b.size(): b[i] *= fake_k
 		else:
 			if AudioServer.get_input_frames_available() < need: return
 			b = AudioServer.get_input_frames(need)
@@ -106,20 +113,56 @@ func _take(dt: float, held: bool) -> void:
 		_packet(b, mr / RATE, held)
 ## Сорок миллисекунд речи: проредить до 16 кГц, померить громкость, сжать, послать.
 func _packet(b: PackedVector2Array, ratio: float, held: bool) -> void:
-	var pcm := PackedFloat32Array(); pcm.resize(N); var gain := float(Save.opt("mic_gain")); var sum := 0.0; var w := maxi(int(ratio), 1); var last := b.size() - 1
-	for i in N:
-		var j := int(i * ratio); var s := 0.0
-		for q in w: var f := b[mini(j + q, last)]; s += f.x + f.y
-		s = clampf(s * 0.5 / w * gain, -1.0, 1.0); pcm[i] = s; sum += s * s
-	var rms := sqrt(sum / N); level = lerpf(level, clampf(rms * 6.0, 0.0, 1.0), 0.5)
-	_hang = 0.45 if rms > 0.012 else maxf(_hang - 0.04, 0.0)
-	if rms < 0.00002 and fake == null: _silent += 0.04
+	var pcm := even(b, ratio, float(Save.opt("mic_vol")))
+	if raw < 0.00002 and fake == null: _silent += 0.04
 	else: _silent = 0.0
-	live = able() and (held or _hang > 0.0)
-	if not live and not test: return
+	var was := live; live = able() and (held or _hang > 0.0)
+	if not live and not test: _pre = pcm; return
+	if live and not was and not held and _pre.size() == N: _send(_pre) # порог открылся на середине слова: шлём и его начало
+	_pre = PackedFloat32Array(); _send(pcm)
+var _pre := PackedFloat32Array()
+func _send(pcm: PackedFloat32Array) -> void:
 	var pk := encode(pcm, _seq, _idx); _idx = _end; _seq = (_seq + 1) & 0xffff
 	if live: Net.talk(pk); sent += 1
 	if test: _hear(_self, pk)
+## Ровный голос из любого микрофона: гул срезан, речь подтянута к одной громкости, шум между словами приглушён.
+const LOUD := 0.15              ## к такой громкости тянем речь, это около -16 дБ
+const BOOST := 40.0             ## тихий микрофон поднимаем самое большее на 32 дБ
+var raw := 0.0                  ## громкость как есть, до выравнивания
+var agc := 6.0                  ## во сколько раз сейчас усиливаем
+var speech := false
+var _env := 0.025               ## громкость речи на этом микрофоне
+var _hush := 0.0015             ## громкость тишины на нём же
+var _lr := Vector2(1e-6, 1e-6)
+var _hx := 0.0
+var _hy := 0.0
+var _g := 0.0
+func even(b: PackedVector2Array, ratio: float, vol: float) -> PackedFloat32Array:
+	var pcm := PackedFloat32Array(); pcm.resize(N); var w := maxi(int(ratio), 1); var last := b.size() - 1; var e := Vector2.ZERO
+	for i in range(0, b.size(), 4): e += b[i] * b[i]
+	_lr = _lr.lerp(e * 4.0 / b.size(), 0.2); var a := 0.5; var c := 0.5
+	if _lr.x > _lr.y * 16.0: a = 1.0; c = 0.0 # говорит лишь один канал: второй только убавил бы вдвое
+	elif _lr.y > _lr.x * 16.0: a = 0.0; c = 1.0
+	var sum := 0.0
+	for i in N:
+		var j := int(i * ratio); var s := 0.0
+		for q in w: var f := b[mini(j + q, last)]; s += f.x * a + f.y * c
+		s /= w; _hy = 0.966 * (_hy + s - _hx); _hx = s; pcm[i] = _hy; sum += _hy * _hy
+	raw = sqrt(sum / N); _hush = clampf(lerpf(_hush, raw, 0.3) if raw < _hush else _hush * 1.012, 0.0001, 0.012)
+	speech = raw > maxf(_hush * 2.8, 0.0008); _hang = 0.45 if speech else maxf(_hang - 0.04, 0.0)
+	if speech:
+		_env = lerpf(_env, raw, 0.4 if raw > _env else (0.0 if _others() else 0.12)); var want := clampf(LOUD / maxf(_env, 0.0001), 0.4, BOOST)
+		agc = lerpf(agc, want, 0.55 if want < agc else 0.2)
+	var g1 := agc * vol * (1.0 if _hang > 0.2 else 0.18); var out := 0.0
+	for i in N:
+		var s := pcm[i] * lerpf(_g, g1, minf(i / 200.0, 1.0)); var m := absf(s)
+		if m > 0.55: s = signf(s) * (0.55 + 0.4 * tanh((m - 0.55) / 0.4)) # громкое скругляем, а не рубим
+		pcm[i] = s; out += s * s
+	_g = g1; level = lerpf(level, clampf(sqrt(out / N) * 4.5, 0.0, 1.0), 0.5); return pcm
+## Пока говорит друг, не подтягиваем своё: иначе в микрофон полезет он же из колонок.
+func _others() -> bool:
+	for id: int in ears: if talking(id) > 0.12: return true
+	return false
 ## Микрофон открыт, но от него ни звука: выключен в Windows или запрещён.
 func dead_mic() -> bool: return _open and _silent > 1.5
 

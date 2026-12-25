@@ -147,15 +147,20 @@ func _hints(w: World, me: Player, st: RunState, s: Vector2, fight: bool) -> void
 			["potion", fight and st.hp < st.max_hp() * 0.5 and st.potions > 0, "Здоровья мало. %s: выпить зелье" % L.call("potion")],
 			["loot", fight and w.loots.size() > 0, "Гроши сами летят к вам вблизи. Обереги и оружие берут клавишей %s" % L.call("use")],
 			["map", fight and w.time > 14.0, "%s: карта земли. На ней видны найденные места" % L.call("map")],
-			["rest", w.desc.kind == "rest", "Привал: нечисти хода нет. Торгуйтесь, лечитесь, меняйте древо, а как будете готовы, идите во Врата"],
+			["rest", w.desc.kind == "rest", "Привал: нечисти хода нет. Залечите раны у ключа, гляньте, чем богат перекрёсток, и идите во Врата"],
 			["portal", fight and w.portal_open and w.desc.kind != "rest", "Дело сделано. Откройте сундуки и идите во Врата"]]
 		for q: Array in all:
 			if q[1] and q[0] not in Save.p.hints: hint = q[2]; hint_end = t + 8.0; (Save.p.hints as Array).append(q[0]); break
 	elif t > hint_end: hint = ""
 	if hint != "": tx(Vector2(s.x * 0.5, s.y - 214), hint, 23, Color(Deco.CREAM, clampf(hint_end - t, 0.0, 1.0)), B, 1, 7)
 
+var _ft := 0.0
+var _far := false
 func _cross(me: Player, st: RunState, c: Vector2) -> void:
 	var d := st.w(); var col := Color(1, 0.97, 0.9, 0.92); if Game.ui.modal() or me.mounted or me.down: return
+	if t > _ft: # враг под прицелом дальше предела оружия: прицел тускнеет
+		_ft = t + 0.12; var e := Game.world.nearest(me.cam.global_position, 95.0, false, me.look(), 0.9975); _far = e != null and d.mode != "melee" and e.near(me.cam.global_position) > float(d.range)
+	if _far: col = Color(0.72, 0.76, 0.82, 0.42); tx(c + Vector2(0, 54), "далеко", 18, Color(0.85, 0.88, 0.93, 0.75), B, 1, 5)
 	var a := me.ads; var mode := String(d.mode); var sp := float(d.spread) * (1.0 - 0.5 * a) * 5.0 + me.rec.x * 6.0
 	if mode == "pellet": cv.draw_arc(c, 26.0 + sp, 0, TAU, 40, Color(col, 0.7), 2.0, true); cv.draw_circle(c, 2.0, col)
 	elif mode == "melee": cv.draw_arc(c, 15.0, -2.6, -0.5, 14, col, 2.5, true); cv.draw_circle(c, 2.0, col)
@@ -287,7 +292,7 @@ func _spots(w: World) -> Array:
 	for i in w.havens.size(): out.append([Vector2(w.havens[i].x, w.havens[i].z), "Тихое место", Color("ffd98a"), "it_loaf", false])
 	for th in w.things: if th.seen and not th.used and NOOK.has(th.kind): out.append([Vector2(th.global_position.x, th.global_position.z), NOOK[th.kind][0], Color("d8c8ff"), NOOK[th.kind][1], false])
 	return out
-const NOOK := {"luck": ["Кость удачи", "it_horseshoe"], "mount": ["Камень Горыни", "it_thunderstone"], "brand": ["Бранный камень", "it_axe"], "stall": ["Короб офени", "it_abacus"], "mena": ["Котёл мены", "it_mirror"], "spirit": ["Дух в клети", "it_wolfpaw"], "riddle": ["Кот учёный", "it_book"], "timed": ["Торопливый ларец", "it_hourglass"], "torg": ["Торг с Лихом", "it_snakecrown"], "spring": ["Живой ключ", "it_livingwater"]}
+const NOOK := {"luck": ["Кость удачи", "it_horseshoe"], "mount": ["Камень Горыни", "it_thunderstone"], "brand": ["Бранный камень", "it_axe"], "stall": ["Короб офени", "it_abacus"], "mena": ["Котёл мены", "it_mirror"], "spirit": ["Дух в клети", "it_wolfpaw"], "riddle": ["Кот учёный", "it_book"], "timed": ["Торопливый ларец", "it_hourglass"], "torg": ["Торг с Лихом", "it_snakecrown"], "spring": ["Живой ключ", "it_livingwater"], "anvil": ["Походная наковальня", "it_whetstone"], "lore": ["Камень умений", "it_book"]}
 func _uv(w: World, p: Vector2) -> Vector2: return p / (2.0 * w.level.map_r()) + Vector2(0.5, 0.5)
 ## Круглая карта у края: крутится вместе со взглядом.
 func _minimap(w: World, me: Player, s: Vector2) -> void:

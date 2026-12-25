@@ -37,6 +37,8 @@ func _process(dt: float) -> void:
 		var d := q - p.eye(); var ty := atan2(-d.x, -d.z) + err.x; var tp := atan2(d.y, Vector2(d.x, d.z).length()) + err.y; p.yaw = lerp_angle(p.yaw, ty, 1.0 - exp(-dt * 7.0)); p.pitch = lerpf(p.pitch, tp, 1.0 - exp(-dt * 7.0)); var close := absf(angle_difference(p.yaw, ty)) < 0.12
 		if close and d.length() < rng + 2.0: inp.fire = p.gun != "luk" or p.draw < 1.0; inp.fire_p = int(t * 7.0) % 2 == 0
 		inp.aim = d.length() > 14.0 and not melee; var sd := Vector2(-d.z, d.x).normalized() * strafe; var busy: bool = w.obj.get("k", "") != "boss"; dir = (dir * (1.0 if d.length() > 9.0 or melee or busy else 0.2) + sd * (0.35 if busy else 0.8) + (-Vector2(d.x, d.z).normalized() * (0.45 if busy else 0.8) if d.length() < (3.5 if busy else 6.0) and not melee else Vector2.ZERO)).normalized()
+		var sweet: float = (p.st.w().get("fall", Vector2(20, 40)) as Vector2).x * 1.1 # ближе этого урон полный: туда и подходим
+		if not melee and d.length() > sweet: dir = (dir * 0.4 + Vector2(d.x, d.z).normalized()).normalized()
 		if w.elist.size() > 3 or e.is_boss(): inp.s1 = float(p.st.scd[0]) <= 0.0 and close; inp.s2 = p.st.spells.size() > 1 and float(p.st.scd[1]) <= 0.0 and close; inp.abil = p.acd <= 0.0 and d.length() < 12.0
 	elif goal.distance_to(pos) < 4.5 and p.use_t == null: p.yaw = lerp_angle(p.yaw, atan2(pos.x - goal.x, pos.z - goal.z), 1.0 - exp(-dt * 8.0)); p.pitch = lerpf(p.pitch, -0.2, dt * 4.0)
 	elif dir != Vector2.ZERO: p.yaw = lerp_angle(p.yaw, atan2(-dir.x, -dir.y), 1.0 - exp(-dt * 6.0)); p.pitch = lerpf(p.pitch, 0.0, dt * 4.0)

@@ -32,7 +32,7 @@ var spin_up := 0.0
 var acd := 0.0
 var eagle := 0.0
 var fury := 0.0                ## клич или волчья шкура: урон больше
-var fury_n := 0.35
+var fury_n := 0.2
 var fury_run := 0.0
 var brew := 0.0                ## кипучее слово: заговоры зреют вдвое быстрее
 var wolf := 0.0                ## волчья шкура: удары лечат
@@ -266,7 +266,7 @@ func _act(dt: float) -> void:
 	if inp.s2: say(1)
 	if inp.abil and acd <= 0.0: _ability()
 
-func _hs() -> float: return haste * 0.01 + (0.15 if song > 0.0 else 0.0)
+func _hs() -> float: return haste * 0.01 + (0.1 if song > 0.0 else 0.0)
 ## Сапоги-скороходы: дальняя точка прыжка по земле, без стен и пропастей.
 func blink_to(reach: float) -> Vector3:
 	var d := look(); d.y = 0; d = d.normalized(); var best := global_position; var p := best
@@ -294,7 +294,7 @@ func _spread(deg: float) -> Vector3:
 	var a := randf() * TAU; var r := tan(deg_to_rad(deg)) * sqrt(randf()); return (Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch + cam_kick) * Vector3(cos(a) * r, sin(a) * r, -1.0)).normalized()
 
 func _fire(d: Dictionary) -> void:
-	var rate := st.rate(_hs() + (spin_up * 0.9 if gun == "gusli" else 0.0)); if d.has("spin"): rate *= 1.0 + float(d.spin) * spin_up
+	var rate := st.rate(_hs() + (spin_up * 0.5 if gun == "gusli" else 0.0)); if d.has("spin"): rate *= 1.0 + float(d.spin) * spin_up
 	if d.mode == "bow": rate = 5.0
 	fcd = maxf(fcd, -0.02) + 1.0 / rate; var mode := String(d.mode)
 	loud_t = w.time
@@ -321,7 +321,7 @@ func _fire(d: Dictionary) -> void:
 			if e == null: ends.append(w.cast(_c(from), _spread(3.0), float(d.range)).end); Vfx.bolt(mz, ends[0], col, 0.05, 0.12)
 			var seen := {}; var n := int(d.chain) + int(st.wmod("w_pierce"))
 			while e and n > 0:
-				seen[e.id] = true; var q := e.aim_point(); Vfx.bolt(p, q, col, 0.075, 0.14); ends.append(q); hit(e, dmg, o.merged({"head": false, "part": 0, "pos": q, "dir": (q - p).normalized(), "push": 1.0}, true)); dmg *= 0.62; p = q; n -= 1; e = w.nearest(p, 8.5, false, Vector3.ZERO, 0.0, seen)
+				seen[e.id] = true; var q := e.aim_point(); Vfx.bolt(p, q, col, 0.075, 0.14); ends.append(q); hit(e, dmg, o.merged({"head": false, "part": 0, "pos": q, "dir": (q - p).normalized(), "dist": from.distance_to(q), "push": 1.0}, true)); dmg *= 0.5; p = q; n -= 1; e = w.nearest(p, 5.5, true, Vector3.ZERO, 0.0, seen)
 		"stream":
 			var dir := _spread(3.0); ends.append(from + dir * 4.0); Vfx.burst("jet", mz + dir * 0.25, col, 1.0, dir); Vfx.burst("puff" if d.elem == "fire" else "frost", mz + dir * randf_range(3.0, 7.0), col, 1.6 if d.elem == "fire" else 0.6, dir); Vfx.light(mz + dir * 2.5, col, 1.5, 8.0, 0.12)
 			var got := []
@@ -333,7 +333,7 @@ func _fire(d: Dictionary) -> void:
 				var e: Enemy = z[1]; var pt: Vector3 = z[2]; var l: float = z[0]; if w.sees(from, pt): nn += 1; hit(e, dmg * (1.5 if e.is_boss() else 1.0), o.merged({"nth": 0 if e.is_boss() else nn - 1, "head": false, "part": 1 if e._shielded(dir) else 0, "pos": pt, "dir": dir, "dist": l, "push": 0.6}, true))
 		_:
 			for i in reps:
-				var dir := _spread(spread + (3.0 if i > 0 else 0.0)); var aim: Vector3 = w.cast(from, dir, 90.0).end; var a := mz if from.distance_to(aim) > 2.5 else from + dir * 0.3; var v: Vector3 = (aim - a).normalized() * float(d.speed)
+				var dir := _spread(spread + (3.0 if i > 0 else 0.0)); var aim: Vector3 = w.cast(from, dir, float(d.range)).end; var a := mz if from.distance_to(aim) > 2.5 else from + dir * 0.3; var v: Vector3 = (aim - a).normalized() * float(d.speed)
 				if mode == "lob": v = dir * float(d.speed) + Vector3(0, 2.6, 0)
 				if d.has("grav"): v.y += 1.6
 				if mode == "bow": v *= lerpf(0.42, 1.0, draw)
@@ -353,40 +353,40 @@ func _slash(d: Dictionary) -> void:
 	var fl := Vector3(dir.x, 0, dir.z).normalized(); var c := {"sekira": Color("ffcf8a"), "kosa": Color("c77dff"), "shashka": Color("ffc8a8")}.get(gun, Color("ffe9b8")) as Color
 	var strike := func() -> void:
 		if not ok(): return
-		var dmg := float(d.dmg) * st.w_mult() * (1.0 + st.s("melee")) * (1.7 if third else 1.0); var from := eye(); var any := false; var rch := float(d.range) * (1.15 if third else 1.0); var arc := float(d.get("arc", 0.35)); if sc and third: arc = -2.0
+		var dmg := float(d.dmg) * st.w_mult() * (1.4 if third else 1.0); var from := eye(); var any := false; var rch := float(d.range) * (1.15 if third else 1.0); var arc := float(d.get("arc", 0.35)); if sc and third: arc = -2.0
 		var dr := look(); Vfx.slash(from + fl * 0.35 - Vector3(0, 0.3, 0), yaw, rch * 0.85, c, swing_side, 0.75 if ax and combo != 2 else (0.05 if sc else 0.28), 0.24); var nn := 0; var near := w.elist.duplicate(); near.sort_custom(func(x: Enemy, y: Enemy) -> bool: return x.near(from) < y.near(from))
 		for e: Enemy in near:
 			if e.dead or e.hidden or e.friend(): continue
 			var q := e.near_point(from, dr) - from; var l := q.length() - e.rad - (0.8 if e.is_boss() else 0.0)
-			if l < rch and (l < 0.7 or q.normalized().dot(dr) > arc): any = true; nn += 1; hit(e, dmg * (1.3 if e.is_boss() else 1.0), {"nth": 0 if e.is_boss() else nn - 1, "src": "gun", "melee": true, "crit": 1.0 if third and gun == "shashka" else 0.0, "head": false, "part": 0, "pos": from + q.normalized() * minf(q.length(), rch), "dir": dr, "push": float(d.knock) * (1.8 if third else 1.0), "first": false})
+			if l < rch and (l < 0.7 or q.normalized().dot(dr) > arc): any = true; nn += 1; hit(e, dmg * (1.2 if e.is_boss() else 1.0), {"nth": 0 if e.is_boss() else nn - 1, "src": "gun", "melee": true, "crit": 1.0 if third and gun == "shashka" else 0.0, "head": false, "part": 0, "pos": from + q.normalized() * minf(q.length(), rch), "dir": dr, "push": float(d.knock) * (1.8 if third else 1.0), "first": false})
 		w.smash_area(from + dr * 1.2 - Vector3(0, 0.8, 0), 1.7)
 		if any: trauma = minf(trauma + (0.26 if ax else 0.16), 0.6); Sfx.play("slash_hit", -3.0, 0.75 if ax else 1.0)
 		if third and ax:
 			var p := global_position + fl * 2.6; p.y = w.level.height(p.x, p.z) + 0.2; Net.ev_fast("boom", [p, 3.4, Color("ffb35a")]); Net.req("area", [p, 3.4 * st.area(), dmg * 0.4, {"stun": 0.6}, 9.0]); trauma = minf(trauma + 0.3, 0.8)
 		elif third and gun == "kladenets":
-			var s := Shot.new(); s.side = 0; s.pos = from + dr * 0.7; s.vel = dr * 26.0; s.life = 0.55; s.r = 1.0; s.pierce = 3; s.dmg = dmg * 0.4; s.o = {"src": "gun", "melee": true, "push": 4.0}; s.node = Spells._sickle(Color("ffe2a0"), 1.2); s.spin = Vector3(0, 0.01, 0); w.shoot(s); s.node.basis = Basis.looking_at(-dr if absf(dr.y) < 0.95 else Vector3.RIGHT) * Basis(Vector3.UP, -PI * 0.5)
+			var s := Shot.new(); s.side = 0; s.pos = from + dr * 0.7; s.vel = dr * 26.0; s.life = 0.32; s.r = 1.0; s.pierce = 3; s.dmg = dmg * 0.4; s.o = {"src": "gun", "melee": true, "push": 4.0}; s.node = Spells._sickle(Color("ffe2a0"), 1.2); s.spin = Vector3(0, 0.01, 0); w.shoot(s); s.node.basis = Basis.looking_at(-dr if absf(dr.y) < 0.95 else Vector3.RIGHT) * Basis(Vector3.UP, -PI * 0.5)
 	if ax: w.later(0.13, strike)
 	else: strike.call()
 ## Перунница: искра перескакивает на соседей.
 func _arcs(a: Vector3, b: Vector3, n: int, dmg: float, col: Color) -> void:
 	Vfx.bolt(a, b, col, 0.12, 0.22, 0.03); Vfx.bolt(a, b, Color.WHITE, 0.05, 0.14, 0.05); var seen := {}; var p := b
 	for i in n:
-		var e := w.nearest(p, 9.0, false, Vector3.ZERO, 0.0, seen)
+		var e := w.nearest(p, 6.0, true, Vector3.ZERO, 0.0, seen)
 		if e == null: return
 		seen[e.id] = true; var q := e.aim_point(); Vfx.bolt(p, q, col, 0.08, 0.2); hit(e, dmg, {"src": "gun", "pos": q, "dir": (q - p).normalized(), "push": 1.0}); p = q
 
 ## Звено Змеевой цепи: молния в ещё одного врага.
 func _fifth(a: Vector3, dmg: float) -> void:
-	var e := w.nearest(eye(), 22.0, true, look(), 0.5); if e: var q := e.aim_point(); Vfx.bolt(a, q, Color("a58bff"), 0.09, 0.2); hit(e, dmg, {"src": "item", "pos": q, "st": {"storm": 14.0}})
+	var e := w.nearest(eye(), 14.0, true, look(), 0.5); if e: var q := e.aim_point(); Vfx.bolt(a, q, Color("a58bff"), 0.09, 0.2); hit(e, dmg, {"src": "item", "pos": q, "st": {"storm": 14.0}})
 
 # ---------- Урон врагу ----------
 ## o: src, head, headmul, dist, fall, st, crit, first, melee, part, pos, dir, push
 func hit(e: Enemy, base: float, o: Dictionary) -> void:
 	if e.dead or e.friend(): return
-	var gunny: bool = o.get("src", "") == "gun"; var m := 1.0 + st.s("dmg")
+	var gunny: bool = o.get("src", "") == "gun"; var m := 1.0 + st.s("dmg") + (st.s("melee") if o.get("melee", false) else 0.0)
 	if st.t("full_dmg") and st.hp >= st.max_hp() * 0.9: m += st.tv("full_dmg") * 0.01
 	if st.t("low_dmg") and st.hp < st.max_hp() * 0.4: m += st.tv("low_dmg") * 0.01
-	if st.t("gold_dmg"): m += minf(st.gold / 100.0 * st.tv("gold_dmg"), 15.0) * 0.01
+	if st.t("gold_dmg"): m += minf(st.gold / 100.0 * st.tv("gold_dmg"), 10.0) * 0.01
 	if st.t("opener") and not _met.has(e.id): m += st.tv("opener") * 0.01
 	_met[e.id] = true; if streak > 0: m += st.tv("streak") * 0.01 * streak
 	if st.t("cold_dmg") and e.status_bits() & 6: m += st.tv("cold_dmg") * 0.01
@@ -399,26 +399,27 @@ func hit(e: Enemy, base: float, o: Dictionary) -> void:
 	var ed := e.global_position.distance_to(global_position); if ed < 8.0 + e.rad: m += st.s("near")
 	elif ed > 20.0: m += st.s("far")
 	if fury > 0.0: m += fury_n
-	if mead > 0.0: m += 0.12
-	if sneak > 0.0 and o.get("src", "") != "spell": m += 0.5; sneak = 0.0; Game.ui.hud.word(e.head_pos() + Vector3(0, 0.6, 0), "Из пелены!", Color("c9a8ff"))
-	if cls == "polyanica" and lunge > 0.0 and gunny: m += 0.4; lunge = 0.0
+	if mead > 0.0: m += 0.08
+	if sneak > 0.0 and o.get("src", "") != "spell": m += 0.33; sneak = 0.0; Game.ui.hud.word(e.head_pos() + Vector3(0, 0.6, 0), "Из пелены!", Color("c9a8ff"))
+	if cls == "polyanica" and lunge > 0.0 and gunny: m += 0.25; lunge = 0.0
 	if st.t("first_shot") and o.get("first", false): m += st.tv("first_shot") * 0.01
 	if o.get("src", "") == "spell": m = 1.0
+	elif not gunny: m = 1.0 + (m - 1.0) * 0.4 # умения и безделушки растут от прибавок к урону вполсилы
 	m = maxf(m, 0.2) * w.om("pdmg")
 	var d := base * m * Data.thin(int(o.get("nth", 0)))
 	if e.is_boss(): d *= 1.0 + st.s("boss")
 	elif e.elite != "": d *= 1.0 + st.s("elite")
 	if o.has("dist") and o.has("fall"): var f: Vector2 = o.fall; d *= lerpf(1.0, 0.35, clampf((float(o.dist) - f.x) / maxf(f.y - f.x, 0.1), 0.0, 1.0))
 	var part := int(o.get("part", 0)); var head: bool = o.get("head", false); if head: d *= float(o.get("headmul", 2.0)) * (1.0 + st.s("head"))
-	if cls == "moroz" and e.status_bits() & 36: d *= 1.15
-	d *= e.part_mul(part); var crit := gunny and randf() < st.crit() + float(o.get("crit", 0.0)) + (0.3 if eagle > 0.0 else 0.0)
+	if cls == "moroz" and e.status_bits() & 36: d *= 1.1
+	d *= e.part_mul(part); var crit := gunny and randf() < st.crit() + float(o.get("crit", 0.0)) + (0.18 if eagle > 0.0 else 0.0)
 	if crit: d *= st.crit_mult()
 	var s: Dictionary = (o.get("st", {}) as Dictionary).duplicate(); var el := 1.0 + st.s("elem")
 	for k: String in s: if k in Data.ELEM: s[k] = float(s[k]) * el
 	if gunny:
 		var wd := st.w()
 		for k: String in ["fire", "frost", "storm", "rot"]:
-			var ch := st.s(k) + st.wmod("w_" + k) + (float(wd.echance) if wd.elem == k else 0.0); if ch > 0.0 and randf() < ch * (1.0 if gun != "pishal" else 0.35): s[k] = maxf(d, 14.0) * el
+			var ch := st.s(k) + st.wmod("w_" + k) + (float(wd.echance) if wd.elem == k else 0.0); if ch > 0.0 and randf() < ch * (1.0 if gun != "pishal" else 0.35): s[k] = clampf(d, 3.0, 45.0) * el
 		if wd.elem == "frost" and (wd.mode != "stream" or randf() < 0.2): s.cold = 2 if wd.mode != "stream" else 1
 	if st.t("execute"): s.exec = st.tv("execute") * 0.01
 	if e.is_boss() and e.immune: d = 0.0
@@ -433,8 +434,8 @@ func hit(e: Enemy, base: float, o: Dictionary) -> void:
 
 ## Взрыв моего снаряда.
 func blast(pos: Vector3, r: float, dmg: float, o: Dictionary) -> void:
-	Net.ev_fast("boom", [pos, r, Color("ff9a3a")]); w.smash_area(pos, r); var gunny: bool = o.get("src", "") == "gun"; var m := 1.0 + (st.s("dmg") if gunny else 0.0); var s: Dictionary = (o.get("st", {}) as Dictionary).duplicate(); var crit := gunny and randf() < st.crit() + (0.3 if eagle > 0.0 else 0.0)
-	if gunny: for k: String in ["fire", "frost", "storm", "rot"]: var ch := st.s(k) + st.wmod("w_" + k); if ch > 0.0 and randf() < ch * 1.2: s[k] = dmg * m * (1.0 + st.s("elem"))
+	Net.ev_fast("boom", [pos, r, Color("ff9a3a")]); w.smash_area(pos, r); var gunny: bool = o.get("src", "") == "gun"; var m := 1.0 + (st.s("dmg") if gunny else 0.0); var s: Dictionary = (o.get("st", {}) as Dictionary).duplicate(); var crit := gunny and randf() < st.crit() + (0.18 if eagle > 0.0 else 0.0)
+	if gunny: for k: String in ["fire", "frost", "storm", "rot"]: var ch := st.s(k) + st.wmod("w_" + k); if ch > 0.0 and randf() < ch: s[k] = minf(dmg * m, 45.0) * (1.0 + st.s("elem"))
 	Net.req("area", [pos, r, dmg * m * (st.crit_mult() if crit else 1.0), s, float(o.get("push", 8.0)) * 1.2])
 	var q := global_position + Vector3(0, 0.8, 0) - pos; if gunny and q.length() < r: velocity += q.normalized() * 9.0 + Vector3(0, 4.0, 0)
 
@@ -453,7 +454,7 @@ func _trinkets(dt: float) -> void:
 	_tick += dt
 	if st.t("crow"): _crow += dt; if _crow >= st.tv("crow"): _crow = 0.0; Vfx.ring(global_position + Vector3(0, 1, 0), 9.0, Color("ffd23f"), 0.5); Sfx.play("rooster", -2.0); Net.req("area", [global_position + Vector3(0, 1, 0), 9.0, 10.0, {"stun": 1.4}, 2.0])
 	if st.t("wisp"):
-		_wisp += dt; if _wisp >= 1.0: var e := w.nearest(eye(), 24.0, true); _wisp = 0.7; if e: _wisp = 0.0; var a := eye() + Vector3(sin(w.time * 2.0) * 0.8, 0.7, cos(w.time * 2.0) * 0.8); Vfx.tracer(a, e.aim_point(), Color("8affd8"), 0.09, 0.2); Sfx.play("wisp", -9.0); hit(e, st.tv("wisp"), {"src": "item", "pos": e.aim_point()})
+		_wisp += dt; if _wisp >= 1.0: var e := w.nearest(eye(), 15.0, true); _wisp = 0.7; if e: _wisp = 0.0; var a := eye() + Vector3(sin(w.time * 2.0) * 0.8, 0.7, cos(w.time * 2.0) * 0.8); Vfx.tracer(a, e.aim_point(), Color("8affd8"), 0.09, 0.2); Sfx.play("wisp", -9.0); hit(e, st.tv("wisp"), {"src": "item", "pos": e.aim_point()})
 	if st.t("orbit"):
 		for i in orb_n.size():
 			var a := w.time * 2.6 + i * TAU / orb_n.size(); var p := global_position + Vector3(cos(a) * 2.6, 1.1 + sin(w.time * 2.0 + i) * 0.2, sin(a) * 2.6); orb_n[i].global_position = p
@@ -473,11 +474,11 @@ func say(i: int) -> void:
 	if i >= st.spells.size(): if i == 1: Game.ui.toast("Второй заговор откроется в Древе умений или найдётся в походе"); return
 	if float(st.scd[i]) > 0.0: Sfx.play("deny", -10.0); return
 	st.scd[i] = st.spell_cd(i); var id: String = st.spells[i].id; var pw := st.spell_power(i); spell_row = spell_row % 3 + 1
-	if cls == "witch" and spell_row == 3: pw *= 1.5; Game.ui.hud.word(eye() + look() * 3.0, "Тройное слово!", Color("9dffb0"))
+	if cls == "witch" and spell_row == 3: pw *= 1.33; Game.ui.hud.word(eye() + look() * 3.0, "Тройное слово!", Color("9dffb0"))
 	_cast(id, pw)
 	if st.t("spell_echo") and randf() * 100.0 < st.tv("spell_echo"): w.later(0.45, func() -> void: if ok(): _cast(id, pw))
 func _cast(id: String, pw: float) -> void:
-	var dir := look(); var c := w.cast(eye(), dir, 38.0); var at: Vector3 = c.end; at.y = w.level.height(at.x, at.z); if id == "sapogi": at = blink_to(14.0)
+	var dir := look(); var c := w.cast(eye(), dir, 28.0); var at: Vector3 = c.end; at.y = w.level.height(at.x, at.z); if id == "sapogi": at = blink_to(14.0)
 	cast_t = 1.0; trauma = minf(trauma + 0.12, 0.6); Net.ev("cast", [id, eye(), dir, at, pw, st.area(), randi() % 100000])
 var cast_t := 0.0
 var draw := 0.0                ## натяжение лука 0..1

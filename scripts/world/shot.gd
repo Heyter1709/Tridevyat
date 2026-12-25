@@ -26,3 +26,5 @@ var on_end := Callable():
 var end_id := 0
 var back: Node3D        ## к кому вернуться (серп)
 var age := 0.0
+var far := 0.0            ## предел полёта в шагах, 0: без предела
+var gone := 0.0           ## сколько уже пролетел

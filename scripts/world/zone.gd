@@ -113,7 +113,7 @@ func step(dt: float) -> void:
 		"mead":
 			if _tk <= 0.0:
 				_tk = 0.5; Vfx.burst("rise", pos, COL.mead, r * 0.5)
-				if w.me.ok() and inside(w.me.global_position): w.me.heal(1.5 * power, true); w.me.mead = 0.8
+				if w.me.ok() and inside(w.me.global_position): w.me.heal(2.2 * power, true); w.me.mead = 0.8
 			if _fx <= 0.0: _fx = 0.18; Vfx.burst("puff", pos + Vector3(randf_range(-r, r) * 0.6, 0.15, randf_range(-r, r) * 0.6), Color("fff0c0"), 0.8)
 		"goo": if _fx <= 0.0: _fx = 0.3; Vfx.burst("puff", pos + Vector3(randf_range(-1, 1), 0.1, randf_range(-1, 1)), COL.goo, 0.5)
 		"net": _n.scale = _n.scale.lerp(Vector3.ONE, 1.0 - exp(-dt * 12.0))
@@ -125,7 +125,7 @@ func step(dt: float) -> void:
 		"heal":
 			if _tk <= 0.0:
 				_tk = 0.5; Vfx.burst("rise", pos, COL.heal, r * 0.7)
-				if inside(w.me.global_position): w.me.heal(3.0 * power)
+				if inside(w.me.global_position): w.me.heal(4.4 * power)
 				if mine: for x: Hero in w.heroes.values(): if x.down and inside(x.global_position): Net.ev("revive", [x.peer])
 		"aura": # стихия ходит за героем и бьёт всех вокруг
 			_lit.light_color = Data.ELEM[elem]; if is_instance_valid(hero): pos = hero.global_position; global_position = pos
@@ -160,7 +160,7 @@ func step(dt: float) -> void:
 		"song":
 			if is_instance_valid(hero): pos = hero.global_position; global_position = pos
 			if _tk <= 0.0:
-				_tk = 0.5; if w.me.ok() and inside(w.me.global_position): w.me.song = 0.8; w.me.heal(1.0 * power, true)
+				_tk = 0.5; if w.me.ok() and inside(w.me.global_position): w.me.song = 0.8; w.me.heal(1.5 * power, true)
 			if _fx <= 0.0: _fx = 1.1; Vfx.ring(pos + Vector3(0, 0.1, 0), r, COL.song, 1.3, 0, 0.55); Vfx.burst("rise", pos + Vector3(0, 0.6, 0), COL.song, 1.6); Vfx.flare("p_star", pos + Vector3(randf_range(-2, 2), randf_range(1.5, 2.8), randf_range(-2, 2)), COL.song, 0.5, 0.5)
 		"feast":
 			if _tk <= 0.0:

@@ -188,6 +188,7 @@ func _look(dt: float) -> void:
 	rotation.y = yaw; shown_hp = move_toward(shown_hp, hp / max_hp, dt * 0.8); var b := bits if not Net.is_host() else status_bits(); var fz := b & 4 != 0; hitk = move_toward(hitk, 0.0, dt * 3.2)
 	var d2 := w.me.global_position.distance_squared_to(global_position) if w.me else 0.0; var far := d2 > 1600.0; var each := 1 if d2 < 200.0 or w.elist.size() < 14 and not far else (2 if d2 < 900.0 else (3 if d2 < 5000.0 else 7))
 	if d2 > 25.0 and w.me and (global_position - w.me.global_position).dot(w.me.look()) < 0.0: each = maxi(each, 4) # за спиной
+	elif d2 > 60.0 and w.elist.size() > 80: each += 1 # в большой толпе подробности не видны
 	if far != _far: _far = far; for m: MeshInstance3D in rig.mis: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if far else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	_af += 1; _ad += dt
 	if fz: _ad = 0.0
@@ -285,8 +286,8 @@ func damage(d: float, from: int, st: Dictionary, push: Vector3, _part: int = 0) 
 	if friend() and from != 0: return 0.0
 	if asleep: d *= 1.5; rouse(true)
 	if ward > 0.0: d *= 0.35
-	if shock > 0.0: d *= 1.18
-	if frozen > 0.0: d *= 1.25
+	if shock > 0.0: d *= 1.1
+	if frozen > 0.0: d *= 1.15
 	d += _apply(st, from, d); hp -= d; last_hit = w.time
 	if type == "pech": hp = maxf(hp, 1.0) # печь глохнет, но не гибнет: иначе дело не закончить
 	if float(st.get("exec", 0.0)) > 0.0 and hp / max_hp < float(st.exec) and not is_boss() and def.ai != "static": hp = 0.0
@@ -305,10 +306,10 @@ func _kill(from: int, push: Vector3) -> void:
 	var crew := 1.0 / (1.0 + 0.5 * (Net.count() - 1)) # врагов в артели больше, а гроши и опыт получает каждый
 	if rot_ and int(rot_.n) >= 1:
 		for e in w.in_radius(center(), 4.5): if e != self: e._apply({"rot": float(rot_.dps) * 2.5}, int(rot_.by), 0.0)
-	var g := 0.38 * float(def.gold) * (6.0 if elite == "gold" else (2.5 if elite != "" else 1.0)) * (big * 2.0 if big > 1.3 else 1.0) * (1.0 + 0.2 * Game.ed()); var x := float(def.xp) * (2.5 if elite != "" else 1.0) * (3.0 if big > 1.3 else 1.0) * (1.0 + 0.1 * Game.ed())
+	var g := 0.28 * float(def.gold) * (6.0 if elite == "gold" else (2.5 if elite != "" else 1.0)) * (big * 2.0 if big > 1.3 else 1.0) * (1.0 + 0.2 * Game.ed()); var x := float(def.xp) * (2.5 if elite != "" else 1.0) * (3.0 if big > 1.3 else 1.0) * (1.0 + 0.1 * Game.ed())
 	if flags & 8: g = 0.0; x = 0.0; crew = 0.0 # лишняя нечисть у врат: ни грошей, ни опыта
 	Net.ev("h_die", [id, from, push.limit_length(9.0), roundi(x * crew), int(g * crew + (randf() if g > 0.0 else 0.0))])
-	if type == "keg": var kp := center(); w.later(0.1, func() -> void: w.area(from, kp, 5.4, 150.0 * (1.0 + 0.32 * int(w.desc.depth)), {"fire": 40.0}, 12.0))
+	if type == "keg": var kp := center(); w.later(0.1, func() -> void: w.area(from, kp, 5.4, 95.0 * (1.0 + 0.28 * int(w.desc.depth)), {"fire": 40.0}, 12.0))
 	if w.director: w.director.on_death(self)
 
 ## Стихии и их сочетания. Возвращает прибавку к урону.
@@ -316,7 +317,7 @@ func _apply(st: Dictionary, from: int, d: float) -> float:
 	var add := 0.0; var bs: bool = is_boss() or def.ai == "static"
 	if st.has("stun") and not bs: _stun(float(st.stun))
 	if st.has("fire"):
-		if rot_: var q := float(st.fire) * 1.1 + float(rot_.dps) * 4.0; rot_ = {}; Net.ev("h_react", [id, "flare", center()]); _boom.call_deferred(center(), 3.6, q, from)
+		if rot_: var q := float(st.fire) * 0.8 + float(rot_.dps) * 2.5; rot_ = {}; Net.ev("h_react", [id, "flare", center()]); _boom.call_deferred(center(), 3.6, q, from)
 		elif chill > 0.0 or frozen > 0.0:
 			chill = 0.0; chill_n = 0; frozen = 0.0; add += float(st.fire) * 0.8; Net.ev("h_react", [id, "steam", center()]); if not bs: _stun(1.2)
 		else: burn = {"t": 3.0, "dps": maxf(float(st.fire) * 0.33, float(burn.get("dps", 0.0))), "by": from}
@@ -337,8 +338,8 @@ func _apply(st: Dictionary, from: int, d: float) -> float:
 ## Доля от здоровья при расколе. С передышкой, иначе дробь двух стихий снимает вожака за секунды.
 var _crack_t := -9.0
 func _crack(bs: bool) -> float:
-	if w.time - _crack_t < (1.6 if bs else 0.5): return 0.0
-	_crack_t = w.time; return max_hp * (0.005 if bs else 0.07)
+	if w.time - _crack_t < (2.0 if bs else 1.2): return 0.0
+	_crack_t = w.time; return max_hp * (0.004 if bs else 0.04)
 func _boom(p: Vector3, r: float, q: float, from: int) -> void: w.area(from, p, r, q, {}, 7.0)
 func _stun(t: float) -> void:
 	if t > stun: stun = t

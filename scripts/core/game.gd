@@ -98,7 +98,7 @@ func _link(s: String) -> void:
 		"back": ui.toast("Связь восстановлена")
 func _go() -> void:
 	if world == null: return
-	state = "hub" if _desc.kind == "hub" else "stage"; ui.hide_loading(); world.go(); Sfx.place(_desc.biome); Sfx.music(Data.BIOMES[_desc.biome].music if _desc.kind != "boss" else "boss"); Sfx.heat = 0.0
+	state = "hub" if _desc.kind == "hub" else "stage"; ui.hide_loading(); world.go(); Sfx.place(_desc.biome); Sfx.theme("prival" if _desc.kind == "rest" else (Data.BIOMES[_desc.biome].music if _desc.kind != "boss" else "")); Sfx.heat = 0.0
 	if state == "hub" and Save.p.has("regrow"):
 		Save.p.erase("regrow"); Save.save(); ui.queue.append(func() -> void: ui.notice("Древа героев выросли до 157 узлов, и расплаты в них больше нет.\nСтупени героев целы, все очки снова свободны: разложите их у древа."))
 	if state == "hub" and Save.p.has("back"):

@@ -76,7 +76,7 @@ static func settings(ui: Ui, tab: int) -> void:
 static func _talk_rows(ui: Ui, s: Dictionary, row: Callable, slide: Callable, pct: Callable, apply: Callable, g: Control) -> void:
 	g.add_child(Deco.label("Голосовой чат", 23, Deco.CREAM, Deco.bold())); var o := Deco.hbox(6)
 	for i in 3: var b := Deco.btn(["Выключен", "По кнопке " + Controls.label("voice"), "Всегда"][i], func() -> void: s.vmode = i; Talk.test = false; apply.call(); settings(ui, 1), 0, 19); b.disabled = int(s.vmode) == i; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; o.add_child(b)
-	row.call("Говорить", o); slide.call("Громкость друзей", "talk", 0.0, 1.0, 0.05, pct); slide.call("Чуткость микрофона", "mic_gain", 0.3, 3.0, 0.1, func(q: float) -> String: return "×%.1f" % q)
+	row.call("Говорить", o); slide.call("Громкость друзей", "talk", 0.0, 3.0, 0.05, pct); slide.call("Мой голос у друзей", "mic_vol", 0.2, 3.0, 0.05, pct)
 	var devs := Array(AudioServer.get_input_device_list()); var m := OptionButton.new(); m.clip_text = true; m.custom_minimum_size = Vector2(260, 34)
 	for i in devs.size(): m.add_item("Как в Windows" if devs[i] == "Default" else String(devs[i]).left(44), i); if devs[i] == AudioServer.get_input_device(): m.select(i)
 	m.item_selected.connect(func(i: int) -> void: s.mic = String(devs[i]); AudioServer.set_input_device(devs[i]); apply.call()); row.call("Микрофон", m)
@@ -84,7 +84,7 @@ static func _talk_rows(ui: Ui, s: Dictionary, row: Callable, slide: Callable, pc
 	var tb := Deco.btn("Проверить", func() -> void: pass, 170, 19); tb.toggle_mode = true; tb.button_pressed = Talk.test; tb.toggled.connect(func(q: bool) -> void: Talk.test = q; tb.text = "Слышу себя" if q else "Проверить"); t.add_child(tb); t.add_child(lv); row.call("Проба (лучше в наушниках)", t)
 	var hint := Deco.label("", 17, Deco.DIM); g.add_child(hint)
 	lv.draw.connect(func() -> void: pass); var tm := Timer.new(); tm.wait_time = 0.05; tm.autostart = true; lv.add_child(tm); tm.process_mode = Node.PROCESS_MODE_ALWAYS
-	tm.timeout.connect(func() -> void: lv.value = Talk.level; hint.text = "Микрофон не открылся. Разрешите его в настройках Windows: Конфиденциальность, Микрофон." if Talk.denied else ("Микрофон молчит. Проверьте, не выключен ли он." if Talk.dead_mic() else "Микрофон открыт, только пока вы говорите. Записи не хранятся."))
+	tm.timeout.connect(func() -> void: lv.value = Talk.level; hint.text = "Микрофон не открылся. Разрешите его в настройках Windows: Конфиденциальность, Микрофон." if Talk.denied else ("Микрофон молчит. Проверьте, не выключен ли он." if Talk.dead_mic() else ("Микрофон тихий, игра усиливает его в %d раз. Записи не хранятся." % roundi(Talk.agc) if Talk.test and Talk.agc > 8.0 else "Громкость голоса выравнивается сама. Записи не хранятся.")))
 	lv.tree_exiting.connect(func() -> void: Talk.test = false)
 static func pause(ui: Ui) -> void:
 	var f := _frame("Передышка", 360); var v: VBoxContainer = f[1]; v.add_child(Deco.btn("Продолжить", ui.close, 360)); v.add_child(Deco.btn("Как играть", func() -> void: help(ui), 360)); v.add_child(Deco.btn("Настройки", func() -> void: settings(ui, 0), 360))
@@ -121,6 +121,7 @@ static func items(ui: Ui, n: int, floor_r: int, title: String) -> void:
 	v.add_child(_row(cs)); ui.open(f[0], "choice", 0.5)
 static func wtext(w: Dictionary, st: RunState = null) -> String:
 	var d: Dictionary = Data.WEAPONS[w.id]; var m: float = Data.RARITY_MULT[int(w.r)]; var t := "Урон %d%s" % [roundi(float(d.dmg) * m), (" × %d" % d.pellets) if int(d.pellets) > 1 else ""]; t += ", %.1f в секунду" % float(d.rate); if int(d.mag) > 0: t += ", запас %d" % int(d.mag)
+	t += ", бьёт на %d шагов" % roundi(float(d.range))
 	for a: String in w.aff: t += "\n• " + Data.describe(Data.AFFIXES[a].mods)
 	return t
 static func weapon(ui: Ui, wp: Dictionary, back: Callable = Callable()) -> void:
@@ -308,7 +309,7 @@ static func forge(ui: Ui) -> void:
 	var f := _frame("Кузница Михайло Потапыча"); var v: VBoxContainer = f[1]; _embers(v); v.add_child(Deco.label("Первое оружие для героя «%s». Открытое может встретиться и в походе." % Data.CLASSES[Save.p.cls].name, 19, Deco.DIM, null, 1)); var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12); var cur := Save.cls_weapon(Save.p.cls)
 	for id: String in Data.WEAPONS:
 		var d: Dictionary = Data.WEAPONS[id]; var own: bool = id in Save.p.weapons; var lv := int((Save.p.mastery as Dictionary).get(id, 0)); var q := Deco.vbox(6); var c := card(d.model, d.name, "мастерство %d из 5" % lv if own else "не открыто", d.text, Deco.GOLD if id == cur else Deco.CREAM, func() -> void: _take_weapon(ui, id), Vector2(258, 250), "в руках" if id == cur else ("взять" if own else "%d углей" % Data.WEAPON_UNLOCK[id])); q.add_child(c)
-		var b := Deco.btn("Ковать · %d" % Data.MASTERY_COST[lv] if own and lv < 5 else ("Выковано" if lv >= 5 else "—"), func() -> void: _master(ui, id, lv), 258, 18); b.disabled = not own or lv >= 5; b.tooltip_text = "Каждая ступень: +3% урона этим оружием"; q.add_child(b); g.add_child(q)
+		var b := Deco.btn("Ковать · %d" % Data.MASTERY_COST[lv] if own and lv < 5 else ("Выковано" if lv >= 5 else "—"), func() -> void: _master(ui, id, lv), 258, 18); b.disabled = not own or lv >= 5; b.tooltip_text = "Каждая ступень: +1,5% урона этим оружием"; q.add_child(b); g.add_child(q)
 	v.add_child(_scroll(1390, 575, g)); v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); ui.open(f[0], "forge")
 static func _take_spell(ui: Ui, id: String) -> void:
 	if id not in Save.p.spells:
@@ -329,7 +330,7 @@ static func fox(ui: Ui, look: String = "") -> void:
 	var f := _frame("Герои и облик"); var v: VBoxContainer = f[1]; _embers(v); var g := GridContainer.new(); g.columns = 5; g.add_theme_constant_override("h_separation", 12); g.add_theme_constant_override("v_separation", 12)
 	for id: String in Data.CLASSES:
 		var c: Dictionary = Data.CLASSES[id]; var on: bool = Save.p.cls == id; var own: bool = id in Save.p.classes
-		g.add_child(card(c.model, c.name, "%s · здоровье %d · бег %.1f" % [c.role, c.hp, c.speed], "%s\n%s: %s" % [c.text, c.ability, c.ability_text], Deco.GOLD if on else (Deco.CREAM if own else Deco.DIM), func() -> void: _take_hero(ui, id), Vector2(286, 440), "в строю" if on else ("выбрать" if own else "позвать · %d углей" % int(c.price))))
+		g.add_child(card(c.model, c.name, "%s · здоровье %d · бег %.1f" % [c.role, c.hp, c.speed], "%s\n%s: %s" % [c.text, c.ability, Data.abil_text(c.ability_text)], Deco.GOLD if on else (Deco.CREAM if own else Deco.DIM), func() -> void: _take_hero(ui, id), Vector2(286, 440), "в строю" if on else ("выбрать" if own else "позвать · %d углей" % int(c.price))))
 	v.add_child(_scroll(1500, 505, g)); var pq: Array = Save.p.paint.get(Save.p.cls, [0, 0])
 	for part in 2:
 		var h := Deco.hbox(8); h.alignment = BoxContainer.ALIGNMENT_CENTER; h.add_child(Deco.label(["Ткань", "Отделка"][part], 20))

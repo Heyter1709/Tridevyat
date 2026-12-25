@@ -66,19 +66,19 @@ func heavy() -> String:
 	var l: Array = (Data.BIOMES[w.desc.biome].enemies as Dictionary).keys().filter(func(k: String) -> bool: return float(Data.ENEMIES[k].cost) >= 2.4 and k != "vorozheya" and float(Data.ENEMIES[k].get("from", 0)) <= ed() + 1.0)
 	return l[rng.randi() % l.size()] if l.size() > 0 else "volkolak"
 func _elem() -> String: return ["fire", "frost", "storm", "rot"][rng.randi() % 4]
-func elite_chance() -> float: return (0.05 + 0.024 * ed() + 0.02 * (Net.count() - 1)) * w.om("elite") * (2.0 if int(w.desc.heat) >= 3 else 1.0)
+func elite_chance() -> float: return (0.05 + 0.03 * ed() + 0.02 * (Net.count() - 1)) * w.om("elite") * (2.0 if int(w.desc.heat) >= 3 else 1.0)
 func alive() -> int:
 	var n := 0
 	for e in w.elist: if not e.dead and e.def.ai != "static" and not e.asleep: n += 1
 	return n
 static var few := 1.0         ## проверкам: доля обычного напора
-func cap() -> int: return clampi(int(few * (12.0 + ed() * 1.6) * (1.0 + 0.32 * Data.crew(depth(), Net.count())) * sqrt(w.om("count"))), 1, 64)
+func cap() -> int: return clampi(int(few * (12.0 + ed() * 2.6) * (1.0 + 0.32 * Data.crew(depth(), Net.count())) * sqrt(w.om("count"))), 1, 84)
 ## Обычная мера одного зова: растёт с лихом похода.
-func call_size(k: float) -> float: return k * (1.0 + 0.13 * ed())
+func call_size(k: float) -> float: return k * (1.0 + 0.21 * ed())
 ## Собрать отряд на b сил: одна главная порода, при ней немного другой. [[порода, лихость], ...]
 func compose(b: float, most: float = 99.0) -> Array:
 	var out := []; var a := _pick(minf(most, maxf(b * 0.6, 1.0))); var c := _pick(minf(most, maxf(b * 0.5, 1.0))); var ec := elite_chance(); var i := 0
-	while b > 0.3 and i < 24:
+	while b > 0.3 and i < 34:
 		var ty := a if rng.randf() < 0.68 or i == 0 else c; var cost := float(Data.ENEMIES[ty].cost); i += 1
 		if cost > b + 0.8: ty = "zlyden" if (Data.BIOMES[w.desc.biome].enemies as Dictionary).has("zlyden") else "upyr"; cost = float(Data.ENEMIES[ty].cost)
 		var el := "" if rng.randf() > ec else (["fire", "frost", "storm", "rot", "gold"][rng.randi() % 5] as String); out.append([ty, el]); b -= cost * (1.0 if el == "" else 2.0)
@@ -92,7 +92,7 @@ func release(c: Vector3, b: float, near: float = 15.0, away: float = 26.0, fl: i
 		i += 1
 func _rise(at: Vector3, q: Array, fl: int = 0) -> void:
 	var p := Vector2(at.x, at.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.6, 3.2)
-	if Game.state == "stage" and w.elist.size() < 110: w.spawn(q[0], w.level.at(p) if w.level.walkable(p) else at, q[1], 1.0, 1.0, fl)
+	if Game.state == "stage" and w.elist.size() < 140: w.spawn(q[0], w.level.at(p) if w.level.walkable(p) else at, q[1], 1.0, 1.0, fl)
 ## Зов из нескольких накатов. После последнего тишина.
 func siege(c: Vector3, b: float, n: int, gap: float, tag: String = "", near: float = 16.0, away: float = 28.0) -> void: sieges.append({"c": c, "b": b, "n": n, "gap": gap, "t": 0.6, "near": near, "away": away, "tag": tag})
 func calm_down(tag: String) -> void: sieges = sieges.filter(func(q: Dictionary) -> bool: return q.tag != tag)

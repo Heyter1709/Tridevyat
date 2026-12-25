@@ -6,7 +6,7 @@ signal failed(msg: String)
 signal joined
 const PORT := 27015
 const LAN_PORT := 27016
-const PROTO := 5          ## менять при несовместимых изменениях
+const PROTO := 6          ## менять при несовместимых изменениях
 const MAX := 4
 var players := {}          ## номер -> {name, cls, paint, weapon, ready, lvl}
 var mode := "none"         ## none, solo, host, client
