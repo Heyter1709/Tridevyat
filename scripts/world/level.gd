@@ -53,6 +53,10 @@ const LOOK := {
 		"sun": "ffdcc0", "sun_e": 1.9, "amb": "6c74a8", "amb_e": 1.05, "fog": "3a2636", "fog_d": 0.0068, "vfog": 0.008, "valb": "b098a8", "rim": "ff7a4a", "exp": 1.05, "sat": 1.04,
 		"base": ["2a2426", "645a58"], "path": ["4a3a34", "9a8070"], "rock": ["241e26", "5e525c"], "sec": ["2c1014", "6a2624"], "bch": 0, "pch": 5, "sch": 2, "wet": 0.45,
 		"g_low": "1c1a16", "g_high": "6a5c3a", "g_alt": "b8603a", "g_n": 0.4, "g_h": 0.8, "top_c": "5a4a48", "top_a": 0.4, "fire_c": "ff6a30", "wind": 0.9, "fl": "ff4a3a", "fx": ["p_soft", "ff6a40", 340, 0.07, Vector3(0.6, 1.0, 0.3), 1.1, 3.6]},
+	"baikal": {"top": "0c3f9a", "mid": "4a9ae0", "hor": "ffe4b8", "ground": "1c3448", "ca": "a8b4cc", "cb": "ffffff", "clouds": 0.5, "stars": 0.0, "aurora": 0.0, "moon": 0.0, "mdir": Vector3(0.62, 0.4, 0.62), "mcol": "fff0cc",
+		"sun": "ffe2b0", "sun_e": 2.0, "amb": "7ca0d8", "amb_e": 0.9, "fog": "8cb8dc", "fog_d": 0.0022, "vfog": 0.0018, "valb": "c8e0f8", "rim": "7fd8ff", "exp": 0.88, "sat": 1.18, "water": ["1a8fd0", "04285c", "d8f2ff"],
+		"base": ["4a4a20", "a89a3e"], "path": ["6a5a48", "b8a488"], "rock": ["4a4a54", "a4a2a4"], "sec": ["8c8a84", "e0dcd0"], "bch": 1, "pch": 0, "sch": 0, "wet": 0.15,
+		"g_low": "4a4a1c", "g_high": "b89c3a", "g_alt": "e8c060", "g_n": 0.8, "g_h": 0.68, "top_c": "c8a040", "top_a": 0.3, "fire_c": "7fd0ff", "wind": 1.3, "fl": "b8a0ff", "fx": ["p_leaf", "ffc040", 210, 0.075, Vector3(1.2, -0.7, 0.5), 0.9, 1.1]},
 	"hub": {"top": "141c48", "mid": "6a4680", "hor": "ff9a5e", "ground": "2a2030", "ca": "4a3468", "cb": "ffa87a", "clouds": 0.55, "stars": 0.5, "aurora": 0.0, "moon": 0.9, "mdir": Vector3(-0.35, 0.3, -0.85), "mcol": "ffe8c8",
 		"sun": "ffb070", "sun_e": 1.7, "amb": "6a6098", "amb_e": 0.85, "fog": "80587a", "fog_d": 0.0042, "vfog": 0.0065, "valb": "ffc09a", "rim": "ffa870", "exp": 1.05, "sat": 1.12,
 		"base": ["2a3a24", "6f8a3e"], "path": ["4a3828", "9a7a54"], "rock": ["3a3a46", "7a7880"], "sec": ["5a4028", "a87838"], "bch": 1, "pch": 5, "sch": 0, "wet": 0.0,
@@ -71,6 +75,7 @@ const PROPS := {
 	"iriy": [["p_apple", 34, 8.0, 0.85, 1.35, 0.6, "c", "o"], ["p_apple", 30, 7.0, 1.2, 1.7, 0.7, "c", "e"], ["p_birch_a", 22, 6.5, 0.9, 1.4, 0.4, "c", "o"], ["p_tree_l", 14, 11.0, 0.9, 1.4, 0.7, "c", "o"], ["p_bush_y", 60, 3.0, 0.8, 1.6, 0.0, "-", "o"], ["p_iris", 130, 2.0, 0.8, 1.6, 0.0, "-", "o"], ["p_iris", 60, 2.6, 0.8, 1.3, 0.0, "-", "p"], ["p_fern_g", 70, 2.0, 0.7, 1.3, 0.0, "-", "o"], ["p_fount", 5, 34.0, 0.9, 1.1, 1.9, "h", "o"], ["p_arch", 8, 22.0, 0.9, 1.2, 0.0, "t", "p"], ["p_pillar", 18, 10.0, 0.6, 1.1, 0.7, "h", "o"], ["p_rock_s", 24, 6.0, 0.5, 1.3, 1.5, "h", "o"], ["p_rock_s", 44, 4.5, 0.8, 1.9, 0.0, "h", "s"], ["p_cliff_n", 26, 11.0, 0.9, 1.7, 6.0, "h", "e"], ["p_oak", 3, 40.0, 0.8, 1.05, 1.9, "c", "o"]],
 	"kapishche": [["p_idol_a", 16, 13.0, 0.7, 1.4, 1.0, "h", "o"], ["p_idol_b", 18, 11.0, 0.7, 1.4, 0.8, "h", "o"], ["p_idol_a", 16, 13.0, 1.6, 2.6, 1.6, "h", "e"], ["p_pyre", 14, 13.0, 0.8, 1.2, 1.0, "h", "o"], ["p_bloodstone", 26, 7.0, 0.7, 1.5, 0.8, "h", "o"], ["p_chains", 12, 14.0, 0.9, 1.4, 0.5, "h", "o"], ["p_rock_o", 54, 4.5, 0.7, 1.9, 0.0, "h", "s"], ["p_rock_o", 26, 6.0, 0.5, 1.4, 1.5, "h", "o"], ["p_cliff_o", 26, 11.0, 0.9, 1.6, 6.0, "h", "e"], ["p_tree_burnt_a", 26, 7.0, 0.9, 1.5, 0.55, "c", "o"], ["p_tree_burnt_b", 30, 5.5, 1.1, 1.8, 0.5, "c", "e"], ["p_skullpole", 30, 8.0, 0.9, 1.4, 0.0, "-", "p"], ["p_candles", 40, 4.0, 0.9, 1.5, 0.0, "-", "o"], ["p_bones", 36, 5.0, 0.9, 1.9, 0.0, "-", "o"], ["p_fern_c", 70, 2.0, 0.7, 1.4, 0.0, "-", "o"], ["p_rock_c", 90, 1.8, 0.6, 1.6, 0.0, "-", "o"], ["p_ribs", 4, 26.0, 1.0, 1.7, 0.0, "t", "o"], ["p_grave_b", 16, 6.0, 0.8, 1.3, 0.5, "h", "o"]],
 	"nav": [["p_bonetree_a", 44, 6.5, 0.8, 1.5, 0.45, "c", "o"], ["p_bonetree_b", 44, 5.0, 0.8, 1.4, 0.35, "c", "o"], ["p_bonetree_a", 46, 5.5, 1.2, 1.9, 0.6, "c", "e"], ["p_spire_b", 12, 12.0, 0.6, 1.2, 1.5, "h", "o"], ["p_spire_a", 34, 8.0, 1.2, 2.2, 2.4, "h", "e"], ["p_hand", 10, 15.0, 0.8, 1.7, 0.6, "h", "o"], ["p_candles", 60, 4.0, 0.9, 1.7, 0.0, "-", "o"], ["p_candles", 26, 6.0, 0.9, 1.4, 0.0, "-", "p"], ["p_grave_b", 34, 5.0, 0.8, 1.3, 0.5, "h", "o"], ["p_ribs", 6, 18.0, 0.9, 1.6, 0.0, "t", "o"], ["p_rock_d", 26, 6.0, 0.5, 1.4, 1.5, "h", "o"], ["p_rock_d", 50, 4.5, 0.8, 2.0, 0.0, "h", "s"], ["p_mush_s", 80, 2.2, 0.8, 2.0, 0.0, "-", "o"], ["p_bones", 26, 6.0, 0.9, 1.8, 0.0, "-", "o"], ["p_skullpole", 14, 11.0, 0.9, 1.3, 0.0, "-", "p"], ["p_menhir", 14, 9.0, 0.8, 1.4, 0.8, "h", "o"]],
+	"baikal": [["p_larch", 46, 7.0, 0.8, 1.35, 0.45, "c", "o"], ["p_larch", 30, 6.0, 1.1, 1.6, 0.5, "c", "e"], ["p_pine_a", 34, 6.0, 0.9, 1.4, 0.4, "c", "o"], ["p_serge", 12, 15.0, 0.9, 1.15, 0.9, "c", "p"], ["p_ytotem", 14, 13.0, 0.9, 1.25, 0.35, "c", "p"], ["p_nest", 12, 13.0, 0.8, 1.2, 1.2, "h", "o"], ["p_rock_l", 24, 6.0, 0.5, 1.3, 1.6, "h", "o"], ["p_rock_l", 46, 4.5, 0.8, 2.0, 0.0, "h", "s"], ["p_cliff_n", 26, 10.0, 1.0, 1.8, 6.0, "h", "e"], ["p_boat", 9, 16.0, 0.9, 1.15, 1.3, "h", "b"], ["p_rock_c", 120, 1.8, 0.6, 1.7, 0.0, "-", "o"], ["p_rock_c", 90, 1.5, 0.8, 2.0, 0.0, "-", "w"], ["p_reed", 40, 1.8, 0.7, 1.1, 0.0, "-", "w"], ["p_bush_y", 60, 3.2, 0.7, 1.4, 0.0, "-", "o"], ["p_fern_y", 90, 2.2, 0.6, 1.1, 0.0, "-", "o"], ["p_log", 12, 8.0, 0.8, 1.4, 0.0, "t", "o"], ["p_bones", 18, 7.0, 0.9, 1.6, 0.0, "-", "o"], ["p_stump_g", 14, 7.0, 0.8, 1.2, 0.55, "c", "o"]],
 	"hub": [["p_pine_a", 90, 4.2, 0.9, 1.5, 0.4, "c", "e"], ["p_pine_b", 60, 3.5, 0.8, 1.4, 0.35, "c", "e"], ["p_rock_a", 14, 8.0, 0.5, 1.2, 1.5, "h", "e"], ["p_rock_c", 60, 2.0, 0.6, 1.5, 0.0, "-", "o"], ["p_fern_g", 60, 2.0, 0.7, 1.2, 0.0, "-", "e"], ["p_bush_g", 26, 3.0, 0.7, 1.3, 0.0, "-", "e"]],
 }
 
@@ -104,30 +109,27 @@ var prop_mat: ShaderMaterial
 var _shape_cache := {}
 
 ## Склад земли: у каждой местности их несколько, выпадает по зерну.
-const RELIEF := {"swamp": ["hollows", "hills"], "steppe": ["hills", "ravines"], "mines": ["terraces", "canyon"], "rifei": ["mountains", "pass"], "burnt": ["canyon", "crater"], "luko": ["coast", "hills"], "nav": ["crater", "spurs"], "dno": ["hollows", "canyon"], "iriy": ["hills", "terraces"], "kapishche": ["spurs", "crater"], "koschei": ["mountains", "terraces"], "hub": ["hub"]}
+const RELIEF := {"swamp": ["hollows", "hills"], "steppe": ["hills", "ravines"], "mines": ["terraces", "canyon"], "rifei": ["mountains", "pass"], "burnt": ["canyon", "crater"], "luko": ["coast", "hills"], "nav": ["crater", "spurs"], "dno": ["hollows", "canyon"], "iriy": ["hills", "terraces"], "kapishche": ["spurs", "crater"], "koschei": ["mountains", "terraces"], "baikal": ["coast"], "hub": ["hub"]}
 const RELIEF_NAME := {"hollows": "низины и озёра", "hills": "холмы", "ravines": "балки и овраги", "terraces": "уступы", "canyon": "ущелья", "mountains": "горы", "pass": "перевал", "crater": "кольцо гор", "coast": "морской берег", "spurs": "отроги", "hub": ""}
 static func relief_of(b: String, sd: int) -> String: var l: Array = RELIEF[b]; return l[posmod(sd / 7, l.size())]
 func setup(d: Dictionary) -> void:
 	desc = d; biome = d.biome; kind = d.kind; look = LOOK[biome]
-	rng.seed = int(d.seed); R = {"stage": 156.0, "boss": 54.0, "hub": 34.0, "rest": 40.0, "park": 118.0}[kind]; relief = String(d.get("relief", "")) if String(d.get("relief", "")) != "" else relief_of(biome, int(d.seed))
+	rng.seed = int(d.seed); R = {"stage": 156.0, "boss": 54.0, "hub": 34.0, "rest": 40.0}[kind]; relief = String(d.get("relief", "")) if String(d.get("relief", "")) != "" else relief_of(biome, int(d.seed))
 	if kind in ["boss", "rest"]: relief = "arena"
-	if kind == "park": relief = "park"
 	match kind:
 		"stage": STEP = 1.5; N = 257
 		"boss", "rest": N = 193
 		"hub": N = 161
-		"park": STEP = 2.5; N = 129
 	HALF = (N - 1) * STEP * 0.5; GN = int(HALF * 2.0 / CELL); _dir = Vector2.from_angle(float(int(d.seed) % 628) * 0.01)
 	for i in 5:
 		var n: FastNoiseLite = [n1, n2, n3, n4, n5][i]; n.seed = int(d.seed) % 100000 + i * 77; n.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH; n.frequency = [0.014, 0.045, 0.02, 0.0068, 0.0082][i]; n.fractal_octaves = [3, 3, 2, 2, 2][i]
-	if look.has("water") or biome in ["swamp", "luko", "dno"]: water_y = -0.38
+	if biome in ["swamp", "luko", "dno", "baikal"]: water_y = -0.38
 	if biome == "burnt" and kind == "stage": lava_y = -2.35
-	if kind == "park": water_y = -39.5 if water_y > -50.0 else water_y; lava_y = -38.0 if biome == "burnt" else lava_y
 
 func build(progress: Callable) -> void:
 	_place_pois(); progress.call(0.08); await get_tree().process_frame
 	await _heights(); if kind == "stage": await _ramps()
-	if kind != "park": _reach()
+	_reach()
 	if kind == "stage": _spots()
 	progress.call(0.35); await get_tree().process_frame
 	_terrain(); progress.call(0.5); await get_tree().process_frame
@@ -137,9 +139,9 @@ func build(progress: Callable) -> void:
 	if kind == "rest": _rest()
 	if kind == "stage": _dress_sites(); progress.call(0.6); await get_tree().process_frame
 	_props(); progress.call(0.78); await get_tree().process_frame
-	if kind != "park": await _grass()
+	await _grass()
 	progress.call(0.9); await get_tree().process_frame
-	if kind != "park": _grid()
+	_grid()
 	if kind == "stage": _map()
 	progress.call(1.0)
 ## Разложить тяжёлый расчёт по ядрам. f(i) не должна трогать дерево сцены.
@@ -172,10 +174,9 @@ func _node(p: Vector2, r: float) -> int: nodes.append([p, r, 0.0]); return nodes
 func _dry(p: Vector2) -> bool: return water_y < -50.0 or _raw(p.x, p.y) > water_y + 1.0
 func _place_pois() -> void:
 	if kind == "hub":
-		_poi("spawn", Vector2(0, 9), 30.0); pois["portal"] = Vector2(0, -21); return
+		_poi("spawn", Vector2(0, 9), 30.0); pois["spawn"] = Vector2(-1.2, 17.2); pois["portal"] = Vector2(0, -21); return
 	if kind == "boss":
 		_poi("center", Vector2.ZERO, 44.0); pois["spawn"] = Vector2(0, 37); pois["portal"] = Vector2(0, -37); return
-	if kind == "park": pois["spawn"] = Vector2(92, 0); pois["portal"] = Vector2(0, 92); return
 	if kind == "rest":
 		_poi("center", Vector2.ZERO, 29.0); pois["spawn"] = Vector2(0, 21); pois["portal"] = Vector2(0, -22); return
 	var a := rng.randf() * TAU
@@ -224,8 +225,7 @@ func _raw(x: float, z: float) -> float:
 	var h := 0.0; var a := n1.get_noise_2d(x, z); var b := n2.get_noise_2d(x, z); var c := n4.get_noise_2d(x, z)
 	match relief:
 		"hub": h = a * 3.0 + b * 0.6
-		"park": return -42.0 + a * 9.0 + b * 1.5 + maxf(c, 0.0) * 34.0
-		"arena": h = a * 6.0 + b * 1.3
+		"arena": h = a * 6.0 + b * 1.3; if biome == "baikal" and kind == "boss": h = lerpf(h, -3.6, smoothstep(44.0, 52.0, sqrt(x * x + z * z) + a * 6.0)) # остров посреди озера
 		"hollows": h = a * 5.0 + b * 1.1 + maxf(c, 0.0) * 22.0
 		"hills": h = smoothstep(-0.4, 0.5, c) * 19.0 + a * 6.5 + b * 1.0 - 1.5
 		"ravines": h = lerpf(8.0 + c * 12.0 + a * 3.0, -0.6 + b * 1.4, smoothstep(0.15, 0.055, absf(n5.get_noise_2d(x * 1.25, z * 1.25))))
@@ -273,7 +273,7 @@ func _road_line(e: Array) -> Array:
 
 func _heights() -> void:
 	hs.resize(N * N); masks.resize(N * N); var stage := kind == "stage"
-	var rows := []; rows.resize(N); var mx := Mutex.new(); var ew := {"hub": 9.0, "stage": 30.0, "boss": 26.0, "rest": 18.0, "park": 34.0}[kind] as float
+	var rows := []; rows.resize(N); var mx := Mutex.new(); var ew := {"hub": 9.0, "stage": 30.0, "boss": 26.0, "rest": 18.0}[kind] as float; if kind == "boss" and biome == "baikal": ew = -1.0 # остров: дальше только вода
 	if stage: _level_nodes()
 	# дороги разложены по строкам сетки: каждая строка потом считается отдельно
 	var by := []; by.resize(N); for j in N: by[j] = []
@@ -312,7 +312,7 @@ func _heights() -> void:
 					"steppe": sec = smoothstep(3.0, 0.0, h) * 0.9
 					"mines": sec = smoothstep(0.12, 0.35, n3.get_noise_2d(x, z))
 					"burnt": sec = smoothstep(-0.6, -2.0, h) if stage else smoothstep(0.05, 0.3, n3.get_noise_2d(x * 2.0, z * 2.0))
-					"luko": sec = smoothstep(2.4, 0.8, h + n2.get_noise_2d(x, z) * 1.2)
+					"luko", "baikal": sec = smoothstep(2.4, 0.8, h + n2.get_noise_2d(x, z) * 1.2)
 					"dno": sec = smoothstep(0.02, 0.25, n3.get_noise_2d(x * 1.4, z * 1.4))
 					"iriy": sec = smoothstep(0.16, 0.34, n3.get_noise_2d(x * 1.2, z * 1.2)) * 0.85
 					"kapishche": sec = smoothstep(0.1, 0.3, n3.get_noise_2d(x * 1.5, z * 1.5))
@@ -430,7 +430,7 @@ func _map() -> void:
 	map_t = ImageTexture.create_from_image(Image.create_from_data(n, n, false, Image.FORMAT_RGBA8, t))
 var glyphs := []               ## [место, размер 0..1, вид: крона, ель, камень]
 static func glyph(m: String) -> int:
-	for k: String in ["pine", "spire", "idol"]: if m.contains(k): return 1
+	for k: String in ["pine", "spire", "idol", "larch"]: if m.contains(k): return 1
 	for k: String in ["tree", "birch", "apple", "coral", "mush_big"]: if m.contains(k): return 0
 	for k: String in ["rock", "cliff", "crystal", "ice_a", "brain", "stone", "cairn", "baba", "hay"]: if m.contains(k): return 2
 	return -1
@@ -477,10 +477,21 @@ func _terrain() -> void:
 	mat.set_shader_parameter("sparkle", look.get("sparkle", 0.0)); mat.set_shader_parameter("caust", look.get("caust", 0.0))
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; add_child(mi)
 	var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; b.set_meta("ground", true); var cs := CollisionShape3D.new(); var hm := HeightMapShape3D.new();  hm.map_width = N; hm.map_depth = N; var hd := hs.duplicate(); if STEP != 1.0: for i in hd.size(): hd[i] /= STEP
-	hm.map_data = hd; cs.shape = hm; cs.scale = Vector3.ONE * STEP;  b.add_child(cs); add_child(b)
+	hm.map_data = hd; cs.shape = hm; cs.scale = Vector3.ONE * STEP;  b.add_child(cs); add_child(b); ground = b.get_rid()
 	for liq: Array in [[water_y, "water"], [lava_y, "lava"]]:
 		if liq[0] > -50.0:
-			var p := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(HALF * 2.0 - 2.0, HALF * 2.0 - 2.0); pm.subdivide_width = 24; pm.subdivide_depth = 24; p.mesh = pm; p.position.y = liq[0]; var lm := ShaderMaterial.new(); lm.shader = load("res://shaders/%s.gdshader" % liq[1]); lm.set_shader_parameter("noise_tex", load("res://assets/textures/fx_noise.png")); p.material_override = lm; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p)
+			var p := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(HALF * 2.0 - 2.0, HALF * 2.0 - 2.0); pm.subdivide_width = 24; pm.subdivide_depth = 24; p.mesh = pm; p.position.y = liq[0]; var lm := ShaderMaterial.new(); lm.shader = load("res://shaders/%s.gdshader" % liq[1]); lm.set_shader_parameter("noise_tex", load("res://assets/textures/fx_noise.png")); if liq[1] == "water": _pool = p; if look.has("water"): for q: Array in [["shallow", 0], ["deep", 1], ["foam", 2]]: lm.set_shader_parameter(q[0], Color(look.water[q[1]]))
+			if biome == "baikal": pm.size = Vector2(1400, 1400); _range()
+			p.material_override = lm; p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(p)
+
+var _pool: MeshInstance3D
+## Вода уходит и возвращается: только на вид, ходить по дну можно и так.
+func water_to(y: float, t: float) -> void: if _pool: create_tween().tween_property(_pool, "position:y", y, t).set_trans(Tween.TRANS_SINE)
+## Горы того берега: стоят в озере кругом и тают в дымке.
+func _range() -> void:
+	var g := RandomNumberGenerator.new(); g.seed = 77; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = Models.mesh_of("p_cliff_n"); mm.instance_count = 58
+	for i in 58: var an := i * TAU / 58.0 + g.randf_range(-0.05, 0.05); var rr := g.randf_range(290.0, 350.0); var s := g.randf_range(7.0, 13.0); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, g.randf() * TAU).scaled(Vector3(s, s * g.randf_range(0.75, 1.25), s)), Vector3(cos(an) * rr, -3.0 - s, sin(an) * rr)))
+	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = Models.prop_mat("range_baikal", {"top_tint": Color(0.94, 0.97, 1.0, 0.9)}); n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(n)
 
 # ---------- Воздух, свет, небо ----------
 func _atmosphere() -> void:
@@ -488,30 +499,31 @@ func _atmosphere() -> void:
 	env = Environment.new(); var sm := ShaderMaterial.new(); sm.shader = load("res://shaders/sky.gdshader")
 	for k: Array in [["top", "top"], ["mid", "mid"], ["hor", "hor"], ["ground", "ground"], ["cloud_a", "ca"], ["cloud_b", "cb"], ["moon_col", "mcol"]]: sm.set_shader_parameter(k[0], Color(look[k[1]]))
 	for k: String in ["clouds", "stars", "aurora", "moon"]: sm.set_shader_parameter(k, look[k])
-	if kind == "park": sm.set_shader_parameter("ground", Color(look.hor).lerp(Color(look.fog), 0.6)) # с высоты видно и то небо, что ниже горизонта
 	sm.set_shader_parameter("moon_dir", look.mdir); sm.set_shader_parameter("noise_tex", load("res://assets/textures/fx_noise.png"))
-	var sky := Sky.new(); sky.sky_material = sm; sky.process_mode = Sky.PROCESS_MODE_QUALITY; sky.radiance_size = Sky.RADIANCE_SIZE_128
-	env.background_mode = Environment.BG_SKY; env.sky = sky; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(look.amb); env.ambient_light_energy = look.amb_e; env.ambient_light_sky_contribution = 0.35
+	var dome := Sky.new(); dome.sky_material = sm; dome.process_mode = Sky.PROCESS_MODE_QUALITY; dome.radiance_size = Sky.RADIANCE_SIZE_128
+	env.background_mode = Environment.BG_SKY; env.sky = dome; env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(look.amb); env.ambient_light_energy = look.amb_e; env.ambient_light_sky_contribution = 0.35
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_exposure = float(look.exp) * float(Save.opt("bright")); env.tonemap_white = 7.0
 	env.adjustment_enabled = true; env.adjustment_saturation = look.sat; env.adjustment_contrast = 1.04
-	env.fog_enabled = true; var thick := 5.5 if String(desc.get("omen", "")) == "fog" else 1.0; env.fog_light_color = Color(look.fog); env.fog_density = float(look.fog_d) * thick; env.fog_light_energy = 1.0; env.fog_sky_affect = 0.12; env.fog_aerial_perspective = 0.25; env.fog_height = -1.0; env.fog_height_density = 0.05
+	env.fog_enabled = true; env.fog_light_color = Color(look.fog); env.fog_density = look.fog_d; env.fog_light_energy = 1.0; env.fog_sky_affect = 0.12; env.fog_aerial_perspective = 0.25; env.fog_height = -1.0; env.fog_height_density = 0.05
 	env.glow_enabled = true; env.glow_intensity = 0.75; env.glow_bloom = 0.04; env.glow_hdr_threshold = 1.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN; env.set_glow_level(1, 0.6); env.set_glow_level(3, 1.0); env.set_glow_level(5, 0.7)
 	env.ssao_enabled = q >= 1; env.ssao_radius = 1.4; env.ssao_intensity = 2.2; env.ssao_light_affect = 0.15
 	env.ssil_enabled = q >= 3
 	env.volumetric_fog_enabled = q >= 1; env.volumetric_fog_density = look.vfog; env.volumetric_fog_albedo = Color(look.valb); env.volumetric_fog_emission = Color(look.fog) * 0.16; env.volumetric_fog_length = 72.0; env.volumetric_fog_anisotropy = 0.45; env.volumetric_fog_ambient_inject = 0.4; env.volumetric_fog_sky_affect = 0.0
 	env.sdfgi_enabled = q >= 3; env.sdfgi_use_occlusion = true; env.sdfgi_energy = 0.8
-	env.ssr_enabled = q >= 3 and biome in ["swamp", "koschei", "luko", "dno"]
+	env.ssr_enabled = q >= 3 and biome in ["swamp", "koschei", "luko", "dno", "baikal"]
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.light_color = Color(look.sun); sun.light_energy = look.sun_e; sun.shadow_enabled = true; sun.directional_shadow_max_distance = 95.0 if q >= 2 else 60.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.shadow_blur = 1.4; sun.light_volumetric_fog_energy = 1.6; sun.directional_shadow_blend_splits = q >= 2
 	var md: Vector3 = (look.mdir as Vector3).normalized(); md.y = maxf(md.y, 0.42); add_child(sun); sun.look_at_from_position(md * 50.0, Vector3.ZERO)
 	RenderingServer.global_shader_parameter_set("rim_color", Color(look.rim)); RenderingServer.global_shader_parameter_set("wind", Vector4(0.8, 0.45, float(look.wind), 0))
-	_ambient_fx()
+	_ambient_fx(); sky = Weather.new(self); add_child(sky)
+var sky: Weather               ## погода
+var tint_dirty := false        ## пора пересчитать свет
 ## Кровавый месяц: небо, туман и свет краснеют.
 var _red := -1.0
 func set_moon(v: float) -> void:
 	if absf(v - _red) < 0.01: return
-	_red = v; var c := Color("ff4a3a"); sun.light_color = Color(look.sun).lerp(c, v * 0.8); env.fog_light_color = Color(look.fog).lerp(Color("5a1418"), v * 0.75); env.ambient_light_color = Color(look.amb).lerp(Color("a03a3a"), v * 0.6); (env.sky.sky_material as ShaderMaterial).set_shader_parameter("moon_col", Color(look.mcol).lerp(Color("ff2a1a"), v)); (env.sky.sky_material as ShaderMaterial).set_shader_parameter("hor", Color(look.hor).lerp(Color("7a1c1c"), v * 0.7))
+	_red = v; tint_dirty = true
 
 func _ambient_fx() -> void:
 	var a: Array = look.fx; ambient = GPUParticles3D.new(); ambient.amount = a[2]; ambient.lifetime = 7.0; ambient.preprocess = 7.0; ambient.visibility_aabb = AABB(Vector3(-30, -15, -30), Vector3(60, 30, 60)); ambient.local_coords = false
@@ -556,7 +568,10 @@ func place(model: String, p: Vector3, yaw: float, s: float = 1.0, how: String = 
 	if kind == "stage": mi.visibility_range_end = 210.0; mi.visibility_range_end_margin = 14.0
 	if how != "-": solid(model, how, mi.transform, 0.5)
 	if r > 0.0: taken.append([Vector2(p.x, p.z), r])
+	if how == "-" and model != "h_tree" and thick(model): _occupy(soft, Vector2(p.x, p.z), minf(_girth(model) * s * 0.8, 2.4))
+	if Game.dev: placed.append([model, mi.transform])
 	return mi
+var placed: Array = []         ## проверкам: всё, что стоит на земле
 func _off_road(p: Vector2, w: float) -> bool:
 	for s: Array in paths: if Geometry2D.get_closest_point_to_segment(p, s[0], s[1]).distance_to(p) < w: return false
 	return true
@@ -577,7 +592,7 @@ func _dress_sites() -> void:
 		var c: Vector2 = s.p; var r: float = s.r
 		match String(s.k):
 			"camp":
-				_around(c, r * 0.98, 3, "p_tent", 1.0, "t", 2.1); _around(c, r * 0.72, 3, "p_barrel", 1.0, "h", 0.5); _around(c, r * 0.95, 2, "p_banner", 1.0, "c", 0.3)
+				_around(c, r * 0.98, 3, "p_tent", 1.0, "t", 2.1); _around(c, r * 0.72, 3, "p_barrel" if biome != "baikal" else "p_nest", 1.0 if biome != "baikal" else 0.75, "h", 0.5 if biome != "baikal" else 1.0); _around(c, r * 0.95, 2, "p_banner" if biome != "baikal" else "p_ytotem", 1.0, "c", 0.3)
 				var f := _around(c, r * 0.52, 1, "p_campfire", 1.0, "-", 0.9); for p: Vector2 in f: lamp(at(p, 1.0), fire, 4.2, 13.0, true); var fn := Vfx.fire_node(0.7, fire.lerp(Color("ff8a30"), 0.5)); add_child(fn); fn.position = at(p, 0.2)
 			"village":
 				_around(c, r * 1.12, 2, "h_izba_b", 0.95, "t", 4.2, PI); _around(c, r * 1.12, 1, "h_izba_a", 0.9, "t", 4.6, PI); _around(c, r * 0.8, 2, "p_cart", 1.0, "h", 1.1, 1.2); _around(c, r * 0.7, 3, "p_barrel", 1.0, "h", 0.5)
@@ -585,7 +600,7 @@ func _dress_sites() -> void:
 			"graves":
 				_around(c, r * 0.92, 8, "p_grave_a", 1.0, "h", 0.5, 0.0, 1.2); _around(c, r * 0.68, 5, "p_grave_b", 1.0, "h", 0.5, 0.0, 1.2); lamp(at(c, 0.8), Color("6dffb4"), 1.6, 12.0)
 			"stones":
-				var mm: String = {"steppe": "p_baba", "rifei": "p_cairn", "nav": "p_hand", "kapishche": "p_idol_b", "dno": "p_brain", "iriy": "p_pillar"}.get(biome, "p_menhir"); _around(c, r * 0.8, 7, mm, 1.0, "h", 0.8, 0.0, 1.0); lamp(at(c, 1.4), Color(look.rim), 2.4, 12.0)
+				var mm: String = {"steppe": "p_baba", "rifei": "p_cairn", "nav": "p_hand", "kapishche": "p_idol_b", "dno": "p_brain", "iriy": "p_pillar", "baikal": "p_serge"}.get(biome, "p_menhir"); _around(c, r * 0.8, 7, mm, 1.0, "h", 0.8, 0.0, 1.0); lamp(at(c, 1.4), Color(look.rim), 2.4, 12.0)
 			"ruins":
 				_around(c, r * 1.0, 2, ruin, 1.0, "t", 3.2, 0.0, 1.5); _around(c, r * 0.85, 3, "p_pillar" if biome == "koschei" else "p_menhir", 0.9, "h", 0.8)
 				if wonder: wonder = false; _around(c, r * 1.35, 1, "p_giant", 1.0, "t", 4.5, 0.0, 1.0)
@@ -595,16 +610,23 @@ func _dress_sites() -> void:
 				match biome:
 					"mines": _around(c, r * 0.95, 2, "p_frame", 1.0, "t", 1.6, PI * 0.5); _around(c, r * 0.7, 3, "p_cart", 1.0, "h", 1.1); _around(c, r * 1.1, 1, "p_mill", 1.0, "t", 3.4)
 					"dno": _around(c, r * 1.1, 1, "p_wreck", 0.75, "t", 4.4, PI * 0.5); _around(c, r * 0.75, 3, "p_barrel", 1.0, "h", 0.5); _around(c, r * 0.85, 2, "p_anchor", 0.9, "h", 0.8); lamp(at(c, 2.0), Color("7ff4ff"), 2.6, 13.0)
+					"baikal": _around(c, r * 0.55, 1, "p_pump", 1.0, "h", 1.8); _around(c, r * 0.95, 2, "p_ytotem", 1.0, "c", 0.4); _around(c, r * 0.9, 3, "p_barrel", 1.0, "h", 0.5); lamp(at(c, 3.4), Color("4fc0ff"), 3.4, 15.0)
 					"iriy": _around(c, r * 0.55, 1, "p_fount", 1.0, "h", 2.0); _around(c, r * 1.0, 2, "p_arch", 1.0, "t", 1.8, 0.0, 1.5); _around(c, r * 0.95, 3, "p_apple", 0.8, "c", 0.6)
 					"kapishche": _around(c, r * 0.6, 1, "p_pyre", 1.1, "h", 1.2); _around(c, r * 0.95, 4, "p_idol_a", 0.8, "h", 0.9); _around(c, r * 0.9, 2, "p_chains", 1.0, "h", 0.6); lamp(at(c, 2.6), Color("ff6a30"), 3.4, 15.0)
 					"koschei": _around(c, r * 0.95, 2, "p_wall", 1.0, "t", 2.2); _around(c, r * 0.95, 1, "p_ribs", 1.2, "t", 2.4)
 					_: _around(c, r * 1.15, 1, "p_mill", 1.0, "t", 3.6); _around(c, r * 0.75, 3, "p_barrel", 1.0, "h", 0.5); _around(c, r * 0.85, 2, "p_cart", 1.0, "h", 1.1)
 
+## Где встанут вещи: сундуки, кувшины, родники, святыни. Природа и фонари обходят эти круги.
+var spots := {}
+func _keep() -> void:
+	for q: Array in [["chest", 1.5], ["urn", 0.9], ["nook", 3.0], ["haven", 8.0]]: for p: Vector2 in pois.get(q[0], []): _occupy(spots, p, q[1])
+	for k: String in ["spawn", "portal"]: if pois.get(k) is Vector2: _occupy(spots, pois[k], 5.0)
 func _props() -> void:
-	var hash := {}
+	var hash := {}; _keep()
 	for t: Array in taken: _occupy(hash, t[0], t[1])
 	for row: Array in PROPS[biome]:
 		var model: String = row[0]; var cnt: int = row[1]; var gap: float = row[2]; var where: String = row[7]
+		if kind == "boss" and biome == "baikal" and where == "e": continue # вокруг острова только озеро
 		if kind == "boss":
 			if where == "o": cnt = int(cnt * (0.3 if row[5] > 0.0 else 0.45))
 		elif kind == "rest":
@@ -629,6 +651,11 @@ func _props() -> void:
 					if kind == "stage" and p.distance_to(f[0]) < float(f[1]) + rad * 0.8 and (row[5] > 0.0 or f[1] > 5.0): ok = false; break
 				if ok and where not in ["f", "s"] and normal(p.x, p.y).y < 0.8: ok = false
 			if not ok or _blocked(hash, p, gap * 0.5 + rad * 0.5): continue
+			if where != "e":
+				var bd := _girth(model) * sc
+				if _blocked(spots, p, bd * 0.9): continue
+				if bd > 0.55 and _blocked(_solid, p, bd * 0.72): continue
+				if bd > 0.55: _occupy(_solid, p, bd * 0.72)
 			_occupy(hash, p, gap * 0.5)
 			var b := Basis(Vector3.UP, rng.randf() * TAU)
 			if row[5] == 0.0 or row[6] == "h": var nn := normal(p.x, p.y).lerp(Vector3.UP, 0.4 if where != "s" else 0.15).normalized(); b = Basis(Quaternion(Vector3.UP, nn)) * b
@@ -636,6 +663,7 @@ func _props() -> void:
 			var t := Transform3D(b.scaled(Vector3.ONE * sc), Vector3(p.x, h - (1.3 if where == "e" and row[6] == "h" else (0.06 if where != "s" else 0.5)) * sc, p.y)); xs.append(t)
 			if row[6] != "-":
 				solid(model, row[6], t, row[5])
+			elif thick(model): _occupy(soft, p, _girth(model) * sc * 0.75)
 			if (row[5] > 0.0 or where == "s") and where != "e": taken.append([p, rad])
 			if row[5] > 0.0 or where == "s": var gl := glyph(model); if gl >= 0: glyphs.append([p, clampf((sc - 0.5) * (0.42 if not model.contains("cliff") else 1.0), 0.05, 1.0), gl])
 			if model == "p_crystal_a" and xs.size() <= 9: lamp(t.origin + Vector3(0, 2.0 * sc, 0), Color("3dffb0"), 1.6, 9.0 * sc)
@@ -645,15 +673,32 @@ func _props() -> void:
 			if model == "p_ice_a" and xs.size() <= 7: lamp(t.origin + Vector3(0, 1.8 * sc, 0), Color("6fb8ff"), 1.3, 8.0 * sc)
 			if model == "p_pillar": lamp(t.origin + Vector3(0, 5.0 * sc, 0), Color("b26bff"), 2.2, 11.0)
 		_multi(model, xs, prop_mat, row[5] == 0.0)
+		if Game.dev: for t0 in xs: placed.append([model, t0])
 	if kind == "stage":
 		var li := 0
 		for s: Array in paths: # фонари вдоль тропы
 			li += 1; if li % 2 == 0: continue
 			var p: Vector2 = (s[0] as Vector2).lerp(s[1], 0.5) + ((s[1] as Vector2) - (s[0] as Vector2)).orthogonal().normalized() * 3.4
 			if height(p.x, p.y) > maxf(water_y, lava_y) + 0.2:
-				var yaw := rng.randf() * TAU; place("p_lamp", at(p, -0.05), yaw, 1.05, "c"); lamp(at(p) + Basis(Vector3.UP, yaw) * Vector3(0.68, 2.15, 0), Color(look.fire_c), 2.4, 10.0)
+				var yaw := rng.randf() * TAU; var o := (s[1] as Vector2) - (s[0] as Vector2); o = o.normalized(); var ok := false
+				for k: float in [0.0, 2.0, -2.0, 4.0, -4.0, 6.0]: # подвинуть вдоль тропы, если место занято
+					var p2 := p + o * k; if not _blocked(_solid, p2, 1.1) and not _blocked(spots, p2, 0.8) and not taken.any(func(t: Array) -> bool: return p2.distance_to(t[0]) < float(t[1]) + 1.0): p = p2; ok = true; break
+				if not ok: continue
+				_occupy(_solid, p, 0.8); place("p_lamp", at(p, -0.05), yaw, 1.05, "c"); lamp(at(p) + Basis(Vector3.UP, yaw) * Vector3(0.68, 2.15, 0), Color(look.fire_c), 2.4, 10.0)
 	_flush_bodies()
 
+var _solid := {}               ## настоящие следы того, что уже выросло
+var soft := {}                 ## кусты, костры, свечи: тела у них нет, но звери их обходят
+var ground: RID                ## тело земли
+const THIN := ["p_fern", "p_kovyl", "p_iris", "p_reed", "p_lily", "p_shells", "p_rock_c", "p_bones", "p_rails"]
+static func thick(m: String) -> bool: return not THIN.any(func(x: String) -> bool: return m.begins_with(x))
+static var _gir := {}
+## Полуширина модели у земли, до трёх метров высоты: по ней видно, врастёт ли она в соседа.
+static func _girth(m: String) -> float:
+	if _gir.has(m): return _gir[m]
+	var me := Models.mesh_of(m); var a := 0.0; var n := 0
+	for s in me.get_surface_count(): for v: Vector3 in me.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]: if v.y > 0.1 and v.y < 3.0: a = maxf(a, Vector2(v.x, v.z).length()); n += 1
+	_gir[m] = a if n > 0 else 0.3; return _gir[m]
 func _blocked(h: Dictionary, p: Vector2, r: float) -> bool:
 	var c := Vector2i((p / 6.0).floor())
 	for y in range(-1, 2):
@@ -796,15 +841,17 @@ func _hub() -> void:
 	place("h_board", at(Vector2(6.5, -12.0)), PI - 0.35, 1.0, "t", 1.8); lamp(at(Vector2(6.5, -12.0), 3.0) + Vector3(0, 0, 1), Color("ffc05a"), 2.0, 7.0)
 	place("p_portal", at(pois.portal), PI, 1.15, "t", 0.0); lamp(at(pois.portal, 2.6), Color("4ff2e2"), 4.0, 13.0)
 	place("h_tower", at(Vector2(-9.5, -23)), 0.2, 1.0, "t", 2.4); place("h_tower", at(Vector2(9.5, -23.5)), -0.2, 1.0, "t", 2.4)
-	place("p_well", at(Vector2(-6.5, 11.5)), 0.4, 1.0, "h", 1.4); place("p_campfire", at(Vector2(6.5, 9.5)), 0.0, 1.1, "-", 1.2); lamp(at(Vector2(6.5, 9.5), 1.0), Color("ff8a30"), 4.0, 11.0, true); pois["campfire"] = Vector2(6.5, 9.5)
+	var op := Vector2(-7.6, 7.4); var of := (Vector2(0.0, 16.0) - op).normalized(); pois["oak"] = op; pois["oak_yaw"] = atan2(-of.x, -of.y); pois["oak_t"] = op + of * 3.3; c.call(op.x, op.y, 3.4)
+	for q: Array in [[0.0, 0.0, 1.75], [-2.7, -1.75, 0.5], [-2.2, -1.95, 0.35], [-3.2, -1.55, 0.35], [1.75, -2.05, 0.5]]: solid("", "c", Transform3D(Basis(), at(op + Vector2(q[0], q[1]).rotated(-float(pois.oak_yaw)))), q[2])
+	place("p_well", at(Vector2(-9.6, 18.6)), 0.4, 1.0, "h", 1.4); place("p_campfire", at(Vector2(6.5, 9.5)), 0.0, 1.1, "-", 1.2); lamp(at(Vector2(6.5, 9.5), 1.0), Color("ff8a30"), 4.0, 11.0, true); pois["campfire"] = Vector2(6.5, 9.5)
 	for q: Array in [[8.6, 11.2, 0.9], [4.4, 11.0, -0.9], [6.6, 6.9, 0.05]]: place("p_log", at(Vector2(q[0], q[1])), q[2], 0.7, "t")
-	for q: Array in [[-10, 6], [-9.2, 6.7], [15.5, -3.6], [14.8, 4.4], [-16.5, 5.4]]: place("p_barrel", at(Vector2(q[0], q[1])), rng.randf() * 6.0, 1.0, "h", 0.5)
-	for q: Array in [[-5, -8], [5, -6.5], [-10.5, 13.5], [11.5, 11.5], [0.0, 17.0], [-11, -7.5]]: place("p_lamp", at(Vector2(q[0], q[1])), rng.randf() * TAU, 1.05, "c"); lamp(at(Vector2(q[0], q[1]), 2.3), Color("ffb860"), 2.6, 9.5)
+	for q: Array in [[-14.4, 6.6], [-13.6, 7.2], [15.5, -3.6], [14.8, 4.4], [-16.5, 5.4]]: place("p_barrel", at(Vector2(q[0], q[1])), rng.randf() * 6.0, 1.0, "h", 0.5)
+	for q: Array in [[-5, -8], [5, -6.5], [-10.5, 13.5], [11.5, 11.5], [3.6, 19.4], [-11, -7.5]]: place("p_lamp", at(Vector2(q[0], q[1])), rng.randf() * TAU, 1.05, "c"); lamp(at(Vector2(q[0], q[1]), 2.3), Color("ffb860"), 2.6, 9.5)
 	for i in 46: # частокол с проёмом под врата
 		var a := TAU * i / 46.0; var p := Vector2(sin(a), -cos(a)) * 29.5
 		if absf(angle_difference(a, 0.0)) < 0.3: continue
 		place("h_palisade", at(p, -0.1), -a, 1.0, "h", 1.5)
-	pois["npc_bear"] = Vector2(-11.0, 2.8); pois["npc_bayun"] = Vector2(10.2, 0.4); pois["npc_yaga"] = Vector2(-8.8, -9.0); pois["npc_fox"] = Vector2(8.2, 13.6); pois["cases"] = Vector2(3.6, 14.6); pois["strip"] = Vector2(-4.2, 14.8); pois["tree"] = Vector2(0, -2.0); pois["board"] = Vector2(6.1, -11.0)
+	pois["npc_bear"] = Vector2(-11.0, 2.8); pois["npc_bayun"] = Vector2(10.2, 0.4); pois["npc_yaga"] = Vector2(-8.8, -9.0); pois["npc_fox"] = Vector2(8.2, 13.6); pois["cases"] = Vector2(3.6, 14.6); pois["tree"] = Vector2(0, -2.0); pois["board"] = Vector2(6.1, -11.0)
 	pois["dummy"] = [Vector2(20.5, 1.2), Vector2(22.5, 4.6), Vector2(20.8, 8.0)]; pois["range"] = Vector2(14.6, 7.0)
 	for q: Array in [["p_pumpkins", -13.0, -5.6, 0.3], ["p_pumpkins", 15.6, 3.0, 2.2], ["p_pumpkins", 9.4, -13.2, 1.1], ["p_pumpkins", -13.4, 10.0, 4.0], ["p_stump_g", -4.6, 14.2, 0.5], ["p_stump_g", 12.8, 17.4, 2.0], ["p_tools", -11.6, -0.6, 1.4], ["p_fence", 16.4, 11.6, 0.8], ["p_fence", -20.6, 6.6, 1.6]]: place(q[0], at(Vector2(q[1], q[2])), q[3], 1.0, "-")
 	for q: Vector2 in pois.dummy: c.call(q.x, q.y, 0.9)

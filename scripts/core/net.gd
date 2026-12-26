@@ -6,7 +6,7 @@ signal failed(msg: String)
 signal joined
 const PORT := 27015
 const LAN_PORT := 27016
-const PROTO := 7          ## менять при несовместимых изменениях
+const PROTO := 8          ## менять при несовместимых изменениях
 const MAX := 4
 const ROOM := {"name": "Комната", "max": 4, "lock": false, "pause": true, "late": true, "mode": "path", "heat": 0}
 var room := ROOM.duplicate()  ## уклад комнаты, его задаёт хозяин

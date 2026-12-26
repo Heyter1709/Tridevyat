@@ -41,11 +41,11 @@ func build() -> void:
 	mesh = Models.inst(m); add_child(mesh); var bx := _box(mesh); var sz := maxf(bx.size.x, maxf(bx.size.y, bx.size.z)); var want := {"coin": 0.3, "heart": 0.42, "potion": 0.5, "ember": 0.34, "item": 0.62, "spell": 0.62, "weapon": 1.15}[kind] as float; _s = want / maxf(sz, 0.05); mesh.scale = Vector3.ONE * _s; mesh.position = -bx.get_center() * _s + Vector3(0, want * 0.5, 0); delay = 0.55 if big() else 0.4
 	_spin = Vector3(randf_range(-9, 9), randf_range(-9, 9), 0)
 	if big():
-		var c := col(); _beam = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.02; cy.bottom_radius = 0.17 + 0.05 * rar(); cy.height = 2.2 + 1.4 * rar(); cy.radial_segments = 10; cy.rings = 1; cy.cap_top = false; cy.cap_bottom = false; _beam.mesh = cy; _beam.position.y = cy.height * 0.5; _beam.material_override = _beam_mat(c); _beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _beam.visible = false; add_child(_beam)
+		var c := col(); _beam = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.02; cy.bottom_radius = 0.17 + 0.05 * mini(rar(), 4); cy.height = 2.2 + 1.4 * rar(); cy.radial_segments = 10; cy.rings = 1; cy.cap_top = false; cy.cap_bottom = false; _beam.mesh = cy; _beam.position.y = cy.height * 0.5; _beam.material_override = _beam_mat(c); _beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _beam.visible = false; add_child(_beam)
 		if rar() >= 1: var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 1.0 + 0.5 * rar(); l.omni_range = 3.5 + rar(); l.position.y = 0.9; l.distance_fade_enabled = true; l.distance_fade_begin = 30.0; add_child(l)
 static func _beam_mat(c: Color) -> StandardMaterial3D:
 	var k := c.to_html()
-	if not _bm.has(k): var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_color = Color(c.r * 0.9, c.g * 0.9, c.b * 0.9, 0.55); var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0)); g.set_color(1, Color(1, 1, 1, 1)); var t := GradientTexture2D.new(); t.gradient = g; t.fill_from = Vector2(0, 0); t.fill_to = Vector2(0, 1); t.width = 4; t.height = 64; m.albedo_texture = t; m.disable_fog = true; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _bm[k] = m
+	if not _bm.has(k): var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = 1.6; m.distance_fade_max_distance = 6.0; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_color = Color(c.r * 0.9, c.g * 0.9, c.b * 0.9, 0.55); var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0)); g.set_color(1, Color(1, 1, 1, 1)); var t := GradientTexture2D.new(); t.gradient = g; t.fill_from = Vector2(0, 0); t.fill_to = Vector2(0, 1); t.width = 4; t.height = 64; m.albedo_texture = t; m.disable_fog = true; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _bm[k] = m
 	return _bm[k]
 static func _box(nd: Node3D) -> AABB:
 	var out := AABB(); var first := true
@@ -103,8 +103,10 @@ func lines() -> Array:
 	match kind:
 		"item": return [[Data.RARITY[rar()] + (" · есть %d из %d" % [int(w.me.st.items.get(id, 0)), Data.item_max(id)] if int(w.me.st.items.get(id, 0)) > 0 or Data.item_max(id) < 4 else ""), col()], [Data.item_text(id, 1), Color("f4e8cf")]]
 		"weapon":
+			if wp.id == "palka": return [[Data.RARITY[rar()] + " · урон в секунду: да", col()], ["Палка. Вроде бы.", Color("f4e8cf")]]
 			var o: Array = [[Data.RARITY[rar()] + " · урон в секунду %d" % roundi(Data.dps(wp)), col()]]; var cur: Dictionary = w.me.st.weapons[w.me.st.cur]; var d := Data.dps(wp) - Data.dps(cur); var aff: Array = (wp.aff as Array).map(func(a: String) -> String: return Data.describe(Data.AFFIXES[a].mods)); if aff.size() > 0: o.append([", ".join(aff), Color("f4e8cf")])
-			if w.me.st.weapons.size() > 1: o.append(["вместо «%s»: %s%d урона в секунду" % [Data.WEAPONS[cur.id].name, "+" if d >= 0 else "−", absi(roundi(d))], Color("8fe08a") if d >= 0 else Color("ff8a6a")])
+			if w.me.st.weapons.size() > 1 and cur.id == "palka": o.append(["вместо палки. Точно?", Color("ff8a6a")])
+			elif w.me.st.weapons.size() > 1: o.append(["вместо «%s»: %s%d урона в секунду" % [Data.WEAPONS[cur.id].name, "+" if d >= 0 else "−", absi(roundi(d))], Color("8fe08a") if d >= 0 else Color("ff8a6a")])
 			else: o.append(["во вторую руку", Color("8fe08a")])
 			return o
 		"spell": return [["Заговор", col()], [Data.SPELLS[id].text, Color("f4e8cf")]]
@@ -135,7 +137,9 @@ func got() -> void:
 			var old := {}
 			if st.weapons.size() > 1: old = st.weapons[st.cur]; st.set_weapon(st.cur, wp)
 			else: st.set_weapon(1, wp); st.cur = 1
-			me.equip(); ui.toast(Data.weapon_title(wp)); Sfx.play("item%d" % clampi(rar(), 0, 3)); if not old.is_empty(): Net.req("drop", [p, old, me.look() * 2.5 + Vector3(0, 3.0, 0)]); Voice.note("weapon", me, 0.6)
+			me.equip(); ui.toast(Data.weapon_title(wp)); Sfx.play("item%d" % clampi(rar(), 0, 3)); if not old.is_empty(): Net.req("drop", [p, old, me.look() * 2.5 + Vector3(0, 3.0, 0)])
+			if wp.id == "palka": me._said = -9.0; me.talk("stick_get")
+			else: Voice.note("weapon", me, 0.6)
 		"spell":
 			if st.spells.size() < 2: st.spells.append({"id": id, "lvl": 0}); ui.toast("Новый заговор: %s" % Data.SPELLS[id].name)
 			else: Panels.spell(ui, id)

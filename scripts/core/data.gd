@@ -1,9 +1,9 @@
 extends Node
 ## Всё содержимое игры: герои, оружие, заговоры, обереги, дары, враги, земли, Древо рода.
 
-const RARITY := ["Простое", "Доброе", "Редкое", "Дивное", "Сказочное"]
-const RARITY_COL := [Color("c9c2b2"), Color("7fc36a"), Color("5aa7ee"), Color("c07bf0"), Color("ffb13d")]
-const RARITY_MULT := [1.0, 1.07, 1.14, 1.22, 1.3]
+const RARITY := ["Простое", "Доброе", "Редкое", "Дивное", "Сказочное", "Легендарное"] # легендарна пока только палка
+const RARITY_COL := [Color("c9c2b2"), Color("7fc36a"), Color("5aa7ee"), Color("c07bf0"), Color("ffb13d"), Color("ff5a3c")]
+const RARITY_MULT := [1.0, 1.07, 1.14, 1.22, 1.3, 1.3]
 const ELEM := {"fire": Color("ff7a26"), "frost": Color("7fdcff"), "storm": Color("a58bff"), "rot": Color("9be24a"), "": Color("ffe9c0")}
 const ELEM_NAME := {"fire": "огонь", "frost": "мороз", "storm": "гроза", "rot": "гниль"}
 
@@ -17,7 +17,7 @@ const CLASSES := {
 		"text": "Сильна словом. Третий заговор подряд бьёт на треть сильнее.", "mods": {"spell": 0.15, "cdr": 0.1},
 		"ability": "Живая вода", "ability_text": "Круг исцеления на 6 с: 4 здоровья в секунду артели. Поднимает павших рядом.", "ability_cd": 24.0,
 		"a": Color("3f7f4c"), "b": Color("e2cf9a")},
-	"ranger": {"name": "Сокол", "role": "Следопыт", "model": "hero_ranger", "hp": 100.0, "speed": 7.7, "weapon": "samostrel", "spell": "storm",
+	"ranger": {"name": "Сокол", "role": "Лучница", "model": "hero_ranger", "hp": 100.0, "speed": 7.7, "weapon": "samostrel", "spell": "storm",
 		"text": "Бьёт в голову. Урон в голову выше на 12%, есть второй прыжок.", "mods": {"head": 0.12, "crit": 0.05, "jumps": 1.0},
 		"ability": "Соколиный глаз", "ability_text": "На 7 с видны все враги, шанс точного удара выше на 18%.", "ability_cd": 20.0,
 		"a": Color("2f6d8a"), "b": Color("d8b24a")},
@@ -85,6 +85,7 @@ const WEAPONS := {
 	"shashka": {"name": "Шашка", "model": "w_shashka", "mode": "melee", "dmg": 11.5, "pellets": 1, "rate": 3.3, "mag": 0, "reload": 0.0, "spread": 0.0, "range": 3.2, "fall": Vector2(9, 9), "auto": true, "kick": 1.0, "knock": 2.0, "arc": 0.5, "sfx": "sword", "text": "Лёгкая и быстрая. Бьёт узко, зато третий взмах всегда находит слабое место. Правая кнопка: защита.", "ads_fov": 74.0, "elem": "", "echance": 0.0},
 	"medomet": {"name": "Медомёт", "model": "w_medomet", "mode": "lob", "dmg": 27.0, "pellets": 1, "rate": 1.7, "mag": 7, "reload": 2.2, "spread": 1.0, "range": 34.0, "fall": Vector2(34, 34), "auto": true, "kick": 3.0, "knock": 3.0, "speed": 29.0, "blast": 2.6, "goo": 1, "sfx": "mortar", "text": "Горшки с медовухой. Бьются обо всё, а в сладкой луже враги вязнут.", "ads_fov": 66.0, "elem": "", "echance": 0.0},
 	"ostroga": {"name": "Острога", "model": "w_ostroga", "mode": "bolt", "dmg": 50.0, "pellets": 1, "rate": 1.15, "mag": 4, "reload": 1.9, "spread": 0.3, "range": 44.0, "fall": Vector2(24, 44), "auto": true, "kick": 4.0, "knock": -10.0, "speed": 74.0, "headmul": 1.9, "sfx": "crossbow", "text": "Гарпун на верёвке. Дёргает добычу к вам.", "ads_fov": 54.0, "elem": "", "echance": 0.0},
+	"palka": {"name": "Палка", "model": "w_palka", "mode": "hitscan", "dmg": 1.0, "pellets": 1, "rate": 1.0, "mag": 1, "reload": 1.0, "spread": 0.0, "range": 120.0, "fall": Vector2(120, 120), "auto": false, "kick": 16.0, "knock": 30.0, "sfx": "palka", "text": "Палка как палка. С одного конца начинается, другим кончается. Дед говорил, что она не простая, но что именно, забыл.", "ads_fov": 40.0, "elem": "", "echance": 0.0, "one": 60.0},
 }
 const AFFIXES := {
 	"dmg": {"name": "Злое", "mods": {"w_dmg": 0.06}}, "rate": {"name": "Скорое", "mods": {"w_rate": 0.05}}, "mag": {"name": "Ёмкое", "mods": {"w_mag": 0.2}},
@@ -258,6 +259,10 @@ const ENEMIES := {
 	"mara": {"name": "Мара", "model": "en_mara", "hp": 136.0, "dmg": 20.0, "speed": 4.92, "r": 0.38, "h": 1.85, "head": Vector3(0, 1.65, -0.07), "hr": 0.22, "ai": "ghost", "reach": 22.0, "wind": 0.59, "cd": 2.20, "xp": 17, "gold": 6, "cost": 2.3, "blood": Color("a8ecff")},
 	"rusalka": {"name": "Русалка", "model": "en_rusalka", "hp": 150.0, "dmg": 17.0, "speed": 4.60, "r": 0.38, "h": 1.85, "head": Vector3(0, 1.66, -0.07), "hr": 0.23, "ai": "caster", "reach": 24.0, "wind": 0.70, "cd": 2.60, "xp": 20, "gold": 7, "cost": 2.6, "blood": Color("5fd8e8")},
 	"polud": {"name": "Полудница", "model": "en_polud", "hp": 185.0, "dmg": 24.0, "speed": 6.10, "r": 0.4, "h": 1.95, "head": Vector3(0, 1.72, -0.07), "hr": 0.23, "ai": "ghost", "reach": 22.0, "wind": 0.60, "cd": 1.90, "xp": 24, "gold": 8, "cost": 3.0, "blood": Color("ffd96a")},
+	"yashka": {"name": "Ящер-шустрик", "model": "en_yashka", "hp": 38.0, "dmg": 10.0, "speed": 7.60, "r": 0.34, "h": 1.05, "head": Vector3(0, 0.95, -0.27), "hr": 0.2, "ai": "swarm", "reach": 1.8, "wind": 0.30, "cd": 1.0, "xp": 5, "gold": 1, "cost": 0.55, "blood": Color("8ae05a")},
+	"yakop": {"name": "Ящер-копейщик", "model": "en_yakop", "hp": 158.0, "dmg": 21.0, "speed": 5.60, "r": 0.46, "h": 1.95, "head": Vector3(0, 1.68, -0.42), "hr": 0.25, "ai": "spear", "reach": 3.5, "wind": 0.52, "cd": 1.55, "xp": 18, "gold": 6, "cost": 2.3, "blood": Color("6fdc6a")},
+	"yaplev": {"name": "Ящер-плевун", "model": "en_yaplev", "hp": 118.0, "dmg": 16.0, "speed": 4.70, "r": 0.42, "h": 1.9, "head": Vector3(0, 1.62, -0.4), "hr": 0.26, "ai": "acid", "reach": 25.0, "wind": 0.62, "cd": 2.35, "xp": 16, "gold": 5, "cost": 2.0, "blood": Color("a8ff4a")},
+	"yapan": {"name": "Ящер-панцирник", "model": "en_yapan", "hp": 430.0, "dmg": 33.0, "speed": 3.20, "r": 0.9, "h": 2.4, "head": Vector3(0, 2.15, -0.6), "hr": 0.33, "ai": "mace", "reach": 3.6, "wind": 0.85, "cd": 2.0, "xp": 38, "gold": 13, "cost": 5.4, "from": 2, "blood": Color("5fd0c0")},
 	"istukan": {"name": "Истукан", "model": "en_istukan", "hp": 520.0, "dmg": 37.0, "speed": 2.60, "r": 0.85, "h": 2.9, "head": Vector3(0, 2.42, -0.12), "hr": 0.36, "ai": "golem", "reach": 3.4, "wind": 0.95, "cd": 2.10, "xp": 46, "gold": 16, "cost": 6.4, "from": 4, "blood": Color("ff5a3a")},
 }
 const ELITES := {
@@ -273,6 +278,7 @@ const BOSSES := {
 	"viy": {"name": "Вий", "sub": "Веки его опущены до самой земли", "hp": 22500.0, "dmg": 46.0, "speed": 3.8, "r": 1.7, "h": 5.8, "xp": 760, "gold": 220, "blood": Color("ff4a2e")},
 	"koschei": {"name": "Кощей Бессмертный", "sub": "Смерть его в игле, игла в яйце", "hp": 25500.0, "dmg": 47.0, "speed": 5.4, "r": 0.85, "h": 3.9, "xp": 900, "gold": 250, "blood": Color("b26bff")},
 	"morskoy": {"name": "Морской Царь", "sub": "Запляшет он, и тонут корабли", "hp": 13000.0, "dmg": 42.0, "speed": 4.6, "r": 1.6, "h": 6.0, "xp": 460, "gold": 165, "blood": Color("4fc8e8")},
+	"yasher": {"name": "Царь Ящер", "sub": "Пришёл выпить Байкал до дна", "hp": 13500.0, "dmg": 42.0, "speed": 5.0, "r": 1.35, "h": 6.2, "xp": 470, "gold": 170, "blood": Color("5fe08a")},
 	"zhar": {"name": "Жар-птица", "sub": "За одно её перо царства отдавали", "hp": 17500.0, "dmg": 43.0, "speed": 8.0, "r": 1.4, "h": 5.0, "xp": 590, "gold": 190, "blood": Color("ffb03a")},
 	"idolishe": {"name": "Идолище Поганое", "sub": "Голова как пивной котёл, а в брюхе печь", "hp": 23000.0, "dmg": 47.0, "speed": 4.0, "r": 1.8, "h": 6.8, "xp": 760, "gold": 220, "blood": Color("ff7a2a")},
 }
@@ -280,7 +286,7 @@ const BOSSES := {
 # ---------- Земли ----------
 const BIOMES := {
 	"swamp": {"name": "Гиблая Топь", "boss": "izbushka", "sub": "Здесь тропа помнит всех, кто не вернулся", "music": "swamp",
-		"enemies": {"upyr": 10, "zlyden": 7, "kikimora": 4, "anchutka": 5, "penek": 2.5, "strelec": 3, "vodyanoy": 3, "vorozheya": 1.5}},
+		"enemies": {"upyr": 10, "zlyden": 7, "kikimora": 4, "anchutka": 5, "penek": 2.5, "strelec": 3, "vodyanoy": 3, "yashka": 2.5, "vorozheya": 1.5}},
 	"mines": {"name": "Малахитовые Копи", "boss": "poloz", "sub": "Камень растёт сам и слушает шаги", "music": "mines",
 		"enemies": {"zlyden": 7, "rudokop": 4, "strelec": 7, "anchutka": 6, "upyr": 7, "kikimora": 2, "kamenets": 2.5, "vorozheya": 1.8}},
 	"burnt": {"name": "Горелый Бор", "boss": "gorynych", "sub": "Лес догорает третий век", "music": "burnt",
@@ -292,24 +298,33 @@ const BIOMES := {
 	"rifei": {"name": "Рифейские Горы", "boss": "liho", "sub": "За перевалом спит великан, и лучше бы ему не просыпаться", "music": "rifei", "beast": "kamenets",
 		"enemies": {"volkolak": 8, "rudokop": 5, "strelec": 6, "mara": 5, "kamenets": 4, "zlyden": 6, "anchutka": 4, "vorozheya": 1.8}},
 	"luko": {"name": "Лукоморье", "boss": "chudo", "sub": "Дуб зелёный стоит, а кот ушёл. И не зря", "music": "luko", "beast": "vodyanoy",
-		"enemies": {"vodyanoy": 6, "kikimora": 7, "upyr": 7, "anchutka": 5, "strelec": 5, "penek": 3.5, "zmeenysh": 3.5, "vorozheya": 2}},
+		"enemies": {"vodyanoy": 6, "kikimora": 7, "upyr": 7, "anchutka": 5, "strelec": 5, "penek": 3.5, "zmeenysh": 3.5, "yakop": 3, "yashka": 3, "vorozheya": 2}},
 	"nav": {"name": "Навь", "boss": "viy", "sub": "Сюда приходят те, кого никто не помнит", "music": "nav", "beast": "voevoda",
 		"enemies": {"mara": 8, "upyr": 8, "voevoda": 3, "strelec": 6, "vorozheya": 3, "volkolak": 5, "kikimora": 4, "zlyden": 5}},
 	"dno": {"name": "Морское Дно", "boss": "morskoy", "sub": "Вода расступилась и ждёт, пока вы зазеваетесь", "music": "dno", "beast": "vodyanoy",
-		"enemies": {"rusalka": 6, "vodyanoy": 5, "upyr": 7, "zlyden": 6, "anchutka": 5, "strelec": 5, "kikimora": 3, "vorozheya": 1.6}},
+		"enemies": {"rusalka": 6, "vodyanoy": 5, "upyr": 7, "zlyden": 6, "anchutka": 5, "strelec": 5, "kikimora": 3, "yakop": 3, "yaplev": 2, "vorozheya": 1.6}},
 	"iriy": {"name": "Ирийский Сад", "boss": "zhar", "sub": "Яблоки здесь золотые, а сторожа голодные", "music": "iriy", "beast": "istukan",
 		"enemies": {"polud": 7, "zharnik": 5, "volkolak": 6, "strelec": 6, "anchutka": 5, "zmeenysh": 4, "penek": 3, "vorozheya": 2}},
 	"kapishche": {"name": "Поганое Капище", "boss": "idolishe", "sub": "Идолы смотрят вслед и считают шаги", "music": "kapishche", "beast": "istukan",
 		"enemies": {"istukan": 4, "zharnik": 5, "voevoda": 2.5, "upyr": 8, "volkolak": 6, "strelec": 6, "polud": 4, "vorozheya": 2.6, "zlyden": 5}},
+	"baikal": {"name": "Берег Байкала", "boss": "yasher", "sub": "Ящеры пришли пить священное озеро. Омуль против", "music": "luko", "beast": "yapan",
+		"enemies": {"yashka": 11, "yakop": 8, "yaplev": 5, "yapan": 3, "volkolak": 2, "strelec": 2, "vorozheya": 1.4}},
 	"hub": {"name": "Застава", "boss": "", "sub": "Последний огонь по эту сторону", "music": "hub", "enemies": {}},
 }
 ## Царства похода по порядку: в каждом выпадает одна из местностей. Земли считаются подряд, вожак последний в царстве.
-const ACTS := [["swamp", "steppe"], ["mines", "rifei", "dno"], ["burnt", "luko", "iriy"], ["nav", "kapishche"], ["koschei"]]
+const ACTS := [["swamp", "steppe"], ["baikal", "mines", "rifei", "dno"], ["burnt", "luko", "iriy"], ["nav", "kapishche"], ["koschei"]]
 const ACT_OF := [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 4, 4]
 const BOSS_AT := [2, 5, 8, 10, 12]
-const WILD := ["swamp", "steppe", "mines", "rifei", "dno", "burnt", "luko", "iriy", "nav", "kapishche", "koschei"]
+const WILD := ["swamp", "steppe", "baikal", "mines", "rifei", "dno", "burnt", "luko", "iriy", "nav", "kapishche", "koschei"]
 static func act_of(d: int) -> int: return ACT_OF[clampi(d, 0, 12)]
 static func boss_land(d: int) -> bool: return d in BOSS_AT
+## На берегу Байкала дела зовутся по-своему: там воюют с ящерами за воду.
+const TWIST := {
+	"baikal/hearts": {"name": "Водососы", "text": "Разбейте три водососа, пока ящеры не выпили озеро", "icon": "it_doll"},
+	"baikal/slay": {"name": "Прогнать племя", "text": "Перебейте ящеров в трёх станах", "icon": "it_axe"},
+	"baikal/boss": {"name": "Царь Ящер", "text": "Не дайте ему выпить Байкал", "icon": "it_needle"},
+}
+static func goal(k: String, b: String = "") -> Dictionary: return TWIST.get(b + "/" + k, OBJECTIVES.get(k, {}))
 const OBJECTIVES := {
 	"slay": {"name": "Разорить станы", "text": "Перебейте нечисть в трёх станах", "icon": "it_axe"},
 	"hearts": {"name": "Чёрные сердца", "text": "Найдите и разбейте три чёрных сердца", "icon": "it_doll"},
@@ -446,10 +461,14 @@ func roll_item(luck: float, rng: RandomNumberGenerator, floor_r: int = 0, avoid:
 func roll_weapon(luck: float, depth: int, rng: RandomNumberGenerator, avoid: Array = [], pool_in: Array = []) -> Dictionary:
 	var pool: Array = (pool_in if pool_in.size() > 0 else WEAPONS.keys()).filter(func(k: String) -> bool: return k not in avoid)
 	if pool.is_empty(): pool = WEAPONS.keys()
+	pool.erase("palka") # палку не куют и не продают: она сама находится
 	var id: String = pool[rng.randi() % pool.size()]
 	var r := clampi(roll_rarity(luck + depth * 0.5, rng) + (1 if rng.randf() < 0.05 * depth else 0), 0, 4)
 	return make_weapon(id, r, rng)
 
+## Палка: падает с нечисти и из сундуков, по прикидке раз в десять полных походов. n: во сколько раз вероятнее обычного врага.
+const STICK := 1.0 / 40000.0
+func stick(n: float) -> Array: return [{"id": "palka", "r": 5, "aff": []}] if randf() < STICK * n and not Game.me.weapons.any(func(q: Dictionary) -> bool: return q.id == "palka") else []
 ## Ещё одно свойство оружию, которого у него нет.
 func add_affix(wp: Dictionary, rng: RandomNumberGenerator) -> void:
 	var l: Array = AFFIXES.keys().filter(func(k: String) -> bool: return k not in wp.aff)

@@ -55,7 +55,7 @@ func at(n: String, pos: Vector3, vol: float = 0.0, pitch: float = 1.0, vary: flo
 ## У каждой земли две темы: своя и родственная, они сменяют друг друга.
 const KIN := {"swamp": "dno", "mines": "kapishche", "burnt": "rifei", "koschei": "nav", "steppe": "iriy", "rifei": "steppe", "luko": "prival", "nav": "swamp", "dno": "luko", "iriy": "luko", "kapishche": "burnt", "hub": "prival", "prival": "hub"}
 ## Фонк вожаков.
-const PHONK := {"izbushka": "ph_drift", "solovey": "ph_drift", "poloz": "ph_podzem", "liho": "ph_podzem", "morskoy": "ph_podzem", "gorynych": "ph_montag", "zhar": "ph_montag", "chudo": "ph_montag", "viy": "ph_idol", "idolishe": "ph_idol", "koschei": "ph_koschei"}
+const PHONK := {"izbushka": "ph_drift", "solovey": "ph_drift", "poloz": "ph_podzem", "liho": "ph_podzem", "morskoy": "ph_podzem", "gorynych": "ph_montag", "zhar": "ph_montag", "chudo": "ph_montag", "yasher": "ph_drift", "viy": "ph_idol", "idolishe": "ph_idol", "koschei": "ph_koschei"}
 const FIGHT := ["bat1", "bat2", "bat3", "boss"]   ## врата и Арена
 var land := ""                 ## тема этой земли
 var _age := 0.0
@@ -83,8 +83,16 @@ func music(n: String) -> void:
 
 ## Земля: её фоновый шум и её эхо.
 var amb: AudioStreamPlayer
+## Голос погоды: дождь и ветер звучат поверх фона земли. r от 0 до 1.
+var _air := {}
+func air(k: String, r: float) -> void:
+	if not _air.has(k):
+		if r <= 0.0: return
+		var s := stream("amb_" + k); if s == null: return
+		var p := AudioStreamPlayer.new(); p.stream = s; p.bus = amb.bus; p.volume_db = -60.0; add_child(p); p.play(randf() * s.get_length()); _air[k] = [p, 0.0]
+	_air[k][1] = r
 var _amb := ""
-const ECHO := {"mines": [0.75, 0.26, 0.35], "koschei": [0.85, 0.17, 0.5], "swamp": [0.45, 0.06, 0.7], "burnt": [0.4, 0.05, 0.6], "hub": [0.35, 0.04, 0.7], "steppe": [0.3, 0.03, 0.6], "rifei": [0.8, 0.2, 0.4], "luko": [0.4, 0.05, 0.6], "nav": [0.9, 0.24, 0.45], "dno": [0.85, 0.2, 0.75], "iriy": [0.4, 0.06, 0.5], "kapishche": [0.7, 0.16, 0.55]}
+const ECHO := {"mines": [0.75, 0.26, 0.35], "koschei": [0.85, 0.17, 0.5], "swamp": [0.45, 0.06, 0.7], "burnt": [0.4, 0.05, 0.6], "hub": [0.35, 0.04, 0.7], "steppe": [0.3, 0.03, 0.6], "rifei": [0.8, 0.2, 0.4], "luko": [0.4, 0.05, 0.6], "baikal": [0.55, 0.08, 0.55], "nav": [0.9, 0.24, 0.45], "dno": [0.85, 0.2, 0.75], "iriy": [0.4, 0.06, 0.5], "kapishche": [0.7, 0.16, 0.55]}
 func place(biome: String) -> void:
 	if _amb == biome: return
 	_amb = biome; var s := stream("amb_" + biome) if biome != "" else null; amb.stop(); amb.volume_db = -50.0
@@ -93,6 +101,10 @@ func place(biome: String) -> void:
 	if AudioServer.get_bus_effect_count(i) > 0: var r := AudioServer.get_bus_effect(i, 0) as AudioEffectReverb; var e: Array = ECHO.get(biome, [0.3, 0.0, 0.7]); r.room_size = e[0]; r.wet = e[1]; r.damping = e[2]
 func _process(dt: float) -> void:
 	if _amb != "": amb.volume_db = move_toward(amb.volume_db, -9.0 - 6.0 * _heat, dt * 20.0)
+	for k: String in _air:
+		var p: AudioStreamPlayer = _air[k][0]; var g: float = _air[k][1]; p.volume_db = move_toward(p.volume_db, linear_to_db(maxf(g, 0.001)) - 7.0 - 4.0 * _heat, dt * 22.0)
+		if g <= 0.0 and p.volume_db < -55.0: p.stop()
+		elif g > 0.0 and not p.playing: p.play()
 	_choose(dt); mus[0].volume_db = move_toward(mus[0].volume_db, (-1.5 if cur.begins_with("ph_") else -3.0) if cur != "" else -60.0, dt * 28.0); mus[1].volume_db = move_toward(mus[1].volume_db, -60.0, dt * 24.0)
 	if mus[1].volume_db <= -58.0 and mus[1].playing: mus[1].stop()
 	_heat = move_toward(_heat, heat, dt * 0.35); drum.volume_db = linear_to_db(maxf(_heat * 0.75, 0.001))

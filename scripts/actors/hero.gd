@@ -1,7 +1,7 @@
 class_name Hero
 extends CharacterBody3D
 ## Чур артели глазами остальных: модель, походка, оружие в руках, имя над головой.
-const GUNS := ["pishal", "samopal", "samostrel", "gromoboy", "zharpero", "gusli", "samovarka", "fuzeya", "kladenets", "kolovrat", "obrez", "luk", "sulica", "sekira", "repomet", "stuzhemet", "posoh", "kosa", "kartech", "perunnica", "shashka", "medomet", "ostroga"]
+const GUNS := ["pishal", "samopal", "samostrel", "gromoboy", "zharpero", "gusli", "samovarka", "fuzeya", "kladenets", "kolovrat", "obrez", "luk", "sulica", "sekira", "repomet", "stuzhemet", "posoh", "kosa", "kartech", "perunnica", "shashka", "medomet", "ostroga", "palka"]
 var peer := 1
 var w: World
 var yaw := 0.0
@@ -74,6 +74,15 @@ func _reskin() -> void:
 	if pet == null and id != "" and w and not w.backdrop: pet = Pet.new(); pet.h = self; pet.id = id; w.add_child(pet)
 func _stupa() -> void:
 	var id := Skins.of(peer, "s"); stupa = Models.inst("p_stupa", Models.prop_mat("stupa") if id == "" else null); add_child(stupa); if id != "": Skins.dress(stupa, id)
+	stupa.scale = Vector3.ONE * 1.12
+## Ступа и седок качаются как одно целое: висят над землёй, клонятся по ходу и в поворот.
+var _lean := Vector2.ZERO       ## крен по ходу и вбок
+var _rise := 0.0                ## 0 на земле, 1 в воздухе верхом
+static func hover(t: float) -> float: return 0.16 + sin(t * 3.0) * 0.045
+func ride(p: Vector3, dt: float) -> Transform3D:
+	var f := Vector3(-sin(yaw), 0, -cos(yaw)); var r := Vector3(-f.z, 0, f.x); _rise = move_toward(_rise, 1.0 if mounted else 0.0, dt * 3.4)
+	_lean = _lean.lerp(Vector2(clampf(-velocity.dot(f) * 0.011, -0.16, 0.16), clampf(-velocity.dot(r) * 0.013, -0.16, 0.16)), 1.0 - exp(-dt * 7.0))
+	return Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _lean.x) * Basis(Vector3.BACK, _lean.y), p + Vector3(0, hover(w.time) * smoothstep(0.0, 1.0, _rise), 0))
 
 func pack() -> PackedByteArray:
 	var b := PackedByteArray(); b.resize(28); var p := global_position; b.encode_float(0, p.x); b.encode_float(4, p.y); b.encode_float(8, p.z); b.encode_half(12, velocity.x); b.encode_half(14, velocity.y); b.encode_half(16, velocity.z); b.encode_half(18, fposmod(yaw, TAU)); b.encode_half(20, pitch)
@@ -110,8 +119,11 @@ func emo_stop() -> void:
 func pose(dt: float) -> void:
 	if emo != "": emo_t = emo_t + dt if emo_freeze < 0.0 else emo_freeze; if emo_t > float(EMO[emo]) or Vector2(velocity.x, velocity.z).length() > 1.6 or down or mounted or _kick > 0.5: emo_stop(); if model == null: return
 	_kick = move_toward(_kick, 0.0, dt * 7.0); _swing = move_toward(_swing, 0.0, dt * 3.4); _gest = move_toward(_gest, 0.0, dt * 2.6)
-	model.rotation.y = yaw; model.position.y = lerpf(model.position.y, 0.42 if mounted else 0.0, 0.15)
-	if stupa and stupa.visible: stupa.rotation = Vector3(velocity.dot(Vector3(sin(yaw), 0, cos(yaw))) * 0.012, yaw, 0); stupa.position.y = 0.12 + sin(w.time * 3.0) * 0.05
+	if mounted or _rise > 0.0:
+		var q := ride(Vector3.ZERO, dt); var u := smoothstep(0.0, 1.0, _rise); model.transform = q * Transform3D(Basis(), Vector3(0, 0.36 * u, 0)) # стоит на дне ступы и клонится вместе с ней
+		if stupa and stupa.visible: stupa.transform = q.scaled_local(Vector3.ONE * 1.12)
+		if tag: tag.position.y = 2.25 + 0.62 * u
+	else: model.rotation = Vector3(0, yaw, 0); model.position = Vector3.ZERO
 	var v := Vector2(velocity.x, velocity.z).length()
 	if down: rig.tick(dt, 0, 1, false, "down")
 	elif emo != "": rig.tick(dt, 0.0, 1.7, not ground, emo, emo_t)
@@ -127,7 +139,7 @@ var _said := -99.0
 func speak(k: String, chance: float = 1.0) -> void:
 	var must := k == "abil" or k.begins_with("sp_"); var gap := 9.0 if must else (0.5 if k.begins_with("em_") else 4.0); if must: chance *= 0.45
 	if w == null or w.time - _said < gap or randf() > chance: return
-	if Voice.say(self, k, k.begins_with("em_") or k == "down"): _said = w.time
+	if Voice.say(self, k, k.begins_with("em_") or k.begins_with("stick") or k == "down"): _said = w.time
 func set_carry(k: String) -> void:
 	carry = k
 	if _cn: _cn.queue_free(); _cn = null
@@ -149,7 +161,7 @@ func see_shot(a: Array) -> void:
 		"stream": Vfx.burst("jet", from + (a[1][0] - from).normalized() * 0.3, col, 1.0, (a[1][0] - from).normalized())
 		_: ghost(g, from, a[1][0])
 	if d.mode != "stream": Vfx.flare("p_muzzle", from, col, 0.7, 0.06)
-func gun_col(g: String) -> Color: return {"samostrel": Color("ffe2a0"), "zharpero": Color("ff9a3a"), "gusli": Color("b9a2ff"), "samovarka": Color("ff8a2a"), "fuzeya": Color("9fe6ff"), "kolovrat": Color("ffc23a"), "gromoboy": Color("ffa04a"), "luk": Color("ffe2a0"), "stuzhemet": Color("8fe0ff"), "posoh": Color("9dff7a"), "perunnica": Color("a58bff"), "repomet": Color("e29cff"), "kartech": Color("ffc87a"), "medomet": Color("ffb52e"), "ostroga": Color("bfe8f4"), "shashka": Color("ffd0b0"), "obrez": Color("ffb86a")}.get(g, Color("ffd79a"))
+func gun_col(g: String) -> Color: return {"palka": Color("ffd27a"), "samostrel": Color("ffe2a0"), "zharpero": Color("ff9a3a"), "gusli": Color("b9a2ff"), "samovarka": Color("ff8a2a"), "fuzeya": Color("9fe6ff"), "kolovrat": Color("ffc23a"), "gromoboy": Color("ffa04a"), "luk": Color("ffe2a0"), "stuzhemet": Color("8fe0ff"), "posoh": Color("9dff7a"), "perunnica": Color("a58bff"), "repomet": Color("e29cff"), "kartech": Color("ffc87a"), "medomet": Color("ffb52e"), "ostroga": Color("bfe8f4"), "shashka": Color("ffd0b0"), "obrez": Color("ffb86a")}.get(g, Color("ffd79a"))
 func ghost(g: String, from: Vector3, v: Vector3) -> void:
 	var s := make_shot(g, from, v); s.side = 1; w.shoot(s)
 func make_shot(g: String, from: Vector3, v: Vector3) -> Shot:
@@ -172,7 +184,7 @@ func see_swing(_a: Array) -> void: _swing = 1.0; Sfx.at("w_sword", eye()); Vfx.s
 func on_hero(k: String, a: Array) -> void:
 	if Game.dev and k in ["down", "up", "dead"]: print("ГЕРОЙ %s: %s t=%d" % [hname, k, int(w.time)])
 	match k:
-		"down": speak("down"); down = true; Vfx.burst("smoke", eye(), Color("5a6a7a"), 1.0); Game.ui.toast("%s пал. Поднимите его!" % hname) if peer != Net.me() else null
+		"down": speak("down"); down = true; w.later(1.6, func() -> void: if w.boss and not w.boss.dead: Voice.boss(w.boss, -1, "_kill")); Vfx.burst("smoke", eye(), Color("5a6a7a"), 1.0); Game.ui.toast("%s пал. Поднимите его!" % hname) if peer != Net.me() else null
 		"dead": Voice.grunt(self, "die"); dead = true; down = false
 		"up": down = false; dead = false; speak("up"); Vfx.ring(global_position, 3.0, Color("7dff9a"), 0.6); Vfx.burst("rise", global_position, Color("7dff9a"), 1.4); Sfx.at("revive", global_position, 2.0)
 		"uncarry": set_carry("")

@@ -27,8 +27,8 @@ var _lidv := 0.0
 var _shake := 0.0
 var _extra: Node3D
 var _mt: ShaderMaterial
-const MODEL := {"chest": "p_chest", "cases": "p_chest_c", "strip": "p_stupa", "trophy": "p_chest", "cursed": "p_chest_c", "altar": "p_altar", "well": "p_well", "bell": "p_bell", "shop": "p_wagon", "urn": "p_urn", "feather": "p_feather", "beacon": "p_brazier", "cage": "p_cage", "kurgan": "p_kurgan", "race": "p_banner", "tir": "p_target", "stone": "p_menhir", "coal": "p_coal", "furnace": "p_brazier", "seal": "p_seal", "portal": "p_portal", "dummy": "h_dummy", "luck": "p_luck", "mount": "p_mount", "brand": "p_brand", "stall": "p_stall", "mena": "p_mena", "spirit": "p_spiritcage", "timed": "p_chest", "torg": "p_hand", "spring": "p_well", "anvil": "p_anvil", "lore": "p_lore", "churok": "p_churok", "riddle": "p_stump_g", "repka": "p_repka", "plyas": "p_plyas", "ryba": "p_ryba", "banya": "p_banya", "pot": "p_pot"}
-const SOLID := {"chest": "h", "cases": "h", "strip": "h", "trophy": "h", "cursed": "h", "altar": "h", "well": "h", "bell": "h", "shop": "t", "beacon": "h", "cage": "h", "kurgan": "t", "tir": "h", "stone": "h", "furnace": "h", "portal": "t", "luck": "h", "mount": "h", "brand": "h", "stall": "t", "mena": "h", "spirit": "h", "timed": "h", "torg": "h", "spring": "h", "anvil": "h", "lore": "h", "churok": "h", "riddle": "h", "repka": "h", "plyas": "h", "banya": "t", "pot": "h"}
+const MODEL := {"chest": "p_chest", "cases": "p_chest_c", "trophy": "p_chest", "cursed": "p_chest_c", "altar": "p_altar", "well": "p_well", "bell": "p_bell", "shop": "p_wagon", "urn": "p_urn", "feather": "p_feather", "beacon": "p_brazier", "cage": "p_cage", "kurgan": "p_kurgan", "race": "p_banner", "tir": "p_target", "stone": "p_menhir", "coal": "p_coal", "furnace": "p_brazier", "seal": "p_seal", "portal": "p_portal", "dummy": "h_dummy", "luck": "p_luck", "mount": "p_mount", "brand": "p_brand", "stall": "p_stall", "mena": "p_mena", "spirit": "p_spiritcage", "timed": "p_chest", "torg": "p_hand", "spring": "p_well", "anvil": "p_anvil", "lore": "p_lore", "churok": "p_churok", "riddle": "p_stump_g", "repka": "p_repka", "plyas": "p_plyas", "ryba": "p_ryba", "banya": "p_banya", "pot": "p_pot"}
+const SOLID := {"chest": "h", "cases": "h", "trophy": "h", "cursed": "h", "altar": "h", "well": "h", "bell": "h", "shop": "t", "beacon": "h", "cage": "h", "kurgan": "t", "tir": "h", "stone": "h", "furnace": "h", "portal": "t", "luck": "h", "mount": "h", "brand": "h", "stall": "t", "mena": "h", "spirit": "h", "timed": "h", "torg": "h", "spring": "h", "anvil": "h", "lore": "h", "churok": "h", "riddle": "h", "repka": "h", "plyas": "h", "banya": "t", "pot": "h"}
 const BLOCK := {"shop": 2.4, "bell": 1.2, "well": 1.3, "kurgan": 3.6, "cage": 1.5, "beacon": 1.1, "furnace": 1.3, "stall": 1.7, "mount": 1.4, "mena": 1.2, "spring": 1.3, "repka": 2.4, "plyas": 1.0, "banya": 3.0}
 
 func build() -> void:
@@ -75,13 +75,13 @@ func build() -> void:
 		"banya": _model(); _light(Color("ff9a4a"), 2.6, 10.0); reach = 2.7; lit.position.y = 1.6
 		"pot": _model(); _light(Color("ffd98a"), 0.8, 4.0); reach = 0.4
 		"idol": reach = 1.6
-		"tree": reach = 1.2
-		"strip": _model(); mesh.scale = Vector3.ONE * 1.2; _light(Color("7fe0ff"), 2.2, 8.0); reach = 0.6
+		"tree", "oak": reach = 1.2
 		"cases": _model(); mesh.scale = Vector3.ONE * 1.25; _light(Color("ffb13d"), 2.6, 8.0); reach = 0.6
 		"dummy": _model(); reach = -9.0
 	if SOLID.has(kind) and mesh and not (kind == "portal" and hub):
 		var b := StaticBody3D.new(); b.collision_layer = 1; b.collision_mask = 0; var cs := CollisionShape3D.new(); cs.shape = w.level._shape(MODEL[kind], SOLID[kind]); cs.scale = mesh.scale; b.add_child(cs); add_child(b)
 		if kind != "portal": _block(BLOCK.get(kind, 0.9))
+	elif kind not in ["feather", "seal", "idol"]: w.level._occupy(w.level.soft, Vector2(global_position.x, global_position.z), 0.75 if kind != "tree" else 1.7)
 	if main: awake = false; visible = false; process_mode = Node.PROCESS_MODE_DISABLED
 ## Главное дело началось: вещь появляется на земле.
 func wake() -> void:
@@ -177,7 +177,7 @@ func usable() -> bool:
 		"mena": return uses < 2 + Net.count()
 		"churok": return false
 		"timed": return not used and left() > 0.0
-		"shop", "anvil", "lore", "tree", "board", "forge", "bayun", "yaga", "fox", "cases", "strip": return true
+		"shop", "anvil", "lore", "tree", "board", "forge", "bayun", "yaga", "fox", "cases", "oak": return true
 		"dummy", "seal": return false
 		"beacon": return not used and int(w.obj.get("act", 0)) == 0
 		"race", "tir", "kurgan", "plyas", "banya": return st_deed() < 2
@@ -232,10 +232,10 @@ func prompt() -> String:
 		"bayun": return "Кот Баюн · как играть"
 		"yaga": return "Бабка Ёжка · заговоры"
 		"fox": return "Лиса Патрикеевна · герои и облик"
-		"strip": return "Полоса на ступах · паркур на время"
-		"cases": var nc := Skins.cases(0) + Skins.cases(1) + Skins.cases(2); return "Сундук скинов" + (" · ларцов %d" % nc if nc > 0 else "")
+		"cases": var nc := Skins.count(); return "Сундук скинов" + (" · ларцов %d" % nc if nc > 0 else "")
 		"tree": return "Древо умений" if Game.me == null or Drevo.left(Game.me.cls) <= 0 else "Древо умений · свободных очков %d" % Drevo.left(Game.me.cls)
 		"board": return "Доска походов"
+		"oak": return "Дуб Дубыч · сыграть на угли"
 	return ""
 func _clear() -> bool: return bool(info.get("clear", false))
 
@@ -314,6 +314,7 @@ func _share(mine: bool, res: Dictionary) -> Dictionary:
 		"well": if mine and res.k == "item": pr.item = [Data.roll_item(l + 1.5, r, 0, no)]
 		"luck": if mine and res.win: pr.item = [Data.roll_item(l + 0.5, r, 0, no)]
 	if mine and kind == "well" and res.k == "potion": pr.potion = 1
+	if kind in ["chest", "trophy", "cursed", "timed"]: var q := Data.stick(9.0); if not q.is_empty(): pr.weapon = pr.get("weapon", []) + q
 	return pr
 func _luck_max() -> int: return 1 + (Net.count() + 1) / 2
 ## Вещь открыли: видят все, платит и выбирает тот, кто открывал.

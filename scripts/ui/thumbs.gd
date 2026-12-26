@@ -9,7 +9,7 @@ var cam: Camera3D
 var piv: Node3D
 var _now := []
 var _w := 0
-static func key(id: String) -> String: return id + ("/" + String(Save.p.cls) if id[0] == "h" else ("/" + Save.cls_weapon(Save.p.cls) if id[0] == "g" else ""))
+static func key(id: String) -> String: return id + ("/" + String(Save.p.cls) if id[0] == "h" else ("/" + Save.cls_weapon(Save.p.cls) if id[0] == "g" and Skins.gun_of(id) == "" else ""))
 ## Картинка встанет сама, как только будет снята.
 static func put(t: TextureRect, id: String) -> void:
 	var k := key(id)
@@ -25,4 +25,4 @@ func _process(_dt: float) -> void:
 		_w -= 1; if _w > 0: return
 		var im := vp.get_texture().get_image(); if im and not im.is_empty(): im.generate_mipmaps(); _c[_now[0]] = ImageTexture.create_from_image(im); for t: Variant in _now[2]: if is_instance_valid(t): (t as TextureRect).texture = _c[_now[0]]
 	if _q.is_empty(): return
-	_now = _q.pop_front(); var k: String = _now[1][0]; var wh: String = Save.p.cls if k == "h" else Save.cls_weapon(Save.p.cls); Stand.frame(cam, piv, Stand.model(k, _now[1], wh), k, 1.0); piv.rotation = Vector3(0, 0.45 if k != "g" else 1.25, 0); vp.render_target_update_mode = SubViewport.UPDATE_ONCE; _w = 2
+	_now = _q.pop_front(); var k: String = _now[1][0]; var wh: String = Save.p.cls if k == "h" else (Skins.gun_of(_now[1]) if Skins.gun_of(_now[1]) != "" else Save.cls_weapon(Save.p.cls)); Stand.frame(cam, piv, Stand.model(k, _now[1], wh), k, 1.0); piv.rotation = Vector3(0, 0.45 if k != "g" else 1.25, 0); vp.render_target_update_mode = SubViewport.UPDATE_ONCE; _w = 2

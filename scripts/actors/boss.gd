@@ -48,7 +48,7 @@ func env(a: Array) -> void:
 		for i in n: seq(i * gap, func() -> void: f.call(at_ground(hero_at(int(a[1])) + Vector3(g.randf_range(-2, 2), 0, g.randf_range(-2, 2)) if i % 3 == 0 else Vector3(g.randf_range(-26, 26), 0, g.randf_range(-26, 26)))))
 	match String(w.desc.biome):
 		"steppe": for i in ph - 1: var an := g.randf() * TAU; var p := at_ground(Vector3(cos(an), 0, sin(an)) * 34.0); Hazard.make(w, "twister", p, (hero_at(int(a[1])) - p).normalized() * 7.5, 2.3, 9.0, d, Color("d8c890"), {"curl": g.randf_range(-0.12, 0.12)})
-		"luko": for i in ph - 1: seq(i * 2.2, func() -> void: var an := g.randf() * TAU; var f := Vector3(cos(an), 0, sin(an)); Hazard.make(w, "tide", at_ground(-f * 36.0), f * 11.0, 1.0, 7.0, d, Color("4fb0d8"), {"gap": g.randf_range(-13, 13), "gw": 7.0}))
+		"luko", "baikal": for i in ph - 1: seq(i * 2.2, func() -> void: var an := g.randf() * TAU; var f := Vector3(cos(an), 0, sin(an)); Hazard.make(w, "tide", at_ground(-f * 36.0), f * 11.0, 1.0, 7.0, d, Color("4fb0d8"), {"gap": g.randf_range(-13, 13), "gw": 7.0}))
 		"swamp": spots.call(3 + ph * 2, 0.25, func(p: Vector3) -> void: pound(p, 2.6, 1.2, d, "splash", Color("9be24a"), {"zone": "foe_rot", "snd": "splash"}))
 		"mines": spots.call(4 + ph * 2, 0.2, func(p: Vector3) -> void: pound(p, 2.2, 1.15, d, "chip", Color("45e0a4"), {"sky": 1, "snd": "root"}))
 		"rifei": spots.call(4 + ph * 2, 0.22, func(p: Vector3) -> void: pound(p, 2.7, 1.25, d, "frost", Color("cfe8ff"), {"sky": 1, "slow": 1.5}))
@@ -63,7 +63,7 @@ var _env_t := 8.0
 # Каждый вожак владеет частью из них. Второй голос (со второй ступени) поёт поверх главного удара.
 const ARSENAL := {
 	"izbushka": ["x_chase", "x_twice", "x_rain", "x_fan"], "solovey": ["x_spiral", "x_lanes", "x_twice", "x_chase"], "poloz": ["x_cross", "x_rain", "x_chase", "x_inout"], "liho": ["x_mark", "x_inout", "x_orbs", "x_twice"], "morskoy": ["x_inout", "x_orbs", "x_lanes", "x_spiral"],
-	"gorynych": ["x_cross", "x_lanes", "x_chase", "x_fan"], "chudo": ["x_inout", "x_lanes", "x_rain", "x_orbs"], "zhar": ["x_spiral", "x_fan", "x_cross", "x_mark"], "viy": ["x_mark", "x_cross", "x_orbs", "x_inout"], "idolishe": ["x_cross", "x_twice", "x_inout", "x_rain"], "koschei": ["x_spiral", "x_cross", "x_mark", "x_lanes", "x_inout"]}
+	"gorynych": ["x_cross", "x_lanes", "x_chase", "x_fan"], "chudo": ["x_inout", "x_lanes", "x_rain", "x_orbs"], "zhar": ["x_spiral", "x_fan", "x_cross", "x_mark"], "viy": ["x_mark", "x_cross", "x_orbs", "x_inout"], "yasher": ["x_lanes", "x_chase", "x_orbs", "x_inout"], "idolishe": ["x_cross", "x_twice", "x_inout", "x_rain"], "koschei": ["x_spiral", "x_cross", "x_mark", "x_lanes", "x_inout"]}
 const SECOND := ["x_chase", "x_orbs", "x_mark", "x_rain", "x_fan"]
 var _two := 7.0
 ## Куда герой придёт, если не свернёт: вожак бьёт с упреждением, но не каждый раз.
@@ -180,7 +180,7 @@ func _brain(dt: float) -> void:
 func think(_dt: float) -> void: pass
 var _spoke := false
 func attack(k: String, a: Array) -> void:
-	if k == "phase" or not _spoke or randf() < 0.07: _spoke = true; Voice.boss(self)
+	if k == "phase" or not _spoke or type != "yasher" and randf() < 0.07: _spoke = true; Voice.boss(self, -1, "2" if phase > 1 or k == "phase" else "")
 	if k == "phase": phase = a[0]; Sfx.heat = maxf(Sfx.heat, [0.3, 0.65, 1.0][clampi(phase, 1, 3) - 1]); Game.ui.banner("", ("%s в ярости" if phase == 2 else "%s бьётся насмерть") % def.name); w.wave(at_ground(global_position), 30.0, 12.0, dmg() * 0.6, def.blood); Sfx.at("roar", center(), 6.0, 0.85); Vfx.ring(global_position, 18.0, def.blood, 1.2); Game.shake_at(center(), 0.9, 60.0)
 	elif k == "cancel": pass
 	elif k == "env": env(a)
@@ -207,7 +207,7 @@ func seq(t: float, f: Callable) -> void: w.later(t, func() -> void: if not dead:
 func die(dir: Vector3) -> void:
 	dead = true; knock = Vector3.ZERO; vy = 0.0; _dir = dir; Sfx.at("roar", center(), 6.0, 0.7); Sfx.heat = 0.0; w.waves.clear(); w.later(2.5, func() -> void: if not w.elist.any(func(e: Enemy) -> bool: return e.is_boss() and not e.dead): Sfx.theme(Data.BIOMES[w.desc.biome].music)); get_tree().call_group("hazard", "fade")
 	for i in 9: w.later(i * 0.22, func() -> void: var c := part_pos(randi() % parts.size()) if is_instance_valid(self) and not gone else global_position; Vfx.explosion(c, randf_range(2.5, 5.0), def.blood); Sfx.at("boom", c, 0.0, randf_range(0.8, 1.2)))
-	Game.slow(0.25, 1.1)
+	Game.slow(0.25, 1.1); w.later(0.7, func() -> void: Voice.boss(self, -1, "_end"))
 var _dir := Vector3.ZERO
 func _dying(dt: float) -> void:
 	dis += dt / 2.6; model.rotation.x = lerpf(model.rotation.x, 0.35, dt * 1.5); model.position.y -= dt * 0.5; rig.inst("dissolve", clampf(dis * 1.15 - 0.15, 0.0, 1.0))

@@ -5,6 +5,8 @@ var vp: SubViewport
 var cam: Camera3D
 var pivot: Node3D
 var spin := 0.5
+var sway := 0.0                ## не крутится, а покачивается на столько
+var _t := 0.0
 var _drag := false
 static func make(sz: Vector2) -> Stand: var s := Stand.new(); s.custom_minimum_size = sz; s.stretch = true; s.mouse_filter = Control.MOUSE_FILTER_STOP; return s
 static func room(v: SubViewport) -> Camera3D:
@@ -45,8 +47,15 @@ func _ready() -> void:
 var _q := []
 func show_it(k: String, id: String, where: String) -> void:
 	_q = [k, id, where]; if vp == null: return
-	var r := pivot.rotation.y; frame(cam, pivot, model(k, id, where), k, custom_minimum_size.x / custom_minimum_size.y); pivot.rotation.y = r if r != 0.0 else (0.35 if k != "g" else 1.3)
-func _process(dt: float) -> void: if pivot and not _drag: pivot.rotation.y += dt * spin
+	var n := model(k, id, where); _pb = Pet.beast(id, n) if k == "p" and id != "" else null; _pf = _pb != null and float(Skins.row(id)[4]) > 0.3
+	var r := pivot.rotation.y; frame(cam, pivot, n, k, custom_minimum_size.x / custom_minimum_size.y); pivot.rotation.y = r if r != 0.0 else (0.35 if k != "g" else 1.3)
+var _pb: Beast                 ## спутник на круге живой: дышит, глядит, перебирает лапами
+var _pf := false
+func _process(dt: float) -> void:
+	_t += dt
+	if pivot and sway > 0.0: pivot.rotation.y = 0.4 + sin(_t * 0.9) * sway
+	elif pivot and not _drag: pivot.rotation.y += dt * spin
+	if _pb and is_instance_valid(_pb.root): _pb.look = Vector2(sin(_pb.t * 0.8) * 0.5, 0.05); _pb.tick(dt, 1.7 if fmod(_pb.t, 9.0) < 4.5 else 0.0, _pf, 0.0)
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _drag = e.pressed
 	elif e is InputEventMouseMotion and _drag: pivot.rotation.y += e.relative.x * 0.012

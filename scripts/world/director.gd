@@ -99,7 +99,7 @@ func compose(b: float, most: float = 99.0) -> Array:
 	var out := []; var a := _pick(minf(most, maxf(b * 0.6, 1.0))); var c := _pick(minf(most, maxf(b * 0.5, 1.0))); var ec := elite_chance(); var i := 0
 	while b > 0.3 and i < 34:
 		var ty := a if rng.randf() < 0.68 or i == 0 else c; var cost := float(Data.ENEMIES[ty].cost); i += 1
-		if cost > b + 0.8: ty = "zlyden" if (Data.BIOMES[w.desc.biome].enemies as Dictionary).has("zlyden") else "upyr"; cost = float(Data.ENEMIES[ty].cost)
+		if cost > b + 0.8: var kin: Dictionary = Data.BIOMES[w.desc.biome].enemies; ty = "zlyden" if kin.has("zlyden") else ("yashka" if kin.has("yashka") else "upyr"); cost = float(Data.ENEMIES[ty].cost)
 		var el := "" if rng.randf() > ec else (["fire", "frost", "storm", "rot", "gold"][rng.randi() % 5] as String); out.append([ty, el]); b -= cost * (1.0 if el == "" else 2.0)
 	return out
 ## Выпустить нечисть у точки: отряды одной породы вылезают из земли кучками, один за другим.
@@ -138,6 +138,7 @@ func _process(dt: float) -> void:
 	if not on or Game.state != "stage": return
 	t += dt; var hs := w.alive_heroes(); _clock(dt)
 	if w.omen.has("storm") and not done: w._storm(dt)
+	w._sky_host(dt)
 	if hs.is_empty():
 		_over += dt; if _over > 2.2: on = false; Game.finish("lose")
 		return

@@ -19,7 +19,7 @@ var _votes := {}
 var _vote_lab: Array = []
 var _cards: VBoxContainer
 var _ban_t := 0.0
-const TIPS := ["Гниль и огонь дают вспышку. Мороз и гроза раскалывают врага.", "Вихорь впитывает стихию: пустите в него огненного петуха.", "Рывок на миг делает вас неуязвимым.", "Через волну по земле надо перепрыгнуть.", "Щит рудокопа держит лоб. Зайдите сбоку, оглушите или бейте в голову.", "Проклятый сундук даёт вещь не хуже доброй, но вокруг встанет нечисть.", "Каждый третий заговор Полыни бьёт на треть сильнее.", "Стрельба со ступы невозможна: чур спрыгнет сам и начнёт стрелять.", "Павшего друга поднимают три секунды. Рядом безопаснее под оберегом «Чур меня!».", "Избушка открывает дверь: это её слабое место.", "Горынычу можно сбить голову. Пока она повисла, змей лежит.", "Угли остаются с вами и после гибели: на них куются оружие, заговоры и новые герои.", "Опыт героя не пропадает. Вложите очки в древо, а разонравится расклад: верните их бесплатно.", "У каждого героя три лада древа. Один под вожаков, другой под толпу.", "В тихом месте Чура нечисть не тронет, а лихо стоит, пока внутри вся артель.", "У каждого оружия свой предел: дальше него пуля гаснет. Если прицел потускнел, подойдите ближе.", "Лихо растёт со временем. Долгие сборы дают больше добычи, но и нечисть злее.", "Усилиться на земле можно самое большее в одном месте: у лавки, наковальни, алтаря или иной святыни. А бывает, что и негде.", "Сундук открывает один, а своя вещь падает каждому в артели.", "Перебейте стражу у мест: грошей хватит на все сундуки земли.", "На карте колесо мыши приближает. Закрытые сундуки там отмечены, если вы их уже видели.", "Ларцы со скинами дают за походы, вожаков и медали на Полосе.", "Полоса на ступах: держите прыжок, чтобы парить, а рывок оставьте на самый край.", "Друзьям нужен только код комнаты: нажмите на него в лобби, и он скопируется."]
+const TIPS := ["Гниль и огонь дают вспышку. Мороз и гроза раскалывают врага.", "Вихорь впитывает стихию: пустите в него огненного петуха.", "Рывок на миг делает вас неуязвимым.", "Через волну по земле надо перепрыгнуть.", "Щит рудокопа держит лоб. Зайдите сбоку, оглушите или бейте в голову.", "Проклятый сундук даёт вещь не хуже доброй, но вокруг встанет нечисть.", "Каждый третий заговор Полыни бьёт на треть сильнее.", "Стрельба со ступы невозможна: чур спрыгнет сам и начнёт стрелять.", "Павшего друга поднимают три секунды. Рядом безопаснее под оберегом «Чур меня!».", "Избушка открывает дверь: это её слабое место.", "Горынычу можно сбить голову. Пока она повисла, змей лежит.", "Угли остаются с вами и после гибели: на них куются оружие, заговоры и новые герои.", "Опыт героя не пропадает. Вложите очки в древо, а разонравится расклад: верните их бесплатно.", "У каждого героя три лада древа. Один под вожаков, другой под толпу.", "В тихом месте Чура нечисть не тронет, а лихо стоит, пока внутри вся артель.", "У каждого оружия свой предел: дальше него пуля гаснет. Если прицел потускнел, подойдите ближе.", "Лихо растёт со временем. Долгие сборы дают больше добычи, но и нечисть злее.", "Усилиться на земле можно самое большее в одном месте: у лавки, наковальни, алтаря или иной святыни. А бывает, что и негде.", "Сундук открывает один, а своя вещь падает каждому в артели.", "Перебейте стражу у мест: грошей хватит на все сундуки земли.", "На карте колесо мыши приближает. Закрытые сундуки там отмечены, если вы их уже видели.", "Ларцы дают за походы и вожаков. Наряды, оружие и спутники лежат в разных ларцах.", "За повтор скина дают угли и лоскуты, а за каждые пять повторов ещё и расписной ларец.", "Погода меняет дело: в дождь огонь слабее, а гроза злее. Надпись справа вверху подскажет.", "Ящер-панцирник прикрыт спереди: заходите сбоку или бейте в голову.", "Говорящий дуб на Заставе играет только на угли. Чем больше чисел, тем щедрее выигрыш.", "Пока в дупле есть угли, дуб щедр. Опустеет дупло, и он начнёт хитрить.", "Друзьям нужен только код комнаты: нажмите на него в лобби, и он скопируется."]
 
 func _ready() -> void:
 	layer = 10; process_mode = Node.PROCESS_MODE_ALWAYS; root = Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.theme = Deco.theme(); root.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(root); hud = Hud.new(); root.add_child(hud); wheel = Wheel.new(); root.add_child(wheel)
@@ -113,13 +113,13 @@ func open_panel(k: String) -> void:
 		"forge": Panels.forge(self)
 		"yaga": Panels.yaga(self)
 		"fox": Panels.fox(self)
-		"strip": Panels.strip(self)
 		"cases":
 			Wardrobe._from_fox = false
-			if Skins.cases(0) + Skins.cases(1) + Skins.cases(2) > 0: Wardrobe.cases(self)
+			if Skins.count() > 0: Wardrobe.cases(self)
 			else: Wardrobe.open(self)
 		"board": Panels.board(self)
 		"bayun": Panels.help(self)
+		"oak": Duplo.open(self)
 
 # ---------- Меню и загрузка ----------
 func show_menu(msg: String = "") -> void:
@@ -135,8 +135,7 @@ func notice(msg: String) -> void:
 func show_loading(d: Dictionary) -> void:
 	close(); hide_menu(); hide_loading(); hud.reset(); queue.clear(); _prog = 0.0; loading = ColorRect.new(); (loading as ColorRect).color = Color("0a0d17"); loading.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(loading); var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); loading.add_child(cc); var v := Deco.vbox(14); v.alignment = BoxContainer.ALIGNMENT_CENTER; cc.add_child(v)
 	var b: Dictionary = Data.BIOMES[d.biome]; v.add_child(Deco.label(b.name, 78, Deco.CREAM, Deco.title(), 1)); v.add_child(Deco.label(b.sub if d.kind != "boss" else ", ".join((d.get("bosses", [b.boss]) as Array).map(func(k: String) -> String: return Data.BOSSES[k].name)), 25, Deco.GOLD, null, 1)); var st := Deco.strip(480); st.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; v.add_child(st)
-	if d.kind == "park": var pk := Park.info(d.course, d.day); v.add_child(Deco.label(pk.name, 34, Deco.CREAM, Deco.bold(), 1)); v.add_child(Deco.wrap(pk.text, 21, Deco.DIM, 700, 1))
-	elif d.kind != "hub": v.add_child(Deco.label("%s · %s" % [Data.OBJECTIVES[d.objective].name, Data.OBJECTIVES[d.objective].text], 22, Deco.CREAM, null, 1))
+	if d.kind != "hub": v.add_child(Deco.label("%s · %s" % [Data.goal(d.objective, d.biome).name, Data.goal(d.objective, d.biome).text], 22, Deco.CREAM, null, 1))
 	_bar = ProgressBar.new(); _bar.show_percentage = false; _bar.max_value = 1.0; _bar.step = 0.001; _bar.custom_minimum_size = Vector2(480, 10); _bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER; var f := StyleBoxFlat.new(); f.bg_color = Color("c8502f"); var g := StyleBoxFlat.new(); g.bg_color = Color("1c2233"); _bar.add_theme_stylebox_override("fill", f); _bar.add_theme_stylebox_override("background", g); v.add_child(_bar); v.add_child(Deco.gap(16)); var tip := Deco.wrap(TIPS[randi() % TIPS.size()], 20, Deco.DIM, 640, 1); v.add_child(tip)
 ## Ждём хозяина игры: связь прервалась или артель ещё в прошлой земле.
 func show_wait(a: String, b: String) -> void:

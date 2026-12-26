@@ -32,7 +32,6 @@ func refresh() -> void:
 	var sg := JSON.stringify([Net.players, mx]); if sg != _sig: _sig = sg; _slots(ids, mx)
 	_side(m); for x in bar.get_children(): bar.remove_child(x); x.queue_free()
 	for q: Array in [["Герой", "fox"], ["Оружие", "forge"], ["Заговор", "yaga"], ["Древо", "tree"]]: bar.add_child(Deco.btn(q[0], func() -> void: ui.open_panel(q[1]), 124, 20))
-	if Net.is_host(): bar.add_child(Deco.btn("Полоса", func() -> void: ui.open_panel("strip"), 124, 20))
 	bar.add_child(Deco.btn("Скины" + Panels._new_cases(), func() -> void: ui.open_panel("cases"), 150, 20)); bar.add_child(Deco.gap(8))
 	if Net.is_host():
 		var all := rd >= ids.size(); var go := Deco.btn("В поход!" if all else "Готовы %d из %d" % [rd, ids.size()], func() -> void: Net.req("start_run", [int(Net.room.get("heat", 0)), String(Net.room.get("mode", "path"))]), 230, 25); go.disabled = not all; bar.add_child(go); bar.add_child(Deco.btn("Всем на Заставу", func() -> void: Net.req("to_hub"), 190, 20))

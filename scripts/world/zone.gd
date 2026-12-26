@@ -167,7 +167,7 @@ func step(dt: float) -> void:
 				_tk = 0.5; Vfx.burst("rise", pos, COL.feast, r * 0.5)
 				if w.me.ok() and inside(w.me.global_position):
 					w.me.heal(2.0 * power)
-					for i in w.me.st.weapons.size(): if w.me.st.mag(i) > 0: w.me.st.ammo[i] = w.me.st.mag(i)
+					for i in w.me.st.weapons.size(): if w.me.st.mag(i) > 0 and not w.me.st.weapons[i].has("cool"): w.me.st.ammo[i] = w.me.st.mag(i)
 		"decoy":
 			_n.rotation.y = atan2(-dir.x, -dir.z); rig.tick(dt, 0.0, 1.7, false, "cheer")
 			if _fx <= 0.0: _fx = 0.25; Vfx.burst("rise", pos, COL.decoy, 0.8)

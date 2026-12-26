@@ -34,7 +34,6 @@ var _next := 1
 var _cam: Camera3D
 var rng := RandomNumberGenerator.new()
 static var counter := 0
-var park: Park             ## полоса, если земля это она
 
 func build(d: Dictionary, progress: Callable) -> void:
 	desc = d; omen = Data.OMENS.get(String(d.get("omen", "")), {}); if Game.me: Game.me.omen = omen
@@ -42,15 +41,14 @@ func build(d: Dictionary, progress: Callable) -> void:
 	if closing: return
 	if backdrop:
 		_cam = Camera3D.new(); _cam.fov = 48; add_child(_cam); _cam.current = true; add_child(Post.new(self)); _dress_hub(); Game.apply_view(); return
-	if desc.kind == "park": park = Park.new(); park.w = self; add_child(park); park.build()
 	for id: int in Net.players: _add_hero(id)
 	Net.roster_changed.connect(_roster)
 	add_child(Post.new(self)); _place_things()
-	if Net.is_host() and desc.kind != "park": director = Director.new(); director.w = self; add_child(director)
+	if Net.is_host(): director = Director.new(); director.w = self; add_child(director)
 	Game.apply_view()
 	await _warm(); if closing: return
 	for i in 2: await get_tree().physics_frame  # тела должны встать в физику
-	if not closing and desc.kind != "park": level.refine(space())
+	if not closing: level.refine(space())
 
 ## Всё, что понадобится в бою, поднимается с диска на экране загрузки, а не посреди схватки.
 static var _warmed := {}
@@ -74,8 +72,8 @@ func go() -> void:
 	if desc.kind == "rest": # с привала уходят, когда захотят: врата открыты сразу
 		portal_open = true
 		for th in things: if th.kind == "portal": th.open()
-	if park and me: me.set_mount(true); park.back(me, true); return
-	if desc.kind != "hub" and me: later(2.2, func() -> void: me.talk({"boss": "boss", "rest": "haven"}.get(desc.kind, "start"), 1.0 / Net.count()))
+	var wk: Dictionary = Weather.KINDS[level.sky.kind]; if desc.kind == "stage" and me and String(wk.get("say", "")) != "": later(randf_range(11.0, 16.0), func() -> void: me.talk(wk.say, 0.8 / Net.count()))
+	if desc.kind != "hub" and me: later(2.2, func() -> void: me.talk("yasher" if "yasher" in desc.get("bosses", []) else String({"boss": "boss", "rest": "haven"}.get(desc.kind, "start")), 1.0 / Net.count()))
 
 func _roster() -> void:
 	if closing: return
@@ -149,8 +147,7 @@ func _add_hero(id: int) -> void:
 	else: h = Hero.new()
 	h.peer = id; h.w = self; var ids := Net.players.keys(); ids.sort(); var a := float(ids.find(id)) * TAU / 4.0; var c: Vector2 = level.pois.spawn
 	add_child(h); h.global_position = level.at(c + Vector2(cos(a), sin(a)) * 1.6, 0.1)
-	if park: h.global_position = park.start_at(ids.find(id)); h.yaw = park.cps[0].yaw; heroes[id] = h; h.build(); return
-	var look_to: Vector2 = level.pois.get("portal", Vector2.ZERO) if desc.kind != "boss" else Vector2.ZERO
+	var look_to: Vector2 = level.pois.get("portal", Vector2.ZERO) if desc.kind != "boss" else Vector2.ZERO; if desc.kind == "hub": look_to.x -= 6.5 # чтобы дуб попал на глаза
 	h.yaw = atan2(-(look_to.x - h.global_position.x), -(look_to.y - h.global_position.z)); heroes[id] = h; h.build()
 func drop_player(id: int) -> void:
 	if heroes.has(id): (heroes[id] as Hero).queue_free(); heroes.erase(id)
@@ -282,6 +279,7 @@ func on_event(from: int, kind: String, a: Array) -> void:
 	match kind:
 		"talk": if h: h.speak(String(a[0]))
 		"emote": if h: h.emote(String(a[0]))
+		"oak": if oak and h: oak.hear(h, String(a[0]), int(a[1]))
 		"h_spawn": spawn_enemy(a)
 		"h_atk": var e: Enemy = enemies.get(int(a[0])); if e and not e.dead: e.attack(String(a[1]), a[2])
 		"h_die": var e2: Enemy = enemies.get(int(a[0])); if e2: _died(e2, int(a[1]), a[2], int(a[3]), int(a[4]))
@@ -302,6 +300,7 @@ func on_event(from: int, kind: String, a: Array) -> void:
 		"h_prize": _prize(a[0], int(a[1]))
 		"h_shine": Vfx.light(a[0], Color("ffd98a"), 5.0, 10.0, 0.6); Vfx.burst("coin", a[0], Color("ffd23f"), 2.0)
 		"h_bolt": _sky(a[0])
+		"h_sky": _weather(a[0])
 		"h_done":
 			if a[0]: Game.run.bosses = int(Game.run.get("bosses", 0)) + 1
 			Game.run.waves = int(Game.run.get("waves", 0)) + int(a[1])
@@ -346,6 +345,7 @@ func spawn_enemy(a: Array) -> Enemy:
 		"morskoy": e = BossMorskoy.new()
 		"zhar": e = BossZhar.new()
 		"idolishe": e = BossIdolishe.new()
+		"yasher": e = BossYasher.new()
 		_: e = Enemy.new()
 	e.w = self; e.id = id; e.type = type; e.elite = String(a[3]); e.big = float(a[4]); e.max_hp = float(a[5]); e.hp = e.max_hp; e.dmg_mult = float(a[6]); e.flags = int(a[7]) if a.size() > 7 else 0; add_child(e); e.global_position = a[2]; e.build(); enemies[id] = e; elist.append(e)
 	if Data.BOSSES.has(type): boss = e
@@ -364,11 +364,12 @@ func spawn(type: String, pos: Vector3, elite: String = "", big: float = 1.0, hp_
 ## Засидевшимся на одной земле достаётся всё меньше: иначе силу можно копить бесконечно.
 ## Артель отдыхает: на Заставе, на перекрёстке или вся внутри безопасного круга.
 func at_ease() -> bool:
-	if desc.kind in ["hub", "rest", "park"]: return true
+	if desc.kind in ["hub", "rest"]: return true
 	if havens.is_empty(): return false
 	var hs := alive_heroes(); return not hs.is_empty() and hs.all(func(h: Hero) -> bool: return haven(h.global_position))
 ## Тихие места Чура: нечисть туда не входит, но и оттуда не бьют.
 const HAVEN_R := 11.0
+var liz := false               ## про ящеров на этой земле уже сказано
 var havens: Array[Vector3] = []
 func haven(p: Vector3) -> bool:
 	for q in havens: if Vector2(p.x - q.x, p.z - q.z).length() < HAVEN_R: return true
@@ -379,10 +380,12 @@ func _died(e: Enemy, by: int, dir: Vector3, xp: int, gold: int) -> void:
 	e.die(dir); enemies.erase(e.id)
 	if e == boss:
 		boss = null; for x in elist: if x.is_boss() and not x.dead: boss = x; Game.ui.hud.set_boss(x)
-		if boss == null: later(1.6, func() -> void: Voice.note("boss_win", heroes.get(by)))
+		if boss == null: later(1.6, func() -> void: Voice.note("yasher_win" if e.type == "yasher" else "boss_win", heroes.get(by)))
 	if e.def.ai != "static": Game.run.kills = int(Game.run.get("kills", 0)) + 1
 	if moon > 0.0: gold *= 2
 	if xp > 0 or gold > 0: me.gain(xp, 0, e.center())
+	if xp > 0 and me.ok():
+		var q := Data.stick(25.0 if e.is_boss() or e.guard() else (8.0 if e.elite != "" else 1.0)); if not q.is_empty(): mine(e.center(), {"weapon": q}, "Палка")
 	if gold > 0: # гроши роняет только нечисть, и помалу
 		gold = me.st.gold_of(gold); var c := e.center()
 		if me.global_position.distance_to(c) < 42.0: spill(c, gold, clampi(1 + gold / 4, 1, 12 if e.is_boss() else 3), true)
@@ -397,6 +400,19 @@ func _storm(dt: float) -> void:
 	_bolt_t = rng.randf_range(1.6, 3.4); var hs := alive_heroes()
 	if hs.is_empty(): return
 	var h: Hero = hs[rng.randi() % hs.size()]; var a := rng.randf() * TAU; var q := rng.randf_range(0.0, 13.0); Net.ev("h_bolt", [level.at(Vector2(h.global_position.x + cos(a) * q, h.global_position.z + sin(a) * q))])
+## Погода переменилась: рассказать, чем она помогает и чем мешает.
+func _weather(k: String) -> void:
+	if level.sky.kind == k: return
+	level.sky.turn(k); if k == "clear": Game.ui.toast("Распогодилось"); return
+	var q: Dictionary = Weather.KINDS[k]; Game.ui.toast("%s: %s" % [q.new if desc.biome != "dno" else Weather.title(k, "dno"), q.text]); if q.say != "": later(randf_range(2.0, 4.0), func() -> void: me.talk(q.say, 0.8 / Net.count()))
+## Раз в несколько секунд гроза бьёт рядом, но не в темя.
+var _wb := 9.0
+func _sky_host(dt: float) -> void:
+	var k := level.sky.host(dt); if k != "": Net.ev("h_sky", [k])
+	if level.sky.kind != "storm" or desc.kind != "stage" or (director and director.done): return
+	_wb -= dt; if _wb > 0.0: return
+	_wb = rng.randf_range(7.0, 13.0); var hs := alive_heroes(); if hs.is_empty(): return
+	var h: Hero = hs[rng.randi() % hs.size()]; var a := rng.randf() * TAU; var q := rng.randf_range(5.0, 18.0); Net.ev("h_bolt", [level.at(Vector2(h.global_position.x + cos(a) * q, h.global_position.z + sin(a) * q))])
 func _sky(p: Vector3) -> void:
 	Vfx.warn(p, 3.0, 1.15, Color("a58bff"))
 	later(1.15, func() -> void:
@@ -536,7 +552,7 @@ func _objective(d: Dictionary) -> void:
 		for th in things: if th.kind == "portal": th.open()
 ## Земля раскрывается по частям: разведка, главное дело, побудка врат.
 func _act(act: int, was: int) -> void:
-	var ob: Dictionary = Data.OBJECTIVES[obj.k]
+	var ob: Dictionary = Data.goal(obj.k, desc.biome)
 	match act:
 		0: later(1.6, func() -> void: Game.ui.banner(Data.BIOMES[desc.biome].name, "Осмотритесь и найдите сторожевой огонь"))
 		1:
@@ -551,12 +567,12 @@ func _act(act: int, was: int) -> void:
 func _place_things() -> void:
 	var add := func(kind: String, p: Vector2, key: String, extra: Dictionary = {}, deed: int = -1, main: bool = false) -> void:
 		var t := Thing.new(); t.w = self; t.kind = kind; t.key = key; t.info = extra; t.deed = deed; t.main = main; add_child(t); t.global_position = level.at(p); t.build(); things.append(t)
-	var P := level.pois; if park: return
+	var P := level.pois
 	add.call("portal", P.portal, "portal")
 	if desc.kind == "hub":
 		_dress_hub()
 		_dummies()
-		for q: Array in [["npc_bear", "forge"], ["npc_bayun", "bayun"], ["npc_yaga", "yaga"], ["npc_fox", "fox"], ["cases", "cases"], ["tree", "tree"], ["board", "board"], ["strip", "strip"]]: add.call(q[1], P[q[0]], q[1])
+		for q: Array in [["npc_bear", "forge"], ["npc_bayun", "bayun"], ["npc_yaga", "yaga"], ["npc_fox", "fox"], ["cases", "cases"], ["tree", "tree"], ["board", "board"], ["oak_t", "oak"]]: add.call(q[1], P[q[0]], q[1])
 		return
 	if desc.kind == "boss": return
 	if desc.kind == "rest":
@@ -589,7 +605,10 @@ func smash_area(p: Vector3, r: float) -> void:
 func _dummies() -> void:
 	var spots: Array = level.pois.get("dummy", []); var i := 0
 	for p: Vector2 in spots: spawn_enemy([60010 + i, "dummy", level.at(p), "", 1.0, 1e7, 1.0, 0]); i += 1
+var oak: Oak
 func _dress_hub() -> void:
+	oak = Oak.new(); if not backdrop: oak.w = self
+	add_child(oak); oak.global_position = level.at(level.pois.oak); oak.rotation.y = level.pois.oak_yaw
 	for q: Array in [["npc_bear", 1.0], ["npc_bayun", 1.0], ["npc_yaga", 1.0], ["npc_fox", 1.0]]:
 		var p: Vector2 = level.pois[q[0]]; var n := Models.inst(q[0]); add_child(n); n.global_position = level.at(p); n.rotation.y = atan2(p.x, p.y - 2.0); var npc := Npc.new(); npc.m = n; add_child(npc)
 	var fire := level.at(level.pois.campfire); var pf := Vfx.fire_node(0.8); add_child(pf); pf.global_position = fire + Vector3(0, 0.25, 0); var pt := Vfx.portal_node(1.75); add_child(pt); pt.global_position = level.at(level.pois.portal, 2.35)

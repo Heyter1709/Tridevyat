@@ -101,7 +101,7 @@ func wmod(k: String, i: int = -1) -> float:
 	for a: String in weapons[cur if i < 0 else i].aff: v += float(Data.AFFIXES[a].mods.get(k, 0.0))
 	return v
 func mag(i: int) -> int:
-	var d: Dictionary = Data.WEAPONS[weapons[i].id]
+	var d: Dictionary = Data.WEAPONS[weapons[i].id]; if d.has("one"): return 1
 	return maxi(1, roundi(float(d.mag) * maxf(1.0 + s("mag") + wmod("w_mag", i), 0.3))) if int(d.mag) > 0 else 0
 func rate(haste: float = 0.0) -> float: return float(w().rate) * maxf(1.0 + s("rate") + wmod("w_rate") + haste, 0.3)
 func reload_time() -> float: return float(w().reload) / maxf(1.0 + s("reload") + wmod("w_reload"), 0.35)
@@ -117,7 +117,7 @@ func full() -> Array: return items.keys().filter(func(k: String) -> bool: return
 func set_weapon(slot: int, wp: Dictionary) -> void:
 	if slot >= weapons.size(): weapons.append(wp); ammo.append(0); slot = weapons.size() - 1
 	else: weapons[slot] = wp
-	ammo[slot] = mag(slot)
+	ammo[slot] = mag(slot) if float(wp.get("cool", 0.0)) <= 0.0 else 0
 
 # ---------- Заговоры ----------
 func spell_cd(i: int) -> float: return float(Data.SPELLS[spells[i].id].cd) * pow(0.96, int(spells[i].lvl)) / maxf(1.0 + s("cdr"), 0.4)

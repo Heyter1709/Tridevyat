@@ -146,6 +146,11 @@ def stuzhemet():
         tube(curve([(0,.07,.1),(0,.16,.09),(0,.24,.05),(0,.4,.05)],14),.024,'steel',10),lathe([(.026,0),(.034,.02),(.03,.12),(.05,.22),(.056,.27),(.046,.27),(0,.12)],'cloth_b',(0,.4,.05),F,seg=16),*[lathe([(.02,0),(.028,.05),(.02,.13),(0,.19)],'ice',(math.cos(a)*.045,.62,.05+math.sin(a)*.045),(-90+math.sin(a)*24,0,-math.cos(a)*24),seg=6,sharp=10) for a in [k*PI/3 for k in range(6)]],box((.045,.14,.035),'birch',(0,.34,.008),bevel=.012),tube([(.03,.42,.05),(.03,.56,.05)],.006,'g_ice',5))
     M.joint('steam',(0,0,.36),'body')
     return M
+def palka():  # просто палка
+    M=mk('w_palka',(.012,.74,.075),(0,.3,-.02),77); pts=curve([(0,-.24,-.05),(.012,-.08,-.01),(-.014,.1,.02),(.016,.3,.03),(-.01,.5,.05),(.012,.74,.075)],22)
+    M.add('body',blob([tube(pts,lerp_list([.021,.026,.024,.027,.022,.024,.019],22),'bark',10,noise_amt=.004,seed=3),ball(.031,'bark',(-.012,.1,.018),scale=(1,1.2,1)),ball(.029,'bark',(.012,.5,.05),scale=(1,.9,1)),horn([(.014,.31,.035),(.06,.4,.07),(.075,.5,.1)],.014,.007,'bark',9,7),horn([(-.012,.49,.05),(-.06,.55,.045),(-.075,.6,.07)],.012,.006,'bark',8,7)],.006,3,.55),ball(.0185,'stump_in',(.012,.742,.075),(20,0,0),(1,.25,1),sub=2),ball(.02,'stump_in',(0,-.243,-.05),(0,0,0),(1,.2,1),sub=2),*[torus(.008+.005*i,.0012,'bark_d',(.012,.7465,.075),(100,0,0),seg=14,rseg=4) for i in range(2)])
+    M.joint('leaf',(.075,.5,.1),'body'); M.add('leaf',prism([(0,0),(.022,.035),(.014,.075),(0,.1),(-.014,.075),(-.022,.035)],.003,'leaf',(.075,.5,.1),(-35,20,-25),.001),prism([(0,0),(.016,.028),(0,.075),(-.016,.028)],.003,'leaf_y',(.073,.49,.095),(-70,-40,30),.001))
+    return M
 def arm(side):
     M=Model('fp_arm_'+('r' if side>0 else 'l'),seed=20,ao_dist=.1,edge=.5); s=side; m='wood_l'
     if s>0:
@@ -162,4 +167,4 @@ def arm(side):
     M.add('root',*[p.moved(T) for p in (ball(.036,'rope',(0,0,.0),sub=2),lathe([(0,.0),(.034,.01),(.046,.035),(.05,.12),(.046,.15),(.046,.165),(.055,.2),(.058,.42),(.05,.46),(0,.47)],'wood',seg=16,noise_amt=.002,noise_scale=20),torus(.048,.008,'copper',(0,0,.157),seg=18,rseg=6,scale=(1,1,1.4)),lathe([(.056,.2),(.072,.215),(.078,.3),(.082,.44),(.074,.45),(.066,.3)],'paintAc',seg=18,noise_amt=.004,noise_scale=14),torus(.073,.006,'paintB',(0,0,.222),seg=20,rseg=5))])
     return M
 def all_models():
-    d={'w_'+f.__name__:f for f in (pishal,samopal,samostrel,gromoboy,zharpero,gusli,samovarka,fuzeya,kladenets,kolovrat,obrez,luk,posoh,kartech,perunnica,repomet,sekira,kosa,sulica,stuzhemet)}; d['fp_arm_r']=lambda:arm(1); d['fp_arm_l']=lambda:arm(-1); return d
+    d={'w_'+f.__name__:f for f in (pishal,samopal,samostrel,gromoboy,zharpero,gusli,samovarka,fuzeya,kladenets,kolovrat,obrez,luk,posoh,kartech,perunnica,repomet,sekira,kosa,sulica,stuzhemet,palka)}; d['fp_arm_r']=lambda:arm(1); d['fp_arm_l']=lambda:arm(-1); return d

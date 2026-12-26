@@ -23,14 +23,17 @@ func _power() -> void:
 func run() -> void:
 	if a.has("--power"): Net.solo(); _power(); return
 	if a.has("--check"): _check(); return
+	if a.has("--rolls"): Save.hold = true
 	if a.has("--rolls"): # честны ли ларцы: доли редкостей и предел неудач
-		for i in 3:
-			var c := [0, 0, 0, 0, 0]; var bad := [0, 0]; var mx := [0, 0]; Save.p.pity = [0, 0]; Save.p.skins = []; Save.p.shreds = 0; var full := 0; var N := 1500
+		for box: String in Skins.BOXES: for i in 3:
+			var c := [0, 0, 0, 0, 0]; var bad := [0, 0]; var mx := [0, 0]; Save.p.pity = {"h": [0, 0], "g": [0, 0], "p": [0, 0]}; Save.p.skins = []; Save.p.shreds = 0; Save.p.knot = 0; var full := 0; var N := 1500; var pool := Skins.all().filter(func(id: String) -> bool: return id[0] in Skins.BOXES[box][2]).size(); var alien := 0; var dup := 0; var back := 0; var gifts := 0
 			for k in N:
-				Save.p.cases = [1, 1, 1]; var q: Array = Skins.open(i); var r := Skins.rar(q[0]); c[r] += 1; if (Save.p.skins as Array).size() == Skins.all().size() and full == 0: full = k + 1
+				Save.p.cases[box] = [1, 1, 1]; var q: Array = Skins.open(box, i); var r := Skins.rar(q[0]); c[r] += 1; if q[0][0] not in Skins.BOXES[box][2]: alien += 1
+				if q[1]: dup += 1; if full > 0: back += int(q[3]); gifts += int(q[5])
+				if (Save.p.skins as Array).size() == pool and full == 0: full = k + 1
 				for z in 2: bad[z] = 0 if r >= 3 + z else bad[z] + 1; mx[z] = maxi(mx[z], bad[z])
-			var r2 := RandomNumberGenerator.new(); r2.seed = 5; var o := [0, 0, 0, 0, 0]; for k in 60000: o[Skins.roll_rar(i, r2)] += 1
-			print("ЛАРЕЦ %s: бросок %s, с пределом неудач %s, без дивного подряд %d, без сказочного %d, собрано %d из %d, лоскутов %d, всё собрано на %d" % [Skins.CASES[i].name, str(o.map(func(x: int) -> String: return "%.2f" % (x / 600.0))), str(c.map(func(x: int) -> String: return "%.1f" % (x * 100.0 / N))), mx[0], mx[1], (Save.p.skins as Array).size(), Skins.all().size(), int(Save.p.shreds), full])
+			var r2 := RandomNumberGenerator.new(); r2.seed = 5; var o := [0, 0, 0, 0, 0]; for k in 20000: o[Skins.roll_rar(i, r2)] += 1
+			print("ЛАРЕЦ %s: бросок %s, без дивного подряд %d, без сказочного %d, чужих %d, собрано %d из %d (всё на %d), повторов %d, углей назад за ларец, когда всё собрано: %.0f при цене %d, подарков %d" % [Skins.case_name(box, i), str(o.map(func(x: int) -> String: return "%.1f" % (x / 200.0))), mx[0], mx[1], alien, (Save.p.skins as Array).size(), pool, full, dup, float(back) / maxi(N - full, 1) if full > 0 else -1.0, Skins.CASES[i].cost, gifts])
 		get_tree().quit(); return
 	Save.p.set.full = false; Save.p.set.vsync = false
 	if a.has("--mute"): Save.p.set.master = 0.0; Sfx.apply_volumes()
@@ -46,12 +49,9 @@ func run() -> void:
 		"menu": Game.to_menu()
 		"solo": Net.solo(); _go()
 		"host": Net.host(int(arg("--port", "27015")), false); _go()
-		"park":
-			Net.solo(); Game.start_park(arg("--course", "birch"), arg("--day", Park.today()))
 		"room": Game.to_menu(); Game.open_room({"name": arg("--room", "Проба"), "max": int(arg("--max", "4")), "pw": arg("--pw", ""), "port": int(arg("--port", "27015")), "upnp": false})
 		"join": Game.ui.show_menu(); Net.join(arg("--ip", "127.0.0.1"), int(arg("--port", "27015")), arg("--pw", ""))
-	if a.has("--pilot"): var pl := Pilot.new(); pl.slop = float(arg("--slop", "0")); add_child(pl)
-	if Game.bot and not a.has("--pilot"): var b := Bot.new(); b.side = a.has("--side"); b._need = 99 if a.has("--wait") and not a.has("--hub") else int(arg("--wait", "1")); add_child(b)
+	if Game.bot: var b := Bot.new(); b.side = a.has("--side"); b._need = 99 if a.has("--wait") and not a.has("--hub") else int(arg("--wait", "1")); add_child(b)
 func _go() -> void:
 	if a.has("--hub"): Game.enter_hub(); return
 	var need := int(arg("--wait", "1"))
@@ -81,7 +81,9 @@ static func _texts(n: Node) -> String:
 	var s := (n as Label).text + " | " if n is Label else ""
 	for c in n.get_children(): s += _texts(c)
 	return s
+var _hb := 0.0
 func _process(dt: float) -> void:
+	if a.has("--pulse") and Time.get_ticks_msec() / 1000.0 - _hb > 1.0: _hb = Time.get_ticks_msec() / 1000.0; print("ПУЛЬС %.1f состояние %s t=%.1f мир %s готов %s грузится %s кадр %d" % [_hb, Game.state, t, Game.world != null, Game.world.ready_go if Game.world else false, Game.ui.win_kind if Game.ui else "", Engine.get_frames_drawn()])
 	if Game.bot and not a.has("--bot") and not _bn and Game.world and Game.world.me: for k: String in ["s1", "s2", "abil", "dash", "reload", "use_p", "fire_p"]: Game.world.me.inp[k] = false
 	if _fire and Game.world and Game.world.me: var ip: Variant = Game.world.me.inp; ip.fire = Game.world.me.gun != "luk" or Game.world.me.draw < 1.0; ip.fire_p = int(t * 8.0) % 2 == 0
 	if Net.spectate: t += dt
@@ -91,6 +93,7 @@ func _process(dt: float) -> void:
 	if shots.size() > 0 and t >= shots[0][1]: var s: Array = shots.pop_front(); _shot(s[0])
 	while tl.size() > 0 and t >= tl[0][0]: _cmd(tl.pop_front()[1])
 	if a.has("--cmd") and t > float(arg("--cmdt", "2.0")): var c := arg("--cmd"); a.erase("--cmd"); _cmd(c)
+	_twin_go(dt); _zoo_go(dt); _pet_go(dt)
 	if quit_t > 0.0 and t > quit_t: _report(); quit_t = 0.0; get_tree().quit()
 ## Сверка таблиц: у всего, что названо, есть модель, значок, поза и описание.
 func _check() -> void:
@@ -109,7 +112,7 @@ func _check() -> void:
 	for w: String in Data.WEAPONS:
 		md.call(Data.WEAPONS[w].model); if not Player.POSE.has(w): bad.append("нет хвата " + w)
 		if w not in Hero.GUNS: bad.append("нет в списке " + w)
-		if not Data.WEAPON_UNLOCK.has(w) and not Data.CLASSES.values().any(func(q: Dictionary) -> bool: return q.weapon == w): bad.append("не купить " + w)
+		if w != "palka" and not Data.WEAPON_UNLOCK.has(w) and not Data.CLASSES.values().any(func(q: Dictionary) -> bool: return q.weapon == w): bad.append("не купить " + w)
 	for s: String in Data.SPELLS: ic.call("sp_" + s); if not Data.SPELL_UNLOCK.has(s) and not Data.CLASSES.values().any(func(q: Dictionary) -> bool: return q.spell == s): bad.append("не купить " + s)
 	for i: String in Data.ITEMS: ic.call("it_" + i); var t := Data.item_text(i, 1); if t == "" or t.contains("{"): bad.append("оберег %s: %s" % [i, t])
 	for e: String in Data.ENEMIES: md.call(Data.ENEMIES[e].model)
@@ -191,19 +194,27 @@ func _cmd(c: String) -> void:
 		elif x == "close": Game.ui.close()
 		elif x.begins_with("panel:"): Game.ui.open_panel(x.substr(6))
 		elif x.begins_with("skins"): # skins: все скины; skins:вид:номер надеть
-			var sq := x.split(":"); if sq.size() < 3: Save.p.skins = Skins.all().duplicate(); Save.p.cases = [9, 9, 9]; Save.p.shreds = 900; Save.p.embers = 2000
+			var sq := x.split(":"); if sq.size() < 3: Save.p.skins = Skins.all().duplicate(); Save.p.cases = {"h": [9, 9, 9], "g": [9, 9, 9], "p": [9, 9, 9]}; Save.p.shreds = 900; Save.p.embers = 2000
 			else: Skins.wear(sq[1], Save.p.cls if sq[1] == "h" else (sq[3] if sq.size() > 3 else (Game.me.weapons[Game.me.cur].id if Game.me else Save.cls_weapon(Save.p.cls))) if sq[1] == "g" else "", sq[1] + "_" + sq[2]); Panels._renew(); Net.send_info(); if Game.world: for hh: Hero in Game.world.heroes.values(): hh.refresh_info()
 		elif x.begins_with("ward"): Wardrobe.gun = ""; Wardrobe.open(Game.ui, x.get_slice(":", 1) if x.contains(":") else "h", x.get_slice(":", 2) if x.count(":") > 1 else "")
-		elif x == "cases": Wardrobe.cases(Game.ui)
-		elif x.begins_with("spin"): Wardrobe.spin(Game.ui, int(x.substr(5)))
-		elif x.begins_with("cp:"): var pk := Game.world.park; pk.cp = int(x.substr(3)); pk.running = true; pk.back(Game.world.me)
-		elif x.begins_with("look:"): Game.world.me.yaw += deg_to_rad(float(x.get_slice(":", 1))); Game.world.me.pitch = deg_to_rad(float(x.get_slice(":", 2))); Game.world.me.cam_d = float(x.get_slice(":", 3))
+		elif x.begins_with("wx:"): var sk := Game.world.level.sky; sk.kind = x.substr(3); _wxset(sk)
+		elif x == "wxt": var sk2 := Game.world.level.sky; print("ПОГОДА %s %s" % [sk2.kind, str(sk2.v)])
+		elif x.begins_with("ward:"): Wardrobe.open(Game.ui, x.get_slice(":", 1), x.get_slice(":", 2))
+		elif x.begins_with("arms:"): _arms(int(x.get_slice(":", 1)))
+		elif x == "oaksim": _oaksim()
+		elif x.begins_with("cases"): Wardrobe.cases(Game.ui, x.get_slice(":", 1) if ":" in x else "")
+		elif x.begins_with("spin"): Wardrobe.spin(Game.ui, x.get_slice(":", 1), int(x.get_slice(":", 2)))
+		elif x.begins_with("look:"): Game.world.me.yaw += deg_to_rad(float(x.get_slice(":", 1))); Game.world.me.pitch = deg_to_rad(float(x.get_slice(":", 2)))
 		elif x.begins_with("room:"): var rq := x.split(":"); Net.set_room(rq[1], int(rq[2]) if rq[1] == "max" else rq[2] == "1")
 		elif x == "texts": print("ОКНО %s: %s" % [Game.ui.win_kind, _texts(Game.ui.win) if Game.ui.win else ""])
-		elif x.begins_with("ride:"): Net.req("park", [x.substr(5)])
 		elif x.begins_with("pos:"): var pq := x.split(":"); Game.world.me.global_position = Vector3(float(pq[1]), Game.world.level.height(float(pq[1]), float(pq[2])) + 0.3, float(pq[2])); Game.world.me.yaw = deg_to_rad(float(pq[3]))
 		elif x == "hubgo": Net.req("to_hub")
-		elif x == "strip": Panels.strip(Game.ui)
+		elif x == "overlap": _overlap()
+		elif x == "jit": _jit()
+		elif x == "stupa": Game.world.me.toggle_mount()
+		elif x.begins_with("twin:"): _twin(x.split(":"))
+		elif x.begins_with("zoo:"): _zoo(x.split(":"))
+		elif x == "pcheck": _pet_say()
 		elif x == "ready": Net.ready_me = not Net.ready_me; Net.send_info()
 		elif x == "start": Net.req("start_run", [0, "path"])
 		elif x.begins_with("say:"): Net.ev("chat", [x.substr(4)])
@@ -269,12 +280,16 @@ func _cmd(c: String) -> void:
 		elif x.begins_with("gun:"): Game.me.weapons[0] = {"id": x.substr(4), "r": 2, "aff": ["dmg"]}; Game.me.cur = 0; Game.me.ammo[0] = Game.me.mag(0); Game.world.me.equip()
 		elif x.begins_with("spawn:"): var pl := Game.world.me; var i := 0; for ty in x.substr(6).split("+"): var p := pl.global_position + (Vector3(-sin(pl.yaw), 0, -cos(pl.yaw)) * 6.0).rotated(Vector3.UP, (i - 2) * 0.28); Game.world.spawn(ty, Game.world.level.at(Vector2(p.x, p.z))); i += 1
 		elif x == "ads": Game.world.me.inp.aim = true
-		elif x == "fire": _fire = true
-		elif x == "nofire": _fire = false; Game.world.me.inp.fire = false
+		elif x == "fire": _fire = true; Game.bot = true
+		elif x == "nofire": _fire = false; Game.bot = false; Game.world.me.inp.fire = false
 		elif x.begins_with("cast:"): Game.me.spells[0] = {"id": x.substr(5), "lvl": 0}; Game.me.scd[0] = 0.0; Game.world.me.inp.s1 = true
 		elif x == "abil": Game.world.me.acd = 0.0; Game.world.me.inp.abil = true
 		elif x == "die": Game.god = false; Game.world.me._raw_hurt(9999.0)
 		elif x.begins_with("go:"): _to(x.substr(3))
+		elif x.begins_with("near:"): # встать в 7 м от ближайшего такого врага и смотреть на него
+			for e: Enemy in Game.world.elist:
+				if e.type == x.substr(5) and not e.dead: var pl := Game.world.me; var q := Game.world.level.at(Vector2(e.global_position.x, e.global_position.z) + (Vector2.ZERO - Vector2(e.global_position.x, e.global_position.z)).normalized() * 7.0, 0.3); pl.global_position = q; pl._cur = q; pl._prev = q; var to := e.global_position - q; pl.yaw = atan2(-to.x, -to.z); pl.pitch = 0.1; break
+		elif x == "stick": Game.world.mine(Game.world.me.global_position + Game.world.me.look() * 3.0 + Vector3(0, 1, 0), {"weapon": [{"id": "palka", "r": 5, "aff": []}]}, "Палка")
 		elif x == "use": var u: Node3D = Game.world.me.use_t; print("USE ", u.kind if u else "нет"); (u as Node).call("use") if u else null
 		elif x == "only": Game.me.weapons.resize(1); Game.me.ammo.resize(1); Game.me.cur = 0
 		elif x.begins_with("deed:"): _deed(x.substr(5))
@@ -319,7 +334,7 @@ func _cmd(c: String) -> void:
 			for b in Game.ui.find_children("*", "Button", true, false):
 				var bt := b as Button; var tx := bt.text
 				for lb in bt.find_children("*", "Label", true, false): tx += " " + (lb as Label).text
-				if bt.is_visible_in_tree() and tx.containsn(x.substr(6)): print("НАЖАЛ ", tx, " выключена=", bt.disabled); hit = true; if not bt.disabled: bt.pressed.emit()
+				if bt.is_visible_in_tree() and (bt.text == x.substr(7) if x[6] == "=" else tx.containsn(x.substr(6))): print("НАЖАЛ ", tx, " выключена=", bt.disabled); hit = true; if not bt.disabled: bt.pressed.emit()
 				if hit: break
 			if not hit: print("НЕТ КНОПКИ ", x.substr(6))
 		elif x == "talkbench":
@@ -418,6 +433,101 @@ func _nav() -> void:
 	for k: String in l.pois: for p: Variant in (l.pois[k] if l.pois[k] is Array else [l.pois[k]]): if p is Vector2: var w := l.path(a, p); if w.size() == 0 or w[-1].distance_to(p) > 4.0: lost.append([k, p.round(), w[-1].distance_to(p) if w.size() > 0 else -1.0])
 	for th in Game.world.things: var p := Vector2(th.global_position.x, th.global_position.z); var w := l.path(a, p); if w.size() == 0 or w[-1].distance_to(p) > 4.5: if th.kind != "urn": lost.append([th.key, p.round(), w[-1].distance_to(p) if w.size() > 0 else -1.0])
 	print("ЯМЫ %d клеток из %d, подъёмов %d" % [l.pockets, l.GN * l.GN, l.ramps]); print("NAV %s свободно %d, не пройти %d (%.1f%%), круто %d, виновники %s, недостижимы %s" % [Game.world.desc.biome, free, bad, 100.0 * bad / maxi(free, 1), steep, who, lost])
+## Кто в кого врос: след каждой модели на трёх высотах, пересечения по площади.
+var _hulls := {}
+func _hull(m: String) -> Array:
+	if _hulls.has(m): return _hulls[m]
+	var me := Models.mesh_of(m); var o := []
+	for z: Vector2 in [Vector2(0.15, 1.1), Vector2(1.1, 2.6), Vector2(2.6, 7.0)]:
+		var pts := PackedVector2Array()
+		for s in me.get_surface_count(): for v: Vector3 in me.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]: if v.y >= z.x and v.y <= z.y: pts.append(Vector2(v.x, v.z))
+		o.append(Geometry2D.convex_hull(pts) if pts.size() > 3 else PackedVector2Array())
+	_hulls[m] = o; return o
+static func _area(p: PackedVector2Array) -> float:
+	var s := 0.0; for i in p.size(): var a := p[i]; var b := p[(i + 1) % p.size()]; s += a.x * b.y - a.y * b.x
+	return absf(s) * 0.5
+func _overlap() -> void:
+	var w := Game.world; var l: Array = w.level.placed.duplicate(); var nb := l.size()
+	for th in w.things: if th.mesh and Thing.MODEL.has(th.kind): l.append(["#" + th.kind, th.mesh.global_transform, Thing.MODEL[th.kind]])
+	for p: Node3D in w.loots: l.append(["#добыча", p.global_transform, "p_urn"])
+	var S := []; var grid := {}; var who := {}; var ex := {}; var n := 0
+	for i in l.size():
+		var t: Transform3D = l[i][1]; var hs := _hull(l[i][2] if l[i].size() > 2 else l[i][0]); var o := []; var mx := 0.0
+		for h: PackedVector2Array in hs:
+			var q := PackedVector2Array(); for v in h: var g := t * Vector3(v.x, 0, v.y); q.append(Vector2(g.x, g.z)); mx = maxf(mx, Vector2(g.x - t.origin.x, g.z - t.origin.z).length())
+			o.append(q)
+		S.append([o, mx, Vector2(t.origin.x, t.origin.z), t.origin.y]); (grid.get_or_add(Vector2i((S[i][2] as Vector2 / 12.0).floor()), []) as Array).append(i)
+	for i in l.size():
+		var c := Vector2i((S[i][2] as Vector2 / 12.0).floor())
+		for y in range(-1, 2): for x in range(-1, 2):
+			for j: int in grid.get(c + Vector2i(x, y), []):
+				if j <= i or (S[i][2] as Vector2).distance_to(S[j][2]) > S[i][1] + S[j][1]: continue
+				var bad := 0.0; var lv := -1
+				for k in 3:
+					var a: PackedVector2Array = S[i][0][k]; var b: PackedVector2Array = S[j][0][k]; if a.size() < 3 or b.size() < 3: continue
+					var ar := 0.0; for r: PackedVector2Array in Geometry2D.intersect_polygons(a, b): ar += _area(r)
+					var f := ar / maxf(minf(_area(a), _area(b)), 0.01); if f > bad: bad = f; lv = k
+				if bad > 0.12:
+					var nm := [l[i][0], l[j][0]]; nm.sort(); var key := "%s+%s/%d" % [nm[0], nm[1], lv]; who[key] = int(who.get(key, 0)) + 1; n += 1
+					if not ex.has(key): ex[key] = (S[i][2] as Vector2).round()
+	var ks := who.keys(); ks.sort_custom(func(a: String, b: String) -> bool: return who[a] > who[b]); var s := ""
+	for k: String in ks.slice(0, 40): s += "%s=%d@%d,%d  " % [k, who[k], ex[k].x, ex[k].y]
+	print("ВРОСЛИ %s/%s: %d пар из %d предметов: %s" % [w.desc.kind, w.desc.biome, n, l.size(), s])
+## Второй чур рядом, как его видят друзья: twin:герой:верхом:скорость:облик:ступа:спутник:оружие
+var _tw: Hero
+var _twv := [0.0, 0.0]
+func _twin(q: PackedStringArray) -> void:
+	var w := Game.world; var me := w.me; var g := func(i: int, d: String) -> String: return q[i] if q.size() > i and q[i] != "" else d
+	if _tw: w.heroes.erase(99); _tw.queue_free(); if _tw.pet: _tw.pet.queue_free()
+	var i: Dictionary = (Net.players[Net.me()] as Dictionary).duplicate(true); i.cls = g.call(1, "smith"); i.name = "Двойник"; i.w = g.call(7, Data.CLASSES[i.cls].weapon); i["sk"] = {"h": g.call(4, ""), "s": g.call(5, ""), "p": g.call(6, ""), "g": {}}; Net.players[99] = i
+	_tw = Hero.new(); _tw.peer = 99; _tw.w = w; w.add_child(_tw); var f := me.look(); f.y = 0; _tw.global_position = me.global_position + f.normalized() * 3.4; _tw.yaw = me.yaw + PI; _tw.build(); w.heroes[99] = _tw; _tw.set_mount(q.size() > 2 and q[2] == "1"); _twv = [float(g.call(3, "0")), 0.0]; _tw._np = _tw.global_position; _tw._ny = _tw.yaw
+func _twin_go(dt: float) -> void:
+	if _tw == null or not is_instance_valid(_tw): return
+	var s := float(_twv[0]); if s == 0.0: _tw._nv = Vector3.ZERO; return
+	_twv[1] += dt; var a := float(_twv[1]) * s / 5.0; var c := Vector2(Game.world.me.global_position.x, Game.world.me.global_position.z) + Vector2.from_angle(a) * 5.0; var o := _tw._np; _tw._np = Game.world.level.at(c); _tw._nv = (_tw._np - o) / maxf(dt, 0.001); _tw._nt = 0.0; _tw.ground = true; _tw._ny = atan2(-_tw._nv.x, -_tw._nv.z)
+func _wxset(sk: Weather) -> void:
+	for k: String in Weather.KEYS: sk.v[k] = float(Weather.MIX[sk.kind].get(k, 0.0))
+	sk._tone()
+## Все стволы в именных скинах: arms:1 или arms:2.
+func _arms(n: int) -> void:
+	var f := Panels._frame("Именные скины %d" % n, 1500); var g := GridContainer.new(); g.columns = 6; (f[1] as VBoxContainer).add_child(g); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
+	for w: String in Data.WEAPONS: g.add_child(Wardrobe.tile("g_%s_%d" % [w, n], Vector2(244, 172), false, false, Data.WEAPONS[w].name))
+	Game.ui.open(f[0], "skins")
+## Зверинец: zoo:скорость:стоит:первый:сколько ставит спутников в ряд перед камерой.
+var _zo := []
+var _zs := [0.0, 0.0]
+func _zoo(q: PackedStringArray) -> void:
+	for z: Array in _zo: z[0].queue_free()
+	_zo.clear(); var me := Game.world.me; var f := me.look(); f.y = 0; f = f.normalized(); var r := Vector3(-f.z, 0, f.x); var l: Array = Skins.PETS.keys().slice(int(q[3]), int(q[3]) + int(q[4])); _zs = [float(q[1]), float(q[2])]
+	for i in l.size():
+		var id := "p_" + String(l[i]); var n := Pet.make(id); Game.world.add_child(n); var p := me.global_position + f * 3.3 + r * (i - (l.size() - 1) * 0.5 - 0.5) * 0.92; n.global_position = Game.world.level.at(Vector2(p.x, p.z), float(Skins.row(id)[4]) * 0.35); n.rotation.y = me.yaw + PI + float(q[5] if q.size() > 5 else "0.5"); _zo.append([n, Pet.beast(id, n), float(Skins.row(id)[4]) > 0.3])
+func _zoo_go(dt: float) -> void:
+	for z: Array in _zo: (z[1] as Beast).tick(dt, float(_zs[0]), z[2], float(_zs[1]))
+## Проверка спутников: сколько кадров тело было внутри предмета, как далеко отставали, сколько раз прыгали.
+var _pc := {}
+func _pet_go(dt: float) -> void:
+	if not a.has("--pets") or Game.world == null or Game.world.level == null or Game.world.me == null: return
+	for p in Pet.all:
+		if not p.visible or p.h == null or p.h.w.level == null: continue
+		var c: Dictionary = _pc.get_or_add(p.id, {"n": 0, "in": 0, "soft": 0, "far": 0.0, "max": 0.0, "jump": 0, "last": p.global_position, "ex": "", "hero": 0, "old": 0, "g": p.global_position, "gv": Vector3.ZERO}); c.n += 1
+		var q := p._probe(p.global_position + Vector3(0, p.rad + 0.12, 0)); (q.shape as SphereShape3D).radius = p.rad * 0.8; var hit := p.h.w.space().intersect_shape(q, 1); (q.shape as SphereShape3D).radius = p.rad
+		if not hit.is_empty(): c.in += 1; c.ex = "%s в %s" % [str(p.global_position.round()), str((hit[0].collider as Node).get_parent().name)]
+		if p.h.w.level._blocked(p.h.w.level.soft, Vector2(p.global_position.x, p.global_position.z), p.rad * 0.5): c.soft += 1
+		var d := p.global_position.distance_to(p.h.global_position); c.far += d; c.max = maxf(c.max, d); if d < 0.45 + p.rad: c.hero += 1
+		if p.global_position.distance_to(c.last) > maxf(2.0, 45.0 * dt): c.jump += 1
+		c.last = p.global_position; var f := Vector3(-sin(p.h.yaw), 0, -cos(p.h.yaw)); var to := p.h.global_position + Vector3(-f.z, 0, f.x) * 1.9 + f * 2.8; to.y = p.h.w.level.height(to.x, to.z) + p._fly; c.gv = (c.gv as Vector3).lerp((to - c.g) * 3.4, 1.0 - exp(-dt * 6.0)); c.g += c.gv * dt # как ходил прежний спутник: прямо к месту
+		q = p._probe(c.g + Vector3(0, p.rad + 0.12, 0)); (q.shape as SphereShape3D).radius = p.rad * 0.8; if not p.h.w.space().intersect_shape(q, 1).is_empty() or p.h.w.level._blocked(p.h.w.level.soft, Vector2(c.g.x, c.g.z), p.rad * 0.5): c.old += 1
+		(q.shape as SphereShape3D).radius = p.rad
+func _pet_say() -> void: for k: String in _pc: var c: Dictionary = _pc[k]; print("СПУТНИК %s: кадров %d, в предмете %.2f%%, в кусте %.2f%%, вплотную к герою %.2f%%, до хозяина в среднем %.1f м, наибольшее %.1f, прыжков %d, по-старому был бы в предметах %.2f%% %s" % [k, c.n, 100.0 * c.in / c.n, 100.0 * c.soft / c.n, 100.0 * c.hero / c.n, c.far / c.n, c.max, c.jump, 100.0 * c.old / c.n, c.ex])
+## Дрожит ли ступа под собственной камерой: разброс места в кадре на ходу.
+func _jit() -> void:
+	var me := Game.world.me; Game.bot = true; var a := []; var t0 := t
+	while t - t0 < 3.0:
+		me.inp.mv = Vector2(0, -1); await get_tree().process_frame; if me.stupa == null or t - t0 < 1.0: continue
+		a.append(me.cam.global_transform.affine_inverse() * me.stupa.global_position)
+	me.inp.mv = Vector2.ZERO; Game.bot = false; var m := Vector3.ZERO; for q: Vector3 in a: m += q / a.size()
+	var d := 0.0; var st := 0.0; for i in a.size(): d = maxf(d, (a[i] - m).length()); st += (a[i] - a[maxi(i - 1, 0)]).length() / a.size()
+	print("СТУПА кадров %d, наибольший сдвиг %.3f м, в среднем за кадр %.4f м" % [a.size(), d, st])
 ## Гонка живым полётом: ступа летит по-настоящему, правит автомат. Второе число: насколько поздно он замечает кольцо.
 func _race(late: float) -> void:
 	var w := Game.world; var D: Deeds = w.deeds; var pl := w.me; var d := {}; Game.bot = true
@@ -456,3 +566,21 @@ func _deed(k: String) -> void:
 			"star": if is_instance_valid(D._star) and i > 10: D._star.damage(99999.0, 1, {}, Vector3.ZERO)
 			"choir": if int(d.st) == 2 and not D.showing(int(d.id)): D.used(1, "stone#%d#%d" % [int(d.id), int(d.ex[D._pos])], pl.global_position)
 	await get_tree().create_timer(1.5).timeout; print("ДЕЛО %s: итог %d, добычи прибыло %d" % [k, int(d.st), w.loots.size() - l0])
+## Честность дуба: сто тысяч игр по тем же правилам, что в окне. Диск не трогает.
+func _oaksim() -> void:
+	Save.hold = true; var was: Dictionary = Save.p.oak.duplicate(true); var e0 := int(Save.p.embers)
+	for i in Duplo.RANGES.size():
+		var wins := 0; Save.p.embers = 1 << 40; var a := int(Save.p.embers); for k in 60000: if Duplo.play_num(i, 1 + k % int(Duplo.RANGES[i][0]), 20).pay > 0: wins += 1
+		print("ДУБ число 1-%d: побед %.3f%%, возврат %.1f%%" % [Duplo.RANGES[i][0], wins / 600.0, 100.0 + (int(Save.p.embers) - a) / 12000.0])
+	var w := 0; var t := 0; var ups := [0, 0]; Save.p.embers = 1 << 40
+	for k in 60000: Save.p.oak.bank = 1000; var q := Duplo.pull(10); var r := Duplo.rank(int(q.c)); var g := Duplo.guess(r < 4 or r == 4 and k % 2 == 0); w += int(g.win); t += int(g.tie)
+	print("ДУБ щедрый: побед %.2f%%, ровня %.2f%%, возврат %.1f%%" % [w / 600.0, t / 600.0, (w * 2 + t) / 600.0]); w = 0; t = 0
+	for k in 60000: Save.p.oak.bank = 0; var q := Duplo.pull(10); var r := Duplo.rank(int(q.c)); var g := Duplo.guess(r < 4 or r == 4 and k % 2 == 0); w += int(g.win); t += int(g.tie)
+	print("ДУБ хитрый: побед %.2f%%, ровня %.2f%%, возврат %.1f%%, дупло %d" % [w / 600.0, t / 600.0, (w * 2 + t) / 600.0, int(Save.p.oak.bank)]); var sum := 0
+	for k in 3000: # дупло конечно: сколько можно вынести за один поход
+		Save.p.embers = 200; Save.p.oak = {"bank": 60, "card": {}, "played": 0, "won": 0, "best": 0}
+		for z in 400:
+			var v := mini(20, mini(int(Save.p.oak.bank), int(Save.p.embers))); if v < 5: break
+			var q := Duplo.pull(v); var r := Duplo.rank(int(q.c)); Duplo.guess(r < 4 or r == 4 and z % 2 == 0)
+		sum += int(Save.p.embers) - 200; ups[int(int(Save.p.embers) > 200)] += 1
+	print("ДУБ дупло 60: в среднем вынесено %.1f, в плюсе %d из 3000" % [sum / 3000.0, ups[1]]); Save.p.oak = was; Save.p.embers = e0; Save.hold = false

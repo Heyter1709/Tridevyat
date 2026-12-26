@@ -104,7 +104,6 @@ func ic(n: String, r: Rect2, m: Color = Color.WHITE) -> void: var x := Deco.icon
 func _draw() -> void:
 	var w := _ready_world(); if w == null: return
 	cv = self; var me := w.me; var st := me.st; var s := size; var c := s * 0.5
-	if w.park: _park(w.park, me, s); _voices(w, s); return
 	_markers(w, me, s, c); _enemy_bars(w)
 	for n: Dictionary in nums:
 		var p := proj(n.p); if p.x < -999: continue
@@ -126,7 +125,6 @@ func _ready_world() -> World:
 func _slow() -> void:
 	var w := _ready_world(); if w == null: return
 	cv = lo; var me := w.me; var st := me.st; var s := size; var c := s * 0.5; var fight: bool = w.desc.kind != "hub"
-	if w.park: _team(w, s); return
 	if me.gun == "fuzeya" and me.ads > 0.92: _scope(s, c)
 	cv.draw_texture_rect(Deco.tex("vig_dark"), Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, 0.28)); var hp := clampf(st.hp / st.max_hp(), 0.0, 1.0); var low := clampf((0.35 - hp) / 0.35, 0.0, 1.0) * (0.55 + 0.25 * sin(t * 5.0)) if fight else 0.0
 	if maxf(red, low) > 0.01: cv.draw_texture_rect(Deco.tex("vig_hurt"), Rect2(Vector2.ZERO, s), false, Color(1, 1, 1, clampf(maxf(red, low), 0, 1)))
@@ -142,28 +140,6 @@ func _slow() -> void:
 			cv.draw_rect(Rect2(c.x - wd * 0.5 - 14, y - 23, wd + 28, 31), Color(0.02, 0.03, 0.06, 0.42 * al)); tx(Vector2(c.x, y), ln, 23, Color((q.col as Color).lerp(Color.WHITE, 0.45), al), B, 1, 6)
 	_hints(w, me, st, s, fight)
 
-## Полоса: часы, застава, запас парения, рывок, времена артели.
-func _park(P: Park, me: Player, s: Vector2) -> void:
-	var c := s * 0.5; if P.flash > 0.0: draw_rect(Rect2(Vector2.ZERO, s), Color(0.75, 0.92, 1.0, P.flash * 0.35))
-	var dk := Color(0.03, 0.04, 0.08, 0.46); draw_rect(Rect2(s.x - 330, 18, 306, 122 + (56 + 26 * Net.count() if Net.count() > 1 else 0)), dk); draw_rect(Rect2(c.x - 250, 14, 500, 118), Color(dk, 0.3)) # тень под числами: небо бывает ярким
-	tx(Vector2(c.x, 66), Park.clock(P.run_t), 50, Deco.CREAM if P.running or P.done else Color(Deco.CREAM, 0.6), H, 1, 9); tx(Vector2(c.x, 96), "%s  ·  застава %d из %d" % [P.cfg.name, P.cp, P.cps.size() - 1], 20, Deco.GOLD, B, 1)
-	var n := P.cps.size(); var wd := minf(46.0 * n, 460.0)
-	for i in n: var x := c.x - wd * 0.5 + wd * i / (n - 1.0); rhomb(Vector2(x, 116), 7.0, Color("ffcf4a") if i <= P.cp else Color(0.5, 0.55, 0.65, 0.7), i <= P.cp)
-	if float(P.split[1]) > 0.0: var d := float(P.split[0]); tx(Vector2(c.x, 166), "%s%.2f" % ["+" if d > 0.0 else "−", absf(d)], 30, Color(Color("ff8a6a") if d > 0.0 else Color("8fe07a"), minf(P.split[1], 1.0)), H, 1)
-	var tt := P.times(); var y := 48.0; var bt := float(P.best.get("t", 0.0)); tx(Vector2(s.x - 40, y), "Лучшее: %s" % (Park.clock(bt) if bt > 0.0 else "ещё нет"), 23, Deco.CREAM, H, 2)
-	for i in 3: y += 27.0; var got := int(P.best.get("m", 0)) >= 3 - i; tx(Vector2(s.x - 40, y), "%s  %s%s" % [Park.MEDAL[3 - i], Park.clock(tt[i]) if i < 2 else "дойти до конца", "  ✓" if got else ""], 19, Color(Park.MCOL[3 - i], 1.0 if got else 0.88), B, 2)
-	if Net.count() > 1:
-		y += 44.0; tx(Vector2(s.x - 40, y), "Артель", 20, Deco.GOLD, B, 2); var l := []
-		for id: int in Net.players: var q: Array = P.table.get(id, [0, 0, 0]); l.append([int(q[0]) if int(q[0]) > 0 else 999999999, Net.players[id].name, q])
-		l.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-		for q: Array in l: y += 26.0; tx(Vector2(s.x - 40, y), "%s   %s" % [q[1], Park.clock(q[0] / 1000.0) if q[0] < 999999999 else "застава %d" % int(q[2][1])], 19, Park.MCOL[int(q[2][2])] if int(q[2][2]) > 0 else Deco.CREAM, B, 2)
-	bar(Rect2(c.x - 110, s.y - 74, 220, 12), clampf(me.fuel, 0.0, 1.0), 0.0, Color("bff0ff"), Color("4fb8e8")); tx(Vector2(c.x - 122, s.y - 62), "парение", 17, Deco.DIM, B, 2); rhomb(Vector2(c.x + 138, s.y - 68), 10.0, Color("ffcf4a") if me.pdash else Color(0.4, 0.42, 0.5), me.pdash); tx(Vector2(c.x + 156, s.y - 62), "рывок", 17, Deco.CREAM if me.pdash else Deco.DIM, B)
-	var K := Controls.label
-	if P.done:
-		var f := P.fin; tx(Vector2(c.x, c.y - 120), Park.clock(f.t), 84, Park.MCOL[int(f.m)], T, 1, 12); tx(Vector2(c.x, c.y - 76), "%s%s" % ["%s! " % String(Park.MEDAL[int(f.m)]).capitalize() if int(f.m) > 0 else "Финиш. ", "Новый рекорд" if f.rec else "До лучшего %.2f с" % float(f.d)], 30, Deco.CREAM, B, 1)
-		var gift := "Угли: +%d" % int(f.em); for k: int in f.cs: gift += "  ·  " + String(Skins.CASES[k].name)
-		tx(Vector2(c.x, c.y - 42), gift, 24, Color("ff9a4a"), B, 1); tx(Vector2(c.x, s.y - 128), "%s: ещё раз   ·   %s: другая полоса или Застава" % [K.call("reload"), "Esc" if not Controls.pad else "Start"], 23, Deco.CREAM, B, 1)
-	elif not P.running or w_time() < 14.0: tx(Vector2(c.x, s.y - 128), "%s: прыжок, держать: парить   ·   %s: рывок   ·   %s: к заставе, держать: сначала   ·   колесо: камера" % [K.call("jump"), K.call("dash"), K.call("reload")], 21, Deco.CREAM, B, 1)
 func w_time() -> float: return Game.world.time if Game.world else 0.0
 ## Подсказки новичку: каждая показывается один раз, когда она к месту.
 var hint := ""
@@ -232,7 +208,8 @@ func _status(me: Player, st: RunState, s: Vector2) -> void:
 
 func _guns(me: Player, st: RunState, s: Vector2) -> void:
 	var x := s.x - 40.0; var y := s.y - 40.0; var d := st.w(); var m := st.mag(st.cur)
-	if m > 0: tx(Vector2(x - 58, y), str(st.ammo[st.cur]), 58, Color("ff7a5a") if st.ammo[st.cur] <= maxi(m / 5, 1) else Color.WHITE, H, 2, 8); tx(Vector2(x, y), "/ %d" % m, 26, Deco.DIM, B, 2)
+	if d.has("one") and st.ammo[st.cur] <= 0: tx(Vector2(x, y), "палка", 34, Deco.CREAM, T, 2, 7); tx(Vector2(x - 160, y), "%d" % ceili(float(st.weapons[st.cur].get("cool", 0.0))), 22, Deco.DIM, B, 2)
+	elif m > 0: tx(Vector2(x - 58, y), str(st.ammo[st.cur]), 58, Color("ff7a5a") if st.ammo[st.cur] <= maxi(m / 5, 1) else Color.WHITE, H, 2, 8); tx(Vector2(x, y), "/ %d" % m, 26, Deco.DIM, B, 2)
 	else: tx(Vector2(x, y), "стрелы" if String(Data.WEAPONS[me.gun].get("mode", "")) == "bow" else "клинок", 34, Deco.CREAM, T, 2, 7)
 	var cw: Dictionary = st.weapons[st.cur]; tx(Vector2(x, y - 60), Data.weapon_title(cw), 23, Data.RARITY_COL[int(cw.r)], B, 2)
 	for i in st.weapons.size():
@@ -255,15 +232,17 @@ func _skills(me: Player, st: RunState, s: Vector2) -> void:
 		for k in int(q[5]): rhomb(Vector2(r.position.x + 12 + k * 11, r.position.y + 2), 4.5, Deco.GOLD)
 	if me.cls == "witch" and me.spell_row == 2: tx(Vector2(s.x * 0.5 - 36, s.y - 122), "следующее слово двойное", 17, Color("9dffb0"), B, 1)
 
+## Погода в строке места: ясную не пишем.
+func _wx(w: World) -> String: return "" if w.level.sky == null or w.level.sky.kind == "clear" else " · " + Weather.title(w.level.sky.kind, w.desc.biome)
 func _top(w: World, me: Player, st: RunState, s: Vector2) -> void:
 	goldv = lerpf(goldv, st.gold, 0.18); if absf(goldv - st.gold) < 1.0: goldv = st.gold
-	if w.desc.kind == "hub": tx(Vector2(s.x - 40, 52), "Угли: %d" % int(Save.p.embers), 26, Color("ff9a4a"), H, 2); tx(Vector2(s.x - 40, 80), "Застава", 20, Deco.DIM, B, 2); return
+	if w.desc.kind == "hub": tx(Vector2(s.x - 40, 52), "Угли: %d" % int(Save.p.embers), 26, Color("ff9a4a"), H, 2); tx(Vector2(s.x - 40, 80), "Застава" + _wx(w), 20, Deco.DIM, B, 2); return
 	var y := 258.0 if w.level.map_h else 54.0
 	ic("p_coin", Rect2(s.x - 74, y - 30, 40, 40)); tx(Vector2(s.x - 82, y), str(roundi(goldv)), 30, Color("ffd65a"), H, 2); if gold_a > 0.0: tx(Vector2(s.x - 82, y + 26), "+%d" % gold_add, 20, Color(1, 0.86, 0.4, minf(gold_a, 1.0)), B, 2)
-	var tm := int(Game.run.get("t", 0.0)); tx(Vector2(s.x - 36, y + 48), "%s · %s · %d:%02d" % [Data.BIOMES[w.desc.biome].name, Game.stage_label(), tm / 60, tm % 60], 17, Deco.DIM, B, 2, 4)
+	var tm := int(Game.run.get("t", 0.0)); tx(Vector2(s.x - 36, y + 48), "%s%s · %s · %d:%02d" % [Data.BIOMES[w.desc.biome].name, _wx(w), Game.stage_label(), tm / 60, tm % 60], 17, Deco.DIM, B, 2, 4)
 	_menace(Vector2(s.x - 36, y + 62))
 	var ob := w.obj; if ob.is_empty() or w.desc.kind == "boss" and not ob.get("done", false): return
-	var c := s.x * 0.5; var o: Dictionary = Data.OBJECTIVES[ob.k]; var act := int(ob.get("act", 1)); var name: String = o.name; var sub := ""; var v := float(ob.n) / maxf(ob.max, 1.0); var col := Deco.CREAM
+	var c := s.x * 0.5; var o: Dictionary = Data.goal(ob.k, w.desc.biome); var act := int(ob.get("act", 1)); var name: String = o.name; var sub := ""; var v := float(ob.n) / maxf(ob.max, 1.0); var col := Deco.CREAM
 	match act:
 		0: name = "Сторожевой огонь"; sub = "Найдите и разожгите: он откроет, что здесь творится"; v = -1.0
 		2: name = "К вратам"; sub = "Дойдите до врат и разбудите их"; v = -1.0; col = Color("6ff2e2")
@@ -303,7 +282,7 @@ func _deed_line(w: World, d: Dictionary, c: float, y: float) -> void:
 ## Важные места: [точка, имя, цвет, значок, главное ли]
 func _spots(w: World) -> Array:
 	var out := []; var ob := w.obj; if ob.is_empty() or w.deeds == null: return out
-	var act := int(ob.get("act", 1)); var m: Dictionary = w.deeds.main; var G := Color("ffd98a"); var ic0: String = Data.OBJECTIVES[ob.k].icon
+	var act := int(ob.get("act", 1)); var m: Dictionary = w.deeds.main; var G := Color("ffd98a"); var ic0: String = Data.goal(ob.k, w.desc.biome).icon
 	if act == 0 and w.desc.objective != "arena": out.append([m.beacon, "Сторожевой огонь", Color("ffa03a"), "it_flint", true])
 	elif act == 1:
 		match String(ob.k):
@@ -385,7 +364,7 @@ func _bigmap(w: World, me: Player, mv: MapView) -> void:
 		var tri := PackedVector2Array(); for o: Vector2 in [Vector2(0, -15), Vector2(10.5, 11), Vector2(0, 5), Vector2(-10.5, 11)]: tri.append(m + ((o - Vector2(0, 1)) * float(g[0])).rotated(-me.yaw))
 		cv.draw_colored_polygon(tri, g[1])
 	# слева: что за земля, что делать, что осталось
-	var x := maxf(b.position.x - 372.0, 26.0); var y := b.position.y + 34.0; var ob: Dictionary = Data.OBJECTIVES.get(w.obj.get("k", ""), {}); tx(Vector2(x, y), Data.BIOMES[w.desc.biome].name, 36, Color(Deco.CREAM, a), T, 0, 8); tx(Vector2(x, y + 30), "%s · %s" % [Level.RELIEF_NAME.get(w.level.relief, ""), Game.stage_label()], 19, Color(Deco.DIM, a), B, 0, 4)
+	var x := maxf(b.position.x - 372.0, 26.0); var y := b.position.y + 34.0; var ob: Dictionary = Data.goal(w.obj.get("k", ""), w.desc.biome); tx(Vector2(x, y), Data.BIOMES[w.desc.biome].name, 36, Color(Deco.CREAM, a), T, 0, 8); tx(Vector2(x, y + 30), "%s · %s%s" % [Level.RELIEF_NAME.get(w.level.relief, ""), Game.stage_label(), _wx(w)], 19, Color(Deco.DIM, a), B, 0, 4)
 	y += 76.0; if int(w.obj.get("act", 0)) > 0 and not ob.is_empty(): tx(Vector2(x, y), ob.name, 24, Color(Deco.GOLD, a), B, 0, 5); y += 34.0
 	for q: Array in [["Сундуки", "%d из %d" % [op, ch], Color("ffc861")], ["Гроши", str(me.st.gold), Color("ffd65a")]]: if ch > 0: rhomb(Vector2(x + 8, y - 6), 6.0, Color(q[2], a)); tx(Vector2(x + 24, y), "%s: %s" % [q[0], q[1]], 21, Color(Deco.CREAM, a), B, 0, 5); y += 29.0
 	y += 14.0
@@ -436,7 +415,7 @@ func _team(w: World, s: Vector2) -> void:
 		if h.down: tx(Vector2(200, y + 17), "пал", 17, Color("ff7a6a"), B)
 		elif h.dead: tx(Vector2(200, y + 17), "ждёт", 17, Deco.DIM, B)
 		y += 46.0
-	if Net.mode == "host" and w.desc.kind in ["hub", "park"]: _codes(s)
+	if Net.mode == "host" and w.desc.kind == "hub": _codes(s)
 ## Лихо похода: полоса ступеней ползёт влево, как стрелка часов.
 func _menace(p: Vector2) -> void:
 	var e := Game.ed(); var k := Data.menace_tier(e); var W := 200.0; var r := Rect2(p.x - W, p.y, W, 15); var px := 34.0 # точек на единицу лиха
@@ -488,6 +467,7 @@ func _mark(w: World, p: Vector3, s: Vector2, name: String, col: Color, icon: Str
 	tx(q + Vector2(0, 34), "%s %d м" % [name, int(d)] if name != "" else "%d м" % int(d), 16, Color(col, al), B, 1, 4)
 func _markers(w: World, me: Player, s: Vector2, _c: Vector2) -> void:
 	if w.desc.kind == "hub":
+		if int(Save.p.oak.played) == 0 and w.oak: _mark(w, w.oak.global_position + Vector3(0, 4.4, 0), s, "Говорящий дуб", Oak.COL)
 		if int(Save.p.runs) == 0:
 			for th in w.things:
 				if th.kind == "board": _mark(w, th.global_position + Vector3(0, 2.6, 0), s, "Доска походов", Deco.GOLD)

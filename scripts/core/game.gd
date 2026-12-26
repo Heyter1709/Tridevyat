@@ -58,10 +58,7 @@ func open_room(o: Dictionary) -> String:
 func refused(m: String) -> void:
 	var ad: Array = Net._addr.duplicate(); if not m.begins_with("#"): to_menu(m); return
 	to_menu(); Lobby.ask(ui, ad[0], ad[1], m == "#badpass")
-## Полоса: отдельная земля для скачек в ступе, без нечисти и добычи.
-func start_park(k: String, day: String = Park.today()) -> void:
-	load_level({"kind": "park", "biome": Park.info(k, day).bio, "seed": 4000 + Park.KEYS.find(k), "objective": "", "depth": 0, "heat": 0, "course": k, "day": day})
-func enter_hub() -> void: load_level({"kind": "hub", "biome": "hub", "seed": 777, "objective": "", "depth": 0, "heat": 0})
+func enter_hub() -> void: load_level({"kind": "hub", "wx": Weather.first("hub", randi() % 100000), "biome": "hub", "seed": 777, "objective": "", "depth": 0, "heat": 0})
 
 func to_menu(msg: String = "") -> void:
 	if state == "stage": _bank("lose")
@@ -70,7 +67,7 @@ func to_menu(msg: String = "") -> void:
 
 ## Живая Застава за главным меню.
 func _backdrop() -> void:
-	var w := World.new(); w.backdrop = true; world = w; root.add_child(w); await w.build({"kind": "hub", "biome": "hub", "seed": 777, "objective": "", "depth": 0, "heat": 0}, func(_f: float) -> void: pass)
+	var w := World.new(); w.backdrop = true; world = w; root.add_child(w); await w.build({"kind": "hub", "wx": Weather.first("hub", randi() % 100000), "biome": "hub", "seed": 777, "objective": "", "depth": 0, "heat": 0}, func(_f: float) -> void: pass)
 
 func _free_world() -> void:
 	Vfx.clear()
@@ -84,9 +81,9 @@ func load_level(d: Dictionary) -> void:
 
 func _load(d: Dictionary) -> void:
 	_no_hold(); _desc = d; state = "load"; Net.ready_me = false; _loaded = {}; _load_t = 0.0; paused = false; ui.show_loading(d); await get_tree().process_frame; await get_tree().process_frame
-	if world and world.me and world.ready_go and me and d.kind not in ["hub", "park"] and not d.get("first", false): world.sweep()
+	if world and world.me and world.ready_go and me and d.kind != "hub" and not d.get("first", false): world.sweep()
 	_free_world(); await get_tree().process_frame
-	if d.kind in ["hub", "park"]: me = RunState.new(); me.setup(Save.p.cls); run = {}
+	if d.kind == "hub": me = RunState.new(); me.setup(Save.p.cls); run = {}
 	elif d.get("first", false) or not run.get("on", false):
 		me = RunState.new(); me.setup(Save.p.cls); run = {"on": true, "t": 0.0, "kills": 0, "embers": 0, "heat": int(d.heat), "players": int(d.players), "ct": int(d.depth) * 300.0 / 0.917, "bosses": 0, "mode": String(d.get("mode", "path")), "len": int(d.get("len", 13)), "waves": 0}
 		me.prep(int(d.depth), {"bosses": 1, "arena": 0}.get(run.mode, 0))
@@ -111,7 +108,7 @@ func _link(s: String) -> void:
 		"back": ui.toast("Связь восстановлена")
 func _go() -> void:
 	if world == null: return
-	state = "hub" if _desc.kind in ["hub", "park"] else "stage"; ui.hide_loading(); world.go(); Sfx.place(_desc.biome); Sfx.theme("prival" if _desc.kind == "rest" else (Data.BIOMES[_desc.biome].music if _desc.kind != "boss" else "")); Sfx.heat = 0.0
+	state = "hub" if _desc.kind == "hub" else "stage"; ui.hide_loading(); world.go(); Sfx.place(_desc.biome); Sfx.theme("prival" if _desc.kind == "rest" else (Data.BIOMES[_desc.biome].music if _desc.kind != "boss" else "")); Sfx.heat = 0.0
 	if _desc.kind == "hub" and Save.p.has("regrow"):
 		Save.p.erase("regrow"); Save.save(); ui.queue.append(func() -> void: ui.notice("Древа героев выросли до 157 узлов, и расплаты в них больше нет.\nСтупени героев целы, все очки снова свободны: разложите их у древа."))
 	if _desc.kind == "hub" and Save.p.has("back"):
@@ -178,7 +175,7 @@ func _stage_desc(depth: int, sd: int, obj: String, rew: String, heat: int, bio: 
 	var pool: Array = Data.WILD if wild else Data.ACTS[Data.act_of(depth)]; var b: String = bio if bio != "" else pool[randi() % pool.size()]; var om := ""
 	if not boss and (mode == "daily" or mode == "endless" and depth >= 6 or depth > 0 and randf() < 0.5): om = Data.OMENS.keys()[randi() % Data.OMENS.size()]
 	var d := {"kind": "boss" if boss else "stage", "biome": b, "seed": sd + depth * 101, "objective": "boss" if boss else obj, "reward": rew, "depth": depth, "heat": heat, "omen": om}
-	d.relief = Level.relief_of(b, int(d.seed))
+	d.relief = Level.relief_of(b, int(d.seed)); d.wx = Weather.first(b, int(d.seed), om)
 	if boss:
 		var l := [String(Data.BIOMES[b].boss)]; var all := Data.BOSSES.keys(); all.erase(l[0]); all.shuffle()
 		if wild: for i in mini(depth / 6, 2): l.append(all[i])
@@ -186,7 +183,7 @@ func _stage_desc(depth: int, sd: int, obj: String, rew: String, heat: int, bio: 
 	return d
 ## Перекрёсток: нечисти нет, время лиха стоит. Лавка, наковальня, котёл мены, камень умений.
 func _rest_desc() -> Dictionary:
-	var b: String = _desc.biome; return {"kind": "rest", "biome": b, "seed": randi() % 1000000, "objective": "rest", "reward": "item", "depth": int(run.depth), "heat": int(run.heat), "omen": "", "num": int(run.num)}
+	var b: String = _desc.biome; return {"kind": "rest", "wx": Weather.first(b, randi() % 100000), "biome": b, "seed": randi() % 1000000, "objective": "rest", "reward": "item", "depth": int(run.depth), "heat": int(run.heat), "omen": "", "num": int(run.num)}
 
 ## Последняя земля похода кончается победой, прочие выбором тропы.
 func last_land() -> bool: return _desc.kind != "rest" and int(run.get("len", 13)) > 0 and int(run.get("num", 0)) + 1 >= int(run.get("len", 13))
@@ -214,6 +211,7 @@ func open_vote() -> void:
 		for i in 2: opts.append(_stage_desc(n * 2, randi() % 1000000, "arena", rw[i], ht))
 	else:
 		var d: int = int(_plan[st]) if st < _plan.size() and not _plan[st] is String else int(run.depth) + 1; var wild := mode == "endless" or d > 12; var bl: Array = (Data.WILD if wild else Data.ACTS[Data.act_of(d)] as Array).duplicate(); bl.shuffle()
+		if "baikal" in bl and "yasher" not in Save.p.bosses and mode != "daily": bl.erase("baikal"); bl.insert(randi() % 2, "baikal") # пока Ящер не бит, Байкал зовёт каждый раз
 		if d % 3 == 2 if wild else Data.boss_land(d):
 			for i in mini(bl.size(), 2): opts.append(_stage_desc(d, randi() % 1000000, "boss", "item", ht, bl[i]))
 		else:
@@ -254,8 +252,8 @@ func _bank(how: String) -> Dictionary:
 	if win:
 		Save.p.wins = int(Save.p.wins) + 1
 		if mode == "path" or over: Save.p.heat_max = clampi(maxi(int(Save.p.heat_max), int(run.heat) + 1), 0, 5)
-	var cs := 2 if over or win and mode == "path" else (1 if daily or win and mode in ["short", "bosses"] else (0 if num >= 3 or mode == "arena" and int(run.get("waves", 0)) > 0 else -1)); if cs >= 0: Skins.give_case(cs)
-	Save.save(); return {"case": cs, "embers": e, "win": win, "how": "win" if over else how, "rows": rows, "mult": mult}
+	var cs := 2 if over or win and mode == "path" else (1 if daily or win and mode in ["short", "bosses"] else (0 if num >= 3 or mode == "arena" and int(run.get("waves", 0)) > 0 else -1)); var ck := Skins.give_case(cs) if cs >= 0 else ""; if num >= 1 or win: Duplo.refill(e)
+	Save.save(); return {"case": cs, "kind": ck, "embers": e, "win": win, "how": "win" if over else how, "rows": rows, "mult": mult}
 
 # ---------- Сетевые события ----------
 func on_peer_joined(id: int) -> void:
@@ -277,8 +275,6 @@ func on_event(from: int, kind: String, a: Array) -> void:
 		"h_lobby": state = "lobby"; ui.show_lobby()
 		"chat_sys": if from == 1 and ui.menu is Lobby: (ui.menu as Lobby).say("", String(a[0]).left(80))
 		"h_go": _go()
-		"park": if world and world.park: world.park.news(from, a)
-		"h_park": if world and world.park and not Net.is_host(): world.park._want = float(a[0])
 		"h_go_one": if state == "load": _go()
 		"h_vote":
 			if not Net.is_host(): vote = {"opts": a[0], "v": {}}
@@ -307,8 +303,7 @@ func on_request(from: int, kind: String, a: Array) -> void:
 			if vote.is_empty(): return
 			vote.v[from] = clampi(int(a[0]), 0, (vote.opts as Array).size() - 1); Net.ev("h_votes", [vote.v]); _check_vote()
 		"start_run": if state in ["hub", "lobby"] and from == 1: start_run(clampi(int(a[0]), 0, 5), String(a[1]) if a.size() > 1 and Data.MODES.has(a[1]) else "path")
-		"to_hub": if from == 1 and (state in ["over", "stage", "lobby"] or _desc.get("kind", "") == "park"): enter_hub()
-		"park": if from == 1 and state in ["hub", "lobby", "menu"] and a[0] in Park.KEYS: start_park(a[0])
+		"to_hub": if from == 1 and state in ["over", "stage", "lobby"]: enter_hub()
 		"home_ready": if state == "over": homers[from] = true; Net.ev("h_ready", [homers]); _check_home()
 		_: if world and world.ready_go: world.on_request(from, kind, a)
 func _check_vote() -> void:
