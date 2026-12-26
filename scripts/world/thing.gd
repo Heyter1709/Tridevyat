@@ -174,7 +174,7 @@ func usable() -> bool:
 		"idol": return not used and w.obj.get("k", "") == "defend" and int(w.obj.get("act", 0)) == 1 and not w.obj.get("on", false)
 		"well": return uses < 5
 		"luck": return not used and wins < _luck_max()
-		"mena": return uses < 2 + Net.count()
+		"mena": return not used and trades < TRADES
 		"churok": return false
 		"timed": return not used and left() > 0.0
 		"shop", "anvil", "lore", "tree", "board", "forge", "bayun", "yaga", "fox", "cases", "oak": return true
@@ -198,7 +198,7 @@ func prompt() -> String:
 		"mount": return "Камень Горыни · у врат выйдет ещё один страж, добычи будет больше"
 		"brand": return "Бранный камень · принять бой ради оберега"
 		"stall": return "Короб офени · %d грошей, один оберег из трёх" % cost()
-		"mena": var g := offer_id(); var gv := _swap_out(); return "Котёл мены · «%s» за ваш «%s»" % [Data.ITEMS[g].name, Data.ITEMS[gv].name] if gv != "" else "Котёл мены · «%s», но отдать нечего" % Data.ITEMS[g].name
+		"mena": return "Котёл мены · свою вещь на одну из трёх (осталось %d)" % (TRADES - trades)
 		"spirit": return "Дух в клети · %d грошей, и медведь пойдёт с вами" % cost()
 		"timed": return "Торопливый ларец · закроется через %d:%02d" % [int(left()) / 60, int(left()) % 60]
 		"torg": return "Торг с Лихом · редкий оберег, но лихо похода подскочит на две минуты"
@@ -256,8 +256,8 @@ func use() -> void:
 			else: _no("Крови не хватит")
 		"cursed", "timed", "torg", "spring", "urn": _ask()
 		"mena":
-			if _swap_out() == "": _no("Нет другого оберега той же редкости")
-			else: _ask()
+			if w.me.st.items.is_empty(): _no("Котлу нужны вещи, а сума пуста")
+			else: ui.open_mena(self)
 		"mount", "brand": Net.req("use", [key, global_position])
 		"anvil": ui.open_anvil(self)
 		"lore": ui.open_panel("tree")
@@ -285,7 +285,7 @@ func serve(from: int, a: Dictionary, x: Variant) -> void:
 		"luck":
 			if wins >= _luck_max(): return
 			res.win = r.randf() < 0.32 + l * 0.02 + 0.1 * _miss
-		"mena": if uses >= 2 + n: return
+		"mena": pass
 		"riddle": res.ok = bool(x)
 	Net.ev("h_open", [key, from, res])
 	if w.director and kind in ["cursed", "torg"]: w.director.used(from, kind, global_position)
@@ -302,12 +302,17 @@ func _share(mine: bool, res: Dictionary) -> Dictionary:
 		"chest":
 			pr.item = [Data.roll_item(l, r, 0, no)]; if r.randf() < 0.03: Skins.give_case(0, 1, "На дне сундука")
 			if r.randf() < 0.2: pr.weapon = wp.call(0.0)
-			elif r.randf() < 0.2: pr.item.append(Data.roll_item(l, r, 0, no))
+			elif r.randf() < (0.4 if st.lv("luck") > 2 else 0.18): pr.item.append(Data.roll_item(l, r, 0, no))
+			if r.randf() < 0.02: pr.item.append(Data.roll_cursed(r, no))
+			if r.randf() < (0.05 if st.act != "" else 0.1): pr.diva = [Goods.roll_diva(r, st.act)]
 		"trophy":
 			if r.randf() < 0.65 + 0.2 * w.dry: w.dry = 0; pr.item = [Data.roll_item(l + 0.4, r, 0, no)]
 			else: w.dry += 1; pr.potion = 1
 			if r.randf() < 0.25: pr.weapon = wp.call(1.0)
-		"cursed", "timed": pr.item = [Data.roll_item(l + 0.8, r, 1, no), Data.roll_item(l, r, 0, no)]
+		"timed": pr.item = [Data.roll_item(l + 0.8, r, 1, no), Data.roll_item(l, r, 0, no)]
+		"cursed":
+			pr.item = [Data.roll_item(l + 0.8, r, 1, no), Data.roll_cursed(r, no) if r.randf() < 0.5 else Data.roll_item(l, r, 0, no)]
+			if r.randf() < 0.12: pr.diva = [Goods.roll_diva(r, st.act)]
 		"torg": pr.item = [Data.roll_item(l + 1.5, r, 2, no)]
 		"spring": pr.potion = 1
 		"riddle": if res.ok: pr.item = [Data.roll_item(l + 1.0, r, 1, no)]
@@ -347,9 +352,7 @@ func opened(from: int, res: Dictionary) -> void:
 			if mine and not res.win: ui.toast(["Мимо. Кость смеётся", "Пусто. Но кости уже теплее", "Не повезло. Ещё разок?"][randi() % 3])
 			Voice.note("luck_win" if res.win else "luck_bad", h, 1.0 if res.win else 0.5)
 		"mena":
-			var o := offer_id(); var g := _swap_out(); uses += 1; Sfx.at("splash", global_position, 0.0, 0.8); Vfx.burst("magic", p, Color("b26bff"), 1.6); _shake = 1.0; Voice.note("mena", h)
-			if mine and g != "": st.drop_item(g); st.add_item(o); me.refresh_orbs(); ui.item_card(o); ui.toast("В котёл ушло: %s" % Data.ITEMS[g].name)
-			if uses >= 2 + Net.count(): _used()
+			Sfx.at("splash", global_position, 0.0, 0.8); Vfx.burst("magic", p, Color("b26bff"), 1.6); _shake = 1.0; Voice.note("mena", h)
 		"riddle": _used(); if res.ok: _pop_open(); Voice.note("riddle", h)
 		"urn": used = true; mesh.visible = false; Vfx.burst("chip", p - Vector3(0, 0.5, 0), Color("b8704a"), 2.0); Vfx.burst("dust", p - Vector3(0, 0.5, 0), Color("8a6a50"), 0.8); Sfx.at("urn", p, 2.0)
 ## Сундук вздрагивает, крышка откидывается, и добыча летит наружу.
@@ -359,12 +362,19 @@ var wins := 0
 var _miss := 0
 ## Сколько секунд ларец ещё открыт.
 func left() -> float: return float(info.get("t", 0.0)) - w.time
-## Что варится в котле: видно всем, меняется после каждой мены.
-func offer_id() -> String: var r := RandomNumberGenerator.new(); r.seed = hash([int(w.desc.seed), key, uses]); return Data.roll_item(1.0, r)
-func _swap_out() -> String:
-	var st := w.me.st; var o := offer_id(); var r := int(Data.ITEMS[o].r); var l: Array = st.items.keys().filter(func(k: String) -> bool: return int(Data.ITEMS[k].r) == r and k != o)
-	if o in st.full() or l.is_empty(): return ""
-	l.sort(); return l[(int(w.desc.seed) + uses) % l.size()]
+## Котёл мены: у каждого игрока свои три мены. Отдал вещь, выбрал одну из трёх той же редкости; три вещи одной редкости варятся в одну из трёх получше.
+const TRADES := 3
+var trades := 0
+func offers(r: int, give: Array) -> Array:
+	var g := RandomNumberGenerator.new(); g.seed = hash([int(w.desc.seed), key, trades, r, Net.me()]); var no: Array = w.me.st.full() + give + ["phoenix"]; var l := Data.pool_of(r, no); var o := []
+	while o.size() < 3 and l.size() > 0: var i := g.randi() % l.size(); o.append(l[i]); l.remove_at(i)
+	return o
+## Во что превращается вещь: проклятая очищается до редкой, три одинаковых ступени дают следующую.
+static func brew_to(r: int, three: bool) -> int: return 2 if r == 6 else (mini(r + 1, 5) if three else r)
+func brew(give: Array, id: String) -> void:
+	var me := w.me; for q: String in give: me.st.drop_item(q)
+	me.st.add_item(id); me.refresh_orbs(); Game.ui.item_card(id); Sfx.play("item%d" % mini(int(Data.ITEMS[id].r), 3)); trades += 1; Net.req("use", [key, global_position])
+	if trades >= TRADES: _used()
 func _no(s: String) -> void: Game.ui.toast(s); Sfx.play("deny")
 func _can(n: int) -> bool:
 	if w.me.st.gold < n: _no("Не хватает грошей: нужно %d" % n); return false
@@ -422,4 +432,6 @@ func fill_stock(again: bool = false) -> void:
 	var wp := Data.roll_weapon(st.luck() + 1.0, d + 1, st.rng, st.weapons.map(func(x: Dictionary) -> String: return x.id)); stock.append({"k": "weapon", "wp": wp, "cost": st.price((40.0 + 30.0 * int(wp.r)) * (1.0 + d * 0.16)), "sold": false})
 	var sp: Array = Data.SPELLS.keys().filter(func(s: String) -> bool: return not st.spells.any(func(x: Dictionary) -> bool: return x.id == s)); stock.append({"k": "spell", "id": sp[st.rng.randi() % sp.size()], "cost": st.price(60.0 * (1.0 + d * 0.16)), "sold": false})
 	stock.append({"k": "potion", "cost": st.price(24.0 * (1.0 + d * 0.18)), "sold": false}); stock.append({"k": "heal", "cost": st.price(14.0 * (1.0 + d * 0.18)), "sold": false})
+	if st.rng.randf() < 0.12: var cu := Data.roll_cursed(st.rng, st.full()); stock[2] = {"k": "item", "id": cu, "cost": st.price(float(Data.ITEM_COST[int(Data.ITEMS[cu].r)]) * (1.0 + d * 0.22)), "sold": false}
+	if st.rng.randf() < 0.3: stock.append({"k": "diva", "id": Goods.roll_diva(st.rng, st.act), "cost": st.price(110.0 * (1.0 + d * 0.2)), "sold": false})
 func reroll_cost() -> int: return w.me.st.price((10.0 + 10.0 * rerolls) * (1.0 + int(w.desc.depth) * 0.18))

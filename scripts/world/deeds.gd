@@ -63,8 +63,8 @@ func _pack(p: Vector2, r: float, b: float, tag: String, lead: String, d: int, ac
 const NOOKS := ["brand", "mount", "riddle", "timed", "spring"]
 const NOOK_N := 4
 ## Места, где за плату усиливают героя и снаряжение. На одной земле такое стоит самое большее одно, и то не всегда.
-const BOONS := ["shop", "stall", "anvil", "lore", "mena", "luck", "well", "altar", "spirit", "torg"]
-const REST_BOONS := ["shop", "anvil", "lore", "mena", "luck", "spirit"]
+const BOONS := ["shop", "stall", "anvil", "lore", "mena", "mena", "luck", "well", "altar", "spirit", "torg"]
+const REST_BOONS := ["shop", "anvil", "lore", "luck", "spirit"] # котёл мены на перекрёстке стоит всегда
 const BOON_P := 0.55
 const REST_P := 0.8            ## на перекрёстке между местностями везёт чаще
 var boon := ""

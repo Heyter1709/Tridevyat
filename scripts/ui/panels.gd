@@ -80,8 +80,8 @@ static func pause(ui: Ui) -> void:
 	v.add_child(Deco.btn("Выйти в меню", func() -> void: ui.close(); Game.to_menu(), 360)); ui.open(f[0], "pause")
 static func help(ui: Ui) -> void:
 	var f := _frame("Как играть", 860); var v: VBoxContainer = f[1]; var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 34); g.add_theme_constant_override("v_separation", 6); v.add_child(g); var K := func(a: String) -> String: return Controls.label(a)
-	for q: Array in [["Ходить", "W A S D" if not Controls.pad else "Левый стик"], ["Стрелять / прицел", "%s / %s" % [K.call("fire"), K.call("aim")]], ["Рывок (спасает от удара)", K.call("dash")], ["Прыжок", K.call("jump")], ["Заговоры", "%s и %s" % [K.call("spell1"), K.call("spell2")]], ["Умение героя", K.call("ability")], ["Действие, поднять друга", K.call("use")], ["Летучая ступа", K.call("mount")], ["Зелье", K.call("potion")], ["Выбрать дар", K.call("gift")], ["Сводка похода", K.call("info")], ["Карта земли (колесо: ближе)", K.call("map")], ["Метка для артели", K.call("ping")], ["Говорить голосом (держать)", K.call("voice")], ["Колесо эмоций (держать)", K.call("emote")]]: g.add_child(Deco.label(q[0], 20)); g.add_child(Deco.label(q[1], 20, Deco.GOLD, Deco.bold()))
-	v.add_child(Deco.wrap("Поход идёт через пять царств: восемь вылазок, пять вожаков и тихие перекрёстки. Нечисть стоит у своих мест и выходит, когда вы берётесь за дело. Зажгите сторожевой огонь, сделайте дело и удержите Врата. Лихо растёт с каждой минутой. Гроши падают с нечисти, обереги лежат в сундуках и достаются за дела. Сундук открывает один, а своя вещь падает каждому. Пока кто-то выбирает, игра стоит у всех. Угли остаются навсегда: на них куются оружие и заговоры на Заставе, а опыт растит древо героя.", 20, Deco.CREAM, 860)); v.add_child(Deco.wrap("Стихии складываются: гниль и огонь дают вспышку, мороз и гроза раскалывают, огонь и мороз ошпаривают паром, гроза и гниль разносят заразу.", 20, Deco.DIM, 860)); v.add_child(_center(Deco.btn("Понятно", ui.close, 200))); ui.open(f[0], "help")
+	for q: Array in [["Ходить", "W A S D" if not Controls.pad else "Левый стик"], ["Стрелять / прицел", "%s / %s" % [K.call("fire"), K.call("aim")]], ["Рывок (спасает от удара)", K.call("dash")], ["Прыжок", K.call("jump")], ["Заговоры", "%s и %s" % [K.call("spell1"), K.call("spell2")]], ["Умение героя", K.call("ability")], ["Действие, поднять друга", K.call("use")], ["Летучая ступа", K.call("mount")], ["Зелье", K.call("potion")], ["Диковина", K.call("diva")], ["Выбрать дар", K.call("gift")], ["Сводка похода", K.call("info")], ["Карта земли (колесо: ближе)", K.call("map")], ["Метка для артели", K.call("ping")], ["Говорить голосом (держать)", K.call("voice")], ["Колесо эмоций (держать)", K.call("emote")]]: g.add_child(Deco.label(q[0], 20)); g.add_child(Deco.label(q[1], 20, Deco.GOLD, Deco.bold()))
+	v.add_child(Deco.wrap("Поход идёт через пять царств: восемь вылазок, пять вожаков и тихие перекрёстки. Нечисть стоит у своих мест и выходит, когда вы берётесь за дело. Зажгите сторожевой огонь, сделайте дело и удержите Врата. Лихо растёт с каждой минутой. Гроши падают с нечисти, обереги лежат в сундуках и достаются за дела. Сундук открывает один, а своя вещь падает каждому. Пока кто-то выбирает, игра стоит у всех. Угли остаются навсегда: на них куются оружие и заговоры на Заставе, а опыт растит древо героя.", 20, Deco.CREAM, 860)); v.add_child(Deco.wrap("Обереги складываются в наборы на 3, 7 и 12 вещей и в именные пары: счёт виден в сводке похода. Котёл мены на перекрёстке берёт вашу вещь и даёт одну из трёх на выбор, а из трёх вещей варит одну получше.", 20, Deco.CREAM, 860)); v.add_child(Deco.wrap("Стихии складываются: гниль и огонь дают вспышку, мороз и гроза раскалывают, огонь и мороз ошпаривают паром, гроза и гниль разносят заразу.", 20, Deco.DIM, 860)); v.add_child(_center(Deco.btn("Понятно", ui.close, 200))); ui.open(f[0], "help")
 
 # ---------- Выборы в походе ----------
 static func _row(cs: Array) -> HBoxContainer:
@@ -102,10 +102,12 @@ static func gift(ui: Ui) -> void:
 	v.add_child(_row(cs)); var h := Deco.hbox(12); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h)
 	if st.rerolls > 0: h.add_child(Deco.btn("Другие дары (%d)" % st.rerolls, func() -> void: st.rerolls -= 1; st.cur_offer = st.offer(); gift(ui), 240))
 	h.add_child(Deco.btn("Позже", ui.close, 140)); ui.open(f[0], "gift", 0.5)
+## Текст вещи и строкой ниже: с чем она складывается.
+static func itx(id: String) -> String: var n := Goods.note(id, Game.me); return Data.item_text(id, 1) + ("\n" + n if n != "" else "")
 static func items(ui: Ui, n: int, floor_r: int, title: String) -> void:
 	var st := Game.me; var f := _frame(title); var v: VBoxContainer = f[1]; var cs := []; var ids := []
 	while ids.size() < n: var id := Data.roll_item(st.luck() + 1.0, st.rng, floor_r); if id not in ids: ids.append(id)
-	for id: String in ids: var it: Dictionary = Data.ITEMS[id]; cs.append(card("it_" + id, it.name, Data.RARITY[int(it.r)] + (" · уже есть %d" % st.items[id] if st.items.has(id) else ""), Data.item_text(id, 1), Data.RARITY_COL[int(it.r)], func() -> void: ui.close(); st.add_item(id); ui.item_card(id); Sfx.play("item%d" % int(it.r)); if Game.world and Game.world.me: Game.world.me.refresh_orbs()))
+	for id: String in ids: var it: Dictionary = Data.ITEMS[id]; cs.append(card("it_" + id, it.name, Data.RARITY[int(it.r)] + (" · уже есть %d" % st.items[id] if st.items.has(id) else ""), itx(id), Data.RARITY_COL[int(it.r)], func() -> void: ui.close(); st.add_item(id); ui.item_card(id); Sfx.play("item%d" % mini(int(it.r), 3)); if Game.world and Game.world.me: Game.world.me.refresh_orbs()))
 	v.add_child(_row(cs)); ui.open(f[0], "choice", 0.5)
 static func wtext(w: Dictionary, st: RunState = null) -> String:
 	if w.id == "palka": return "Урон: да. Выстрелов: 1. Бьёт: вон туда."
@@ -144,6 +146,9 @@ static func _buy(ui: Ui, t: Thing, q: Dictionary) -> void:
 	var pay := func() -> void: st.gold -= int(q.cost); q.sold = true; Sfx.play("buy")
 	match String(q.k):
 		"item": pay.call(); t.give(q.id); shop(ui, t)
+		"diva":
+			pay.call(); var me := Game.world.me; if st.act != "": Game.world.drop("diva", me.global_position + Vector3(0, 1, 0), {"id": st.act}, me.look() * 3.0 + Vector3(0, 3, 0))
+			st.act = q.id; st.act_cd = 0.0; shop(ui, t)
 		"weapon": weapon(ui, q.wp, func() -> void: pay.call(); shop(ui, t))
 		"spell": spell(ui, q.id, func() -> void: pay.call(); shop(ui, t))
 		"potion": pay.call(); st.potions += 1; shop(ui, t)
@@ -153,7 +158,8 @@ static func shop(ui: Ui, t: Thing) -> void:
 	for i in t.stock.size():
 		var q: Dictionary = t.stock[i]; var ico := ""; var nm := ""; var sub := ""; var tx := ""; var col := Deco.CREAM
 		match String(q.k):
-			"item": var it: Dictionary = Data.ITEMS[q.id]; ico = "it_" + String(q.id); nm = it.name; sub = Data.RARITY[int(it.r)]; tx = Data.item_text(q.id, 1); col = Data.RARITY_COL[int(it.r)]
+			"item": var it: Dictionary = Data.ITEMS[q.id]; ico = "it_" + String(q.id); nm = it.name; sub = Data.RARITY[int(it.r)]; tx = itx(q.id); col = Data.RARITY_COL[int(it.r)]
+			"diva": ico = "it_" + String(q.id); nm = Goods.DIVA[q.id].name; sub = "Диковина · " + Controls.label("diva"); tx = Goods.DIVA[q.id].text; col = Goods.DIVA_COL
 			"weapon": ico = Data.WEAPONS[q.wp.id].model; nm = Data.weapon_title(q.wp); sub = Data.RARITY[int(q.wp.r)]; tx = wtext(q.wp); col = Data.RARITY_COL[int(q.wp.r)]
 			"spell": ico = "sp_" + String(q.id); nm = Data.SPELLS[q.id].name; sub = "Заговор"; tx = Data.SPELLS[q.id].text; col = Data.SPELLS[q.id].color
 			"potion": ico = "it_honey"; nm = "Зелье"; tx = "Лечит 35% здоровья. С собой не больше четырёх."
@@ -216,14 +222,20 @@ static func vote(ui: Ui, opts: Array) -> void:
 	v.add_child(_row(cs)); v.add_child(Deco.label("Выберите тропу. Идём, когда решат все." if Net.count() > 1 else ("Дальше ночь темнее" if arena else "Выберите тропу"), 20, Deco.DIM, null, 1)); ui.open(f[0], "vote"); ui._vote_lab = labs
 
 static func info(ui: Ui) -> void:
-	var st := Game.me; var f := _frame("Сводка похода" if Game.state == "stage" else "Ваш чур", 1080); var v: VBoxContainer = f[1]; var h := Deco.hbox(30); v.add_child(h); var L := Deco.vbox(4); L.custom_minimum_size.x = 330; h.add_child(L); var c: Dictionary = st.c; L.add_child(Deco.label("%s · %s" % [c.name, c.role], 26, Deco.GOLD, Deco.bold())); L.add_child(Deco.wrap(c.text, 18, Deco.DIM, 330)); L.add_child(Deco.gap(4))
+	var st := Game.me; var f := _frame("Сводка похода" if Game.state == "stage" else "Ваш чур", 1080); var v: VBoxContainer = f[1]; var h := Deco.hbox(30); var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(h); sc.custom_minimum_size = Vector2(1090, 560); v.add_child(sc); var L := Deco.vbox(4); L.custom_minimum_size.x = 330; h.add_child(L); var c: Dictionary = st.c; L.add_child(Deco.label("%s · %s" % [c.name, c.role], 26, Deco.GOLD, Deco.bold())); L.add_child(Deco.wrap(c.text, 18, Deco.DIM, 330)); L.add_child(Deco.gap(4))
 	for q: Array in [["Здоровье", "%d / %d" % [ceili(st.hp), roundi(st.max_hp())]], ["Броня", "%d" % (Game.world.me.armor() if Game.world and Game.world.me else st.s("armor"))], ["Бег", "%.1f м/с" % st.speed()], ["Урон", "+%d%%" % roundi(st.s("dmg") * 100)], ["Точный удар", "%d%% × %.2f" % [roundi(st.crit() * 100), st.crit_mult()]], ["Сила заговоров", "+%d%%" % roundi(st.s("spell") * 100)], ["Скорость заговоров", "+%d%%" % roundi(st.s("cdr") * 100)], ["Удача", "%.1f" % st.luck()], ["Убито", str(st.kills)], ["Нанесено урона", str(roundi(st.damage))]]: var r := Deco.hbox(8); var a := Deco.label(q[0], 19, Deco.CREAM); a.size_flags_horizontal = Control.SIZE_EXPAND_FILL; r.add_child(a); r.add_child(Deco.label(q[1], 19, Deco.GOLD, Deco.bold())); L.add_child(r)
 	var M := Deco.vbox(8); h.add_child(M); var wr := Deco.hbox(12); M.add_child(wr)
 	for w: Dictionary in st.weapons: var x := Deco.hbox(8); x.add_child(Deco.pic(Data.WEAPONS[w.id].model, 72)); var y := Deco.vbox(0); y.add_child(Deco.label(Data.weapon_title(w), 20, Data.RARITY_COL[int(w.r)], Deco.bold())); y.add_child(Deco.wrap(wtext(w), 16, Deco.DIM, 250)); x.add_child(y); wr.add_child(x)
 	M.add_child(Deco.label("Обереги", 22, Deco.CREAM, Deco.bold())); var g := HFlowContainer.new(); g.custom_minimum_size = Vector2(700, 150); g.add_theme_constant_override("h_separation", 6); g.add_theme_constant_override("v_separation", 6)
-	for id: String in st.items: g.add_child(_chip("it_" + id, int(st.items[id]), Data.RARITY_COL[int(Data.ITEMS[id].r)], "%s\n%s" % [Data.ITEMS[id].name, Data.item_text(id, st.items[id])]))
+	for id: String in st.items: g.add_child(_chip("it_" + id, int(st.items[id]), Data.RARITY_COL[int(Data.ITEMS[id].r)], Goods.tip(id, st.items[id], st)))
 	if st.items.is_empty(): g.add_child(Deco.label("Пока пусто. Ищите сундуки и лавку Баюна.", 19, Deco.DIM))
-	M.add_child(g); M.add_child(Deco.label("Дары", 22, Deco.CREAM, Deco.bold())); var g2 := HFlowContainer.new(); g2.custom_minimum_size = Vector2(700, 80); g2.add_theme_constant_override("h_separation", 6)
+	M.add_child(g); var sf := HFlowContainer.new(); sf.custom_minimum_size = Vector2(700, 0); sf.add_theme_constant_override("h_separation", 8); sf.add_theme_constant_override("v_separation", 6)
+	var fs := st.fam.keys(); fs.sort_custom(func(a: String, b: String) -> bool: return int(st.fam[a]) > int(st.fam[b]))
+	for q: String in fs: var k := int(st.fam[q]); var nx := 0; var up: Array = Goods.STEP.filter(func(x: int) -> bool: return x > k); nx = up[0] if up.size() > 0 else 0; var z := st.lv(q); sf.add_child(_tag("%s%s %d%s" % ["★".repeat(z) + (" " if z > 0 else ""), Goods.FAM[q].name, k, "/%d" % nx if nx > 0 else ""], Goods.FAM[q].col if z > 0 else Deco.DIM, Goods.fam_tip(q, k)))
+	for q: String in st.syn: sf.add_child(_tag("«%s»" % Goods.SYN[q].name, Color("ffd98a"), "%s + %s\n%s" % [Data.ITEMS[Goods.SYN[q].a].name, Data.ITEMS[Goods.SYN[q].b].name, Goods.SYN[q].text]))
+	if fs.size() > 0: M.add_child(Deco.label("Наборы и пары", 22, Deco.CREAM, Deco.bold())); M.add_child(sf)
+	if st.act != "": var dv := Deco.hbox(10); dv.add_child(_chip("it_" + st.act, 1, Goods.DIVA_COL, Goods.DIVA[st.act].name)); dv.add_child(Deco.wrap("%s (%s). %s" % [Goods.DIVA[st.act].name, Controls.label("diva"), Goods.DIVA[st.act].text], 17, Deco.CREAM, 620)); M.add_child(dv)
+	M.add_child(Deco.label("Дары", 22, Deco.CREAM, Deco.bold())); var g2 := HFlowContainer.new(); g2.custom_minimum_size = Vector2(700, 80); g2.add_theme_constant_override("h_separation", 6)
 	for id: String in st.boons: var b: Dictionary = Data.BOONS[id]; g2.add_child(_chip(b.icon if b.icon != "" else "sp_" + String(st.spells[mini(int(b.get("spell", 0)), st.spells.size() - 1)].id), int(st.boons[id]), Deco.GOLD, "%s\n%s" % [b.name, Data.boon_text(id, st.spells)]))
 	if st.boons.is_empty(): g2.add_child(Deco.label("Дары даёт опыт: выбирайте один из трёх на каждой ступени.", 19, Deco.DIM))
 	M.add_child(g2)
@@ -234,6 +246,39 @@ static func info(ui: Ui) -> void:
 			var on := not Talk.is_muted(id); pr.add_child(Deco.btn("%s: %s" % [Net.players[id].name, "слышно" if on else "заглушён"], func() -> void: Talk.mute(id, on); info(ui), 0, 18))
 		M.add_child(pr)
 	v.add_child(_center(Deco.btn("Закрыть", ui.close, 180))); ui.open(f[0], "info")
+	for i in 2: await ui.get_tree().process_frame
+	if is_instance_valid(sc) and is_instance_valid(h): sc.custom_minimum_size.y = clampf(h.get_combined_minimum_size().y + 4.0, 420.0, 760.0)
+static func _tag(s: String, col: Color, tip: String) -> Control:
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Deco.box("slot", 14, Vector4(10, 3, 10, 4), col.lerp(Color.WHITE, 0.4))); p.tooltip_text = tip; p.add_child(Deco.label(s, 18, col, Deco.bold())); return p
+## Котёл мены. pick: что кладём; three: варим три одинаковых ступени в одну получше.
+static func mena(ui: Ui, t: Thing, three: bool = false, pick: Array = []) -> void:
+	var st := Game.me; var f := _frame("Котёл мены", 860); var v: VBoxContainer = f[1]; var need := 3 if three else 1
+	if pick.size() == need: _mena_out(ui, t, three, pick); return
+	v.add_child(Deco.wrap("Киньте три вещи одной редкости: котёл сварит из них одну ступенью выше, на выбор из трёх." if three else "Киньте свою вещь: взамен одна из трёх той же редкости, на ваш выбор. Проклятая вещь очистится до редкой.", 20, Deco.CREAM, 840, 1))
+	v.add_child(Deco.label("Осталось мен: %d" % (Thing.TRADES - t.trades) + ("   ·   в котле %d из 3" % pick.size() if three else ""), 21, Deco.GOLD, Deco.bold(), 1)); var rr := int(Data.ITEMS[pick[0]].r) if pick.size() > 0 else -1; var any := false; var sc := ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.follow_focus = true; var box := Deco.vbox(10); sc.add_child(box); v.add_child(sc); var rows := 0
+	for r in [0, 1, 2, 3, 4, 5, 6]:
+		var ids: Array = st.items.keys().filter(func(k: String) -> bool: return int(Data.ITEMS[k].r) == r and k != "phoenix"); if ids.is_empty(): continue
+		var sum := 0; for k: String in ids: sum += int(st.items[k])
+		var ok: bool = not three or (r < 5 and sum >= 3 and (rr < 0 or rr == r)); any = any or ok
+		var h := Deco.hbox(10); var lb := Deco.label(Data.RARITY[r], 19, Data.RARITY_COL[r], Deco.bold()); lb.custom_minimum_size.x = 130; h.add_child(lb); var fl := HFlowContainer.new(); fl.custom_minimum_size.x = 700; fl.add_theme_constant_override("h_separation", 6); fl.add_theme_constant_override("v_separation", 6); h.add_child(fl); box.add_child(h); rows += ceili(ids.size() / 9.0)
+		for id: String in ids:
+			var left := int(st.items[id]) - pick.count(id); var b := Button.new(); b.custom_minimum_size = Vector2(66, 66); b.tooltip_text = Goods.tip(id, st.items[id], st); b.disabled = not ok or left <= 0
+			for q: Array in [["normal", 1.0], ["hover", 1.5], ["pressed", 0.8], ["focus", 1.5], ["disabled", 0.45]]: b.add_theme_stylebox_override(q[0], Deco.box("slot", 14, Vector4(4, 4, 4, 4), Data.RARITY_COL[r].lerp(Color.WHITE, 0.3) * Color(q[1], q[1], q[1], 1.0)))
+			var pc := Deco.pic("it_" + id, 54); pc.set_anchors_preset(Control.PRESET_FULL_RECT); pc.offset_left = 6; pc.offset_top = 6; pc.offset_right = -6; pc.offset_bottom = -6; pc.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(pc)
+			if left > 1: var l := Deco.label("×%d" % left, 17, Color.WHITE, Deco.heavy(), 2); l.set_anchors_preset(Control.PRESET_FULL_RECT); l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; l.offset_right = -6; l.add_theme_constant_override("outline_size", 5); l.add_theme_color_override("font_outline_color", Color.BLACK); l.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(l)
+			if b.disabled: b.modulate = Color(1, 1, 1, 0.4)
+			b.pressed.connect(func() -> void: Sfx.play("ui_click", -6.0); mena(ui, t, three, pick + [id])); fl.add_child(b)
+	sc.custom_minimum_size = Vector2(860, minf(rows * 76.0, 560.0))
+	if not any: v.add_child(Deco.label("Трёх вещей одной редкости пока нет" if three else "Менять нечего", 20, Deco.DIM, null, 1))
+	var hb := Deco.hbox(12); hb.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(hb); hb.add_child(Deco.btn("Менять одну на одну" if three else "Сварить три в одну", func() -> void: mena(ui, t, not three), 300))
+	if pick.size() > 0: hb.add_child(Deco.btn("Вынуть", func() -> void: mena(ui, t, three), 140))
+	hb.add_child(Deco.btn("Уйти", ui.close, 160)); ui.open(f[0], "mena")
+static func _mena_out(ui: Ui, t: Thing, three: bool, pick: Array) -> void:
+	var r := Thing.brew_to(int(Data.ITEMS[pick[0]].r), three); var os := t.offers(r, pick); var names := pick.map(func(q: String) -> String: return "«%s»" % Data.ITEMS[q].name)
+	if os.is_empty(): Sfx.play("deny"); ui.toast("Котлу нечего предложить взамен"); mena(ui, t, three); return
+	var f := _frame("Котёл мены"); var v: VBoxContainer = f[1]; v.add_child(Deco.wrap("Отдаёте: %s. Выберите, что взять." % ", ".join(names), 21, Deco.CREAM, 840, 1)); var cs := []
+	for id: String in os: var it: Dictionary = Data.ITEMS[id]; cs.append(card("it_" + id, it.name, Data.RARITY[r] + (" · уже есть %d" % Game.me.items[id] if Game.me.items.has(id) else ""), itx(id), Data.RARITY_COL[r], func() -> void: ui.close(); t.brew(pick, id)))
+	v.add_child(_row(cs)); var h := Deco.hbox(12); h.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(h); h.add_child(Deco.btn("Передумать", func() -> void: mena(ui, t, three), 200)); ui.open(f[0], "mena")
 static func _chip(ico: String, n: int, col: Color, tip: String) -> Control:
 	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", Deco.box("slot", 14, Vector4(4, 4, 4, 4), col.lerp(Color.WHITE, 0.3))); p.tooltip_text = tip; p.add_child(Deco.pic(ico, 50)); if n > 1: var l := Deco.label("×%d" % n, 17, Color.WHITE, Deco.heavy(), 2); l.size_flags_vertical = Control.SIZE_SHRINK_END; l.add_theme_constant_override("outline_size", 5); l.add_theme_color_override("font_outline_color", Color.BLACK); p.add_child(l)
 	return p

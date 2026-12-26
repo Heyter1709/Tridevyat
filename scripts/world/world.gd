@@ -109,13 +109,14 @@ func give(p: Vector3, pr: Dictionary, to: Vector3 = Vector3.ZERO) -> void:
 const NEAR := 34.0
 func mine(p: Vector3, pr: Dictionary, what: String) -> void:
 	if me.dead: # павшему вещи идут сразу в суму
-		for id: String in pr.get("item", []): me.st.add_item(id); Game.ui.item_card(id)
+		for id: String in pr.get("item", []): if int(Data.ITEMS[id].r) < 6: me.st.add_item(id); Game.ui.item_card(id)
 		me.st.potions = mini(me.st.potions + int(pr.get("potion", 0)), RunState.POTIONS); Game.run.embers = int(Game.run.get("embers", 0)) + int(pr.get("ember", 0)); return
 	var mp := me.global_position; var far := mp.distance_to(p) > NEAR; var to := mp - p; to.y = 0.0
 	if far:
 		var f := Vector3(-sin(me.yaw), 0, -cos(me.yaw)); p = mp + Vector3(0, 1.3, 0); to = f * 3.2; Vfx.burst("magic", p, Color("ffd98a"), 1.2); if pr.has("item") or pr.has("weapon"): Game.ui.toast("%s: ваша доля у ног" % what)
 	var big := []; for q: String in pr.get("item", []): big.append(["item", {"id": q}])
 	for q: Dictionary in pr.get("weapon", []): big.append(["weapon", {"wp": q}])
+	for q: String in pr.get("diva", []): big.append(["diva", {"id": q}])
 	for i in range(big.size() - 1, -1, -1): if big[i][0] == "item" and big[i][1].id in me.st.full(): big.remove_at(i); pr.ember = int(pr.get("ember", 0)) + 3 # больше такого не унести: Древу угли
 	var base := atan2(-to.x, -to.z) if to.length() > 0.1 else randf() * TAU; var hv := clampf(to.length() * 0.62, 1.4, 3.0) if to.length() > 0.1 else 2.4
 	for i in big.size(): var a := base + (i - (big.size() - 1) * 0.5) * 0.75 + randf_range(-0.12, 0.12); drop(big[i][0], p, big[i][1], Vector3(-sin(a) * hv, 6.0, -cos(a) * hv))
@@ -133,12 +134,12 @@ func _prize(p: Vector3, tier: int) -> void:
 		2:
 			pr.item = [Data.roll_item(l + 0.4, r, 0, no)]; if r.randf() < 0.3: pr.potion = 1
 		3: pr = {"item": [Data.roll_item(l + 0.8, r, 1, no), Data.roll_item(l, r, 0, no)], "ember": 2}
-		_: pr = {"item": [Data.roll_item(l + 0.8, r, 1, no), Data.roll_item(l + 0.5, r, 1, no), Data.roll_item(l, r, 0, no)], "weapon": [Data.roll_weapon(l + 1.5, int(desc.depth) + 1, r, st.weapons.map(func(x: Dictionary) -> String: return x.id))], "ember": 4}
+		_: pr = {"item": [Data.roll_item(l + 0.8, r, 1, no), Data.roll_item(l + 0.5, r, 1, no), Data.roll_item(l, r, 0, no)], "weapon": [Data.roll_weapon(l + 1.5, int(desc.depth) + 1, r, st.weapons.map(func(x: Dictionary) -> String: return x.id))], "ember": 4}; if r.randf() < 0.3: pr.diva = [Goods.roll_diva(r, st.act)]
 	mine(p, pr, "Награда")
 ## Земля остаётся позади, а свои вещи, до которых руки не дошли, Чур приносит.
 func sweep() -> void:
 	var n := 0
-	for l in loots: if l.kind == "item" and l.lid == 0 and not l.used and l.id not in me.st.full(): l.used = true; me.st.add_item(l.id); n += 1
+	for l in loots: if l.kind == "item" and not l.cursed() and l.lid == 0 and not l.used and l.id not in me.st.full(): l.used = true; me.st.add_item(l.id); n += 1
 	if n > 0: Game.ui.toast("Чур подобрал забытое: %d" % n)
 
 func _add_hero(id: int) -> void:
@@ -576,7 +577,7 @@ func _place_things() -> void:
 		return
 	if desc.kind == "boss": return
 	if desc.kind == "rest":
-		for q: Array in [["npc_fox", "shop"], ["anvil", "anvil"], ["mena", "mena"], ["lore", "lore"], ["luck", "luck"], ["spring", "spring"], ["cage", "spirit"]]: if q[1] in ["spring", Deeds.boon_of(int(desc.seed), true)]: add.call(q[1], P[q[0]], "rest_" + String(q[1]))
+		for q: Array in [["npc_fox", "shop"], ["anvil", "anvil"], ["mena", "mena"], ["lore", "lore"], ["luck", "luck"], ["spring", "spring"], ["cage", "spirit"]]: if q[1] in ["spring", "mena", Deeds.boon_of(int(desc.seed), true)]: add.call(q[1], P[q[0]], "rest_" + String(q[1]))
 		return
 	for i in (P.chest as Array).size(): add.call("chest", P.chest[i], "chest%d" % i)
 	for i in (P.urn as Array).size(): add.call("urn", P.urn[i], "urn%d" % i)

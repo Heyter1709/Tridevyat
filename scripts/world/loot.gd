@@ -27,22 +27,24 @@ func col() -> Color:
 		"item": return Data.RARITY_COL[int(Data.ITEMS[id].r)]
 		"weapon": return Data.RARITY_COL[int(wp.r)]
 		"spell": return Data.SPELLS[id].color
+		"diva": return Goods.DIVA_COL
 		"potion": return Color("ff7a8a")
 		"heart": return Color("7dff9a")
 		"ember": return Color("ff8a3a")
 	return Color("ffd23f")
-func big() -> bool: return kind in ["item", "weapon", "spell"]
-func rar() -> int: return int(Data.ITEMS[id].r) if kind == "item" else (int(wp.r) if kind == "weapon" else 2)
+func big() -> bool: return kind in ["item", "weapon", "spell", "diva"]
+func rar() -> int: return int(Data.ITEMS[id].r) if kind == "item" else (int(wp.r) if kind == "weapon" else (3 if kind == "diva" else 2))
+func cursed() -> bool: return kind == "item" and rar() == 6
 
 func build() -> void:
-	var m := {"coin": "p_coin", "heart": "p_heartfruit", "potion": "it_livingwater", "ember": "p_ember", "item": "it_" + id, "spell": "it_book"}.get(kind, "") as String
+	var m := {"coin": "p_coin", "heart": "p_heartfruit", "potion": "it_livingwater", "ember": "p_ember", "item": "it_" + id, "diva": "it_" + id, "spell": "it_book"}.get(kind, "") as String
 	if kind == "weapon": m = Data.WEAPONS[wp.id].model
 	if not Models.has(m): m = "p_coin"
-	mesh = Models.inst(m); add_child(mesh); var bx := _box(mesh); var sz := maxf(bx.size.x, maxf(bx.size.y, bx.size.z)); var want := {"coin": 0.3, "heart": 0.42, "potion": 0.5, "ember": 0.34, "item": 0.62, "spell": 0.62, "weapon": 1.15}[kind] as float; _s = want / maxf(sz, 0.05); mesh.scale = Vector3.ONE * _s; mesh.position = -bx.get_center() * _s + Vector3(0, want * 0.5, 0); delay = 0.55 if big() else 0.4
+	mesh = Models.inst(m); add_child(mesh); var bx := _box(mesh); var sz := maxf(bx.size.x, maxf(bx.size.y, bx.size.z)); var want := {"coin": 0.3, "heart": 0.42, "potion": 0.5, "ember": 0.34, "item": 0.62, "diva": 0.72, "spell": 0.62, "weapon": 1.15}[kind] as float; _s = want / maxf(sz, 0.05); mesh.scale = Vector3.ONE * _s; mesh.position = -bx.get_center() * _s + Vector3(0, want * 0.5, 0); delay = 0.55 if big() else 0.4
 	_spin = Vector3(randf_range(-9, 9), randf_range(-9, 9), 0)
 	if big():
-		var c := col(); _beam = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.02; cy.bottom_radius = 0.17 + 0.05 * mini(rar(), 4); cy.height = 2.2 + 1.4 * rar(); cy.radial_segments = 10; cy.rings = 1; cy.cap_top = false; cy.cap_bottom = false; _beam.mesh = cy; _beam.position.y = cy.height * 0.5; _beam.material_override = _beam_mat(c); _beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _beam.visible = false; add_child(_beam)
-		if rar() >= 1: var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 1.0 + 0.5 * rar(); l.omni_range = 3.5 + rar(); l.position.y = 0.9; l.distance_fade_enabled = true; l.distance_fade_begin = 30.0; add_child(l)
+		var c := col(); var rr := rar() if not cursed() else 3; _beam = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 0.02; cy.bottom_radius = 0.17 + 0.05 * mini(rr, 4); cy.height = 2.2 + 1.4 * rr; cy.radial_segments = 10; cy.rings = 1; cy.cap_top = false; cy.cap_bottom = false; _beam.mesh = cy; _beam.position.y = cy.height * 0.5; _beam.material_override = _beam_mat(c); _beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _beam.visible = false; add_child(_beam)
+		if rar() >= 1: var l := OmniLight3D.new(); l.light_color = c; l.light_energy = 1.0 + 0.5 * rr; l.omni_range = 3.5 + rr; l.position.y = 0.9; l.distance_fade_enabled = true; l.distance_fade_begin = 30.0; add_child(l)
 static func _beam_mat(c: Color) -> StandardMaterial3D:
 	var k := c.to_html()
 	if not _bm.has(k): var m := StandardMaterial3D.new(); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = 1.6; m.distance_fade_max_distance = 6.0; m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.albedo_color = Color(c.r * 0.9, c.g * 0.9, c.b * 0.9, 0.55); var g := Gradient.new(); g.set_color(0, Color(1, 1, 1, 0)); g.set_color(1, Color(1, 1, 1, 1)); var t := GradientTexture2D.new(); t.gradient = g; t.fill_from = Vector2(0, 0); t.fill_to = Vector2(0, 1); t.width = 4; t.height = 64; m.albedo_texture = t; m.disable_fog = true; m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED; _bm[k] = m
@@ -78,7 +80,7 @@ func step(dt: float) -> void:
 			var v := Vector2(p.x, p.z).move_toward(_roll, dt * 7.0); global_position = Vector3(v.x, maxf(w.level.height(v.x, v.y), w.level.water_y) + 0.02, v.y); if v.is_equal_approx(_roll): _roll = Vector2.INF
 		if big(): mesh.rotation = Vector3(0.0 if kind != "weapon" else 0.12, mesh.rotation.y + dt * 1.5, 0); mesh.position.y = lerpf(mesh.position.y, 0.95 + sin(age * 2.2) * 0.1, 0.12)
 		elif kind != "coin": mesh.rotation = Vector3(0, mesh.rotation.y + dt * 2.0, 0); mesh.position.y = lerpf(mesh.position.y, 0.4 + sin(age * 2.6) * 0.07, 0.15)
-	if kind == "item" and lid == 0 and rest and age > delay and me.ok() and me.global_position.distance_to(p) < 2.1 and id not in me.st.full(): take(); if used: return # своя вещь сама прыгает в суму
+	if kind == "item" and not cursed() and lid == 0 and rest and age > delay and me.ok() and me.global_position.distance_to(p) < 2.1 and id not in me.st.full(): take(); if used: return # своя вещь сама прыгает в суму
 	if age > delay and me.ok() and not big():
 		var d := me.global_position.distance_to(global_position); var need := kind == "coin" or kind == "ember" or (kind == "heart" and me.st.hp < me.st.max_hp() * 0.92) or (kind == "potion" and me.st.potions < RunState.POTIONS)
 		if need and d < (5.0 if kind != "heart" else 3.4) or auto_home and age > 0.55: _home = true; age = 0.0
@@ -88,20 +90,29 @@ func _land() -> void:
 	var v := Vector2(global_position.x, global_position.z)
 	if big() and w.desc.kind == "stage" and not w.level.walkable(v): var c := w.level._near(w.level.cell(v), 24); if c.x >= 0: _roll = w.level.grid.get_point_position(c)
 	mesh.rotation = Vector3(0, randf() * TAU, 0) if kind != "coin" else Vector3(PI * 0.5 * float(randi() % 2) + randf_range(-0.2, 0.2), randf() * TAU, 0)
-	if _beam: _beam.visible = true; Vfx.ring(global_position, 1.3 + 0.4 * rar(), col(), 0.45); Sfx.at("item%d" % clampi(rar(), 0, 3), global_position, -10.0, 1.3)
+	if _beam: _beam.visible = true; Vfx.ring(global_position, 1.3 + 0.4 * mini(rar(), 4), col(), 0.45); Sfx.at("item%d" % clampi(rar(), 0, 3), global_position, -10.0, 1.3)
 
 func usable() -> bool: return big() and not used and age > delay
 func hold_time() -> float: return 0.0
 func prompt() -> String:
 	match kind:
 		"item": return Data.ITEMS[id].name
+		"diva": return Goods.DIVA[id].name
 		"weapon": return Data.weapon_title(wp)
 		"spell": return Data.SPELLS[id].name
 	return ""
 ## Подробности для карточки у прицела: [строка, цвет]
 func lines() -> Array:
 	match kind:
-		"item": return [[Data.RARITY[rar()] + (" · есть %d из %d" % [int(w.me.st.items.get(id, 0)), Data.item_max(id)] if int(w.me.st.items.get(id, 0)) > 0 or Data.item_max(id) < 4 else ""), col()], [Data.item_text(id, 1), Color("f4e8cf")]]
+		"diva":
+			var o: Array = [["Диковина · отдыхает %d с" % int(Goods.DIVA[id].cd), col()], [Goods.DIVA[id].text, Color("f4e8cf")], ["в ход: %s" % Controls.label("diva"), Color("8fe08a")]]
+			if w.me.st.act != "": o.append(["вместо «%s»" % Goods.DIVA[w.me.st.act].name, Color("ffb08a")])
+			return o
+		"item":
+			var o: Array = [[Data.RARITY[rar()] + (" · есть %d из %d" % [int(w.me.st.items.get(id, 0)), Data.item_max(id)] if int(w.me.st.items.get(id, 0)) > 0 or Data.item_max(id) < 4 else ""), col()], [Data.item_text(id, 1), Color("f4e8cf")]]; var nt := Goods.note(id, w.me.st)
+			if nt != "": o.append([nt, Color("ffd98a")])
+			if cursed(): o.append(["сила за плату: сама в суму не прыгнет", Color("ff8ab0")])
+			return o
 		"weapon":
 			if wp.id == "palka": return [[Data.RARITY[rar()] + " · урон в секунду: да", col()], ["Палка. Вроде бы.", Color("f4e8cf")]]
 			var o: Array = [[Data.RARITY[rar()] + " · урон в секунду %d" % roundi(Data.dps(wp)), col()]]; var cur: Dictionary = w.me.st.weapons[w.me.st.cur]; var d := Data.dps(wp) - Data.dps(cur); var aff: Array = (wp.aff as Array).map(func(a: String) -> String: return Data.describe(Data.AFFIXES[a].mods)); if aff.size() > 0: o.append([", ".join(aff), Color("f4e8cf")])
@@ -132,7 +143,10 @@ func got() -> void:
 		"potion": st.potions += 1; ui.toast("Зелье: %d" % st.potions); Sfx.play("potion", -4.0)
 		"item":
 			Voice.item(id, rar(), me)
-			st.add_item(id); me.refresh_orbs(); ui.item_card(id); Sfx.play("item%d" % rar()); Vfx.burst("magic", p, col(), 0.8)
+			st.add_item(id); me.refresh_orbs(); ui.item_card(id); Sfx.play("item%d" % mini(rar(), 3)); Vfx.burst("magic", p, col(), 0.8)
+		"diva":
+			if st.act != "": w.drop("diva", p, {"id": st.act}, me.look() * 2.5 + Vector3(0, 3.0, 0))
+			st.act = id; st.act_cd = 0.0; ui.toast("%s: %s" % [Goods.DIVA[id].name, Controls.label("diva")]); Sfx.play("item3"); Vfx.burst("magic", p, col(), 1.0)
 		"weapon":
 			var old := {}
 			if st.weapons.size() > 1: old = st.weapons[st.cur]; st.set_weapon(st.cur, wp)

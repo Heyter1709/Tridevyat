@@ -117,6 +117,7 @@ func rouse(all: bool) -> void:
 		Net.ev("h_wake", [ids]); return
 	if not asleep: return
 	if lizard() and not w.liz and w.me.global_position.distance_to(global_position) < 40.0: w.liz = true; w.me.talk("liz", 1.0 / Net.count())
+	elif lizard(): Voice.liz(self, "see", 0.6)
 	asleep = false; _wake_u = 0.0; cd = randf_range(0.7, 1.6); state = "move"; st_t = 0.0
 	if w.me.global_position.distance_to(global_position) < 40.0: Vfx.flare("p_star", head_pos() + Vector3(0, 0.5, 0), Color("ff5a3a"), 0.7, 0.35); if randf() < 0.5: Sfx.at("a_" + type if Sfx.stream("a_" + type) else "growl", center(), -1.0, randf_range(0.9, 1.5))
 ## Исчезнуть без награды.
@@ -149,6 +150,7 @@ func fwd() -> Vector3: return Vector3(-sin(yaw), 0, -cos(yaw))
 var fl_t := 0.0
 func flash() -> void:
 	last_hit = w.time; rig.flinch(0.35 if not this_boss() else 0.0)
+	if hp > 0.0 and lizard() and randf() < 0.02: Voice.liz(self, "hurt", 1.0)
 	if w.time - fl_t > (0.35 if this_boss() else 0.13): fl = 1.0; fl_t = w.time  # частые попадания не держат тело белым
 func this_boss() -> bool: return self is Boss
 
@@ -165,7 +167,7 @@ func step(dt: float) -> void:
 func _sleep(dt: float) -> void:
 	_wk -= dt; _lt += dt
 	if _wk > 0.0 and _lt < 0.05: return
-	var d := w.me.global_position.distance_to(global_position)
+	var d := w.me.global_position.distance_to(global_position); if d < 24.0 and d > 7.0 and lizard() and randf() < _lt * 0.035: Voice.liz(self, "idle", 1.0) # пока не заметили, ворчат о своём
 	if d < 55.0 and rig.style != "none": rotation.y = yaw; global_position.y = w.level.height(global_position.x, global_position.z) + (2.3 if def.ai in ["flyer", "drake"] else 0.0); rig.tick(_lt, 0.0, 1.0, false, ("sleep" if id % 3 == 0 else "watch") if rig.style == "biped" else ""); _pose()
 	_lt = 0.0
 	if not Net.is_host() or _wk > 0.0: return
@@ -272,7 +274,7 @@ var _thud := false
 
 func die(dir: Vector3) -> void:
 	dead = true; strike = Callable(); knock = dir * 0.9; vy = 2.0 + dir.length() * 0.25; rig.inst("flash", Color(1, 1, 1, 0)); rig.inst("glow_mul", 0.6); var c := center(); _sink = 0.0
-	_dclip = {"biped": "die_b" if dir.dot(fwd()) < 0.0 or dir.length() < 0.1 and randf() < 0.5 else "die_f", "float": "die_s", "brute": "die_t", "hop": "die_p", "imp": "die_w"}.get(rig.style, "die_b")
+	_dclip = {"biped": "die_b" if dir.dot(fwd()) < 0.0 or dir.length() < 0.1 and randf() < 0.5 else "die_f", "float": "die_s", "brute": "die_t", "hop": "die_p", "imp": "die_w"}.get(rig.style, "die_b"); if lizard(): Voice.liz(self, "die", 0.4)
 	Vfx.burst("blood", c, def.blood, 1.6 * big); Vfx.burst("smoke", c, (def.blood as Color).darkened(0.65), 0.9 * big); Vfx.burst("soul", c, (def.blood as Color).lightened(0.4)); Sfx.at("die_" + type if Sfx.stream("die_" + type) else "die", c, -2.0, 1.0 / maxf(big, 0.5))
 	if type in ["heart", "egg", "star"]: Vfx.explosion(c, 5.0, def.blood); Sfx.at("boom", c)
 	if type == "target": Vfx.burst("chip", c, Color("e8c070"), 2.0); Sfx.play("target", -2.0, randf_range(0.95, 1.1)); dis = 0.5
@@ -325,7 +327,8 @@ func _apply(st: Dictionary, from: int, d: float) -> float:
 		if rot_: var q := float(st.fire) * 0.8 + float(rot_.dps) * 2.5; rot_ = {}; Net.ev("h_react", [id, "flare", center()]); _boom.call_deferred(center(), 3.6, q, from)
 		elif chill > 0.0 or frozen > 0.0:
 			chill = 0.0; chill_n = 0; frozen = 0.0; add += float(st.fire) * 0.8; Net.ev("h_react", [id, "steam", center()]); if not bs: _stun(1.2)
-		else: burn = {"t": 3.0, "dps": maxf(float(st.fire) * 0.33, float(burn.get("dps", 0.0))), "by": from}
+		else:
+			var bd := float(st.fire) * 0.33; var was := float(burn.get("dps", 0.0)); burn = {"t": 4.0 if st.has("long") else 3.0, "dps": clampf(was + bd * 0.6, bd, maxf(bd * 3.0, was)) if st.has("long") else maxf(bd, was), "by": from}
 	if st.has("frost"):
 		if shock > 0.0: shock = 0.0; add += float(st.frost) * 0.9 + _crack(bs); Net.ev("h_react", [id, "shatter", center()])
 		else:
@@ -338,7 +341,7 @@ func _apply(st: Dictionary, from: int, d: float) -> float:
 			Net.ev("h_react", [id, "plague", center()]); var rd := rot_.duplicate(); rot_ = {}
 			for e in w.in_radius(center(), 7.0): if e != self and not e.friend(): e.rot_ = {"t": 5.0, "dps": maxf(float(e.rot_.get("dps", 0.0)), float(rd.dps) * 0.8), "by": from, "n": int(rd.get("n", 1))}; e.shock = 4.0 # не складывать: в толпе зараза росла бы без предела
 		else: shock = 4.0
-	if st.has("rot"): var n := mini(int(rot_.get("n", 0)) + 1, 6); rot_ = {"t": 5.0, "dps": minf(float(rot_.get("dps", 0.0)) + float(st.rot) * 0.16, float(st.rot) * 0.16 * 6.0 + float(rot_.get("dps", 0.0)) * 0.5), "by": from, "n": n}
+	if st.has("rot"): var cap := 9 if st.has("deep") else 6; var rk := 0.2 if st.has("deep") else 0.16; var n := mini(int(rot_.get("n", 0)) + 1, cap); rot_ = {"t": 5.0, "dps": minf(float(rot_.get("dps", 0.0)) + float(st.rot) * rk, float(st.rot) * rk * cap + float(rot_.get("dps", 0.0)) * 0.5), "by": from, "n": n}
 	return add
 ## Доля от здоровья при расколе. С передышкой, иначе дробь двух стихий снимает вожака за секунды.
 var _crack_t := -9.0
@@ -556,6 +559,7 @@ var _brood := 0                 ## сердце родит не больше т�
 func begin(a: String, t: float, f: Callable, sound: String = "wind", rc: float = 0.55) -> void:
 	atk = a; wind = 0.0; wind_t = t; hitk = 0.0; strike = f; rec = rc; _struck = false; _wake_u = -1.0; if sound != "": Sfx.at(sound, center(), -7.0, 1.0 / maxf(big, 0.6))
 	if def.ai != "static": Sfx.at("a_" + type, center(), -1.0 if big > 1.3 else -3.0, 1.0 / clampf(big, 0.8, 1.7), 0.06)
+	if lizard(): Voice.liz(self, "atk", 0.3)
 var _struck := false
 func _run_attack(dt: float) -> void:
 	if atk == "": return

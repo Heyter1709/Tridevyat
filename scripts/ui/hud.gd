@@ -223,11 +223,13 @@ func _skills(me: Player, st: RunState, s: Vector2) -> void:
 	var list := []
 	for i in 2: list.append(["sp_" + String(st.spells[i].id), st.scd[i], st.spell_cd(i), "spell%d" % (i + 1), Data.SPELLS[st.spells[i].id].color, int(st.spells[i].lvl)] if i < st.spells.size() else ["", 0.0, 1.0, "spell2", Color.GRAY, 0])
 	list.append([Drevo.ability(st.cls, st.abil)[3], me.acd, st.ability_cd(), "ability", Color("ffd98a"), 0]); var x := s.x * 0.5 - 124.0
-	for i in 3:
+	if st.act != "": list.append(["it_" + st.act, st.act_cd, st.act_max(), "diva", Goods.DIVA_COL, 0])
+	for i in list.size():
 		var q: Array = list[i]; var z := 72.0; var r := Rect2(x + i * 88, s.y - 108, z, z); cv.draw_style_box(_slot(), r); var cdv: float = q[1]; var rd := cdv <= 0.0
 		if q[0] == "": tx(r.get_center() + Vector2(0, 8), "—", 24, Deco.DIM, B, 1); continue
 		ic(q[0], r.grow(-5), Color.WHITE if rd else Color(0.42, 0.44, 0.52)); if rd: cv.draw_arc(r.get_center(), z * 0.56, 0, TAU, 40, Color(q[4], 0.25 + 0.2 * sin(t * 3.0 + i)), 2.5, true)
 		else: cv.draw_arc(r.get_center(), z * 0.5, -PI * 0.5, -PI * 0.5 + TAU * (1.0 - cdv / maxf(q[2], 0.1)), 40, q[4], 4.0, true); tx(r.get_center() + Vector2(0, 11), str(ceili(cdv)), 32, Color.WHITE, H, 1, 7)
+		if i == 3 and st.tonic + st.nest > 0.0: cv.draw_arc(r.get_center(), z * 0.62, -PI * 0.5, -PI * 0.5 + TAU * (st.tonic / 15.0 if st.tonic > 0.0 else st.nest / 12.0), 40, Color("ff7a3a"), 4.0, true)
 		tx(Vector2(r.get_center().x, r.end.y + 17), Controls.label(q[3]), 16, Deco.CREAM, B, 1, 4)
 		for k in int(q[5]): rhomb(Vector2(r.position.x + 12 + k * 11, r.position.y + 2), 4.5, Deco.GOLD)
 	if me.cls == "witch" and me.spell_row == 2: tx(Vector2(s.x * 0.5 - 36, s.y - 122), "следующее слово двойное", 17, Color("9dffb0"), B, 1)

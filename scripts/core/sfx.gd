@@ -54,14 +54,13 @@ func at(n: String, pos: Vector3, vol: float = 0.0, pitch: float = 1.0, vary: flo
 
 ## У каждой земли две темы: своя и родственная, они сменяют друг друга.
 const KIN := {"swamp": "dno", "mines": "kapishche", "burnt": "rifei", "koschei": "nav", "steppe": "iriy", "rifei": "steppe", "luko": "prival", "nav": "swamp", "dno": "luko", "iriy": "luko", "kapishche": "burnt", "hub": "prival", "prival": "hub"}
-## Фонк вожаков.
-const PHONK := {"izbushka": "ph_drift", "solovey": "ph_drift", "poloz": "ph_podzem", "liho": "ph_podzem", "morskoy": "ph_podzem", "gorynych": "ph_montag", "zhar": "ph_montag", "chudo": "ph_montag", "yasher": "ph_drift", "viy": "ph_idol", "idolishe": "ph_idol", "koschei": "ph_koschei"}
+## У каждого вожака своя песня: mus_ph_<вожак>.ogg, готовит tools/songs61.py.
 const FIGHT := ["bat1", "bat2", "bat3", "boss"]   ## врата и Арена
 var land := ""                 ## тема этой земли
 var _age := 0.0
 func theme(n: String) -> void: land = n; music(n)
 func boss_music(type: String) -> void:
-	if not cur.begins_with("ph_"): music(PHONK.get(type, "ph_drift")); mus[0].volume_db = -8.0 # бьёт сразу, без разгона
+	if not cur.begins_with("ph_"): music("ph_" + (type if stream("mus_ph_" + type) else "yasher")); mus[0].volume_db = -5.0 # бьёт сразу, без разгона
 ## Что сейчас должно играть: бой у врат и волны Арены перебивают тему земли.
 func _choose(dt: float) -> void:
 	_age += dt
@@ -105,6 +104,6 @@ func _process(dt: float) -> void:
 		var p: AudioStreamPlayer = _air[k][0]; var g: float = _air[k][1]; p.volume_db = move_toward(p.volume_db, linear_to_db(maxf(g, 0.001)) - 7.0 - 4.0 * _heat, dt * 22.0)
 		if g <= 0.0 and p.volume_db < -55.0: p.stop()
 		elif g > 0.0 and not p.playing: p.play()
-	_choose(dt); mus[0].volume_db = move_toward(mus[0].volume_db, (-1.5 if cur.begins_with("ph_") else -3.0) if cur != "" else -60.0, dt * 28.0); mus[1].volume_db = move_toward(mus[1].volume_db, -60.0, dt * 24.0)
+	_choose(dt); mus[0].volume_db = move_toward(mus[0].volume_db, (0.4 if cur.begins_with("ph_") else -3.0) if cur != "" else -60.0, dt * 28.0); mus[1].volume_db = move_toward(mus[1].volume_db, -60.0, dt * 24.0)
 	if mus[1].volume_db <= -58.0 and mus[1].playing: mus[1].stop()
 	_heat = move_toward(_heat, heat, dt * 0.35); drum.volume_db = linear_to_db(maxf(_heat * 0.75, 0.001))

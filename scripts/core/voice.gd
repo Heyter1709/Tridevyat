@@ -55,7 +55,7 @@ func note(k: String, h: Hero = null, chance: float = 1.0) -> void:
 	if h and h.w and h.w.time - h._said > 2.5 and say(h, k): h._said = h.w.time
 ## Слово о находке: у приметных вещей оно своё.
 func item(id: String, rar: int, h: Player) -> void:
-	var k := "it_" + id if Rus.T.has("it_" + id) else (["item", "item", "rare", "legend"][rar] as String); h.talk(k, 1.0 if rar >= 2 else 0.6)
+	var k := "it_" + id if Rus.T.has("it_" + id) else (["item", "item", "rare", "rare", "legend", "legend", "cursed"][rar] as String); h.talk(k, 1.0 if rar >= 2 else 0.6)
 ## Вздох или стон героя: настоящие записи, мужские и женские.
 func grunt(h: Hero, k: String, vol: float = 0.0) -> void:
 	var s := Sfx.stream("%s_%s%d" % [k, "f" if fem(h.cls) else "m", randi() % (4 if k == "ow" else 3)]); if s == null: return
@@ -63,7 +63,7 @@ func grunt(h: Hero, k: String, vol: float = 0.0) -> void:
 	else: var p := _p[_i]; _i = (_i + 1) % _p.size(); p.stream = s; p.pitch_scale = 1.0; p.global_position = h.eye(); p.volume_db = vol + 2.0; p.play()
 var _bl := -99.0
 var _bi := {}
-const BOSS_RUS := {"zhar": ["b_zhar", 1.04], "morskoy": ["b_morskoy", 0.74], "idolishe": ["b_idol", 0.68], "yasher": ["b_yasher", 0.86]}
+const BOSS_RUS := {"zhar": ["b_zhar", 1.04], "morskoy": ["b_morskoy", 0.74], "idolishe": ["b_idol", 0.68], "yasher": ["b_yasher", 1.0]}
 ## Речь вожака: слышна по всему полю боя, с подписью. sub: особые слова (вторая ступень, гибель, павший герой).
 func boss(b: Enemy, i: int = -1, sub: String = "") -> void:
 	var rus: Array = (BOSS_RUS.get(b.type, []) as Array).duplicate()
@@ -76,6 +76,18 @@ func boss(b: Enemy, i: int = -1, sub: String = "") -> void:
 	i = i % l.size(); _bl = now(); _bi[bk] = i; var path := "res://assets/voice/boss_%s_%d.wav" % [b.type, i] if rus.is_empty() else "res://assets/voice/rus_%s_%d.ogg" % [rus[0], i]
 	if ResourceLoader.exists(path): _bp.stream = load(path); _bp.pitch_scale = 1.0 if rus.is_empty() else float(rus[1]); _bp.global_position = b.center(); _bp.play(); _busy = now() + 2.5
 	said.emit(String(b.def.name), String(l[i]), (b.def.blood as Color).lightened(0.35))
+## Рядовой ящер кричит по-русски: заметил (see), бьёт (atk), гибнет (die), победил (win), скучает (idle), ранен (hurt). Говорит один за раз, слова всплывают над ним.
+const LIZ := {"yashka": 1.14, "yakop": 1.0, "yaplev": 1.07, "yapan": 0.8}
+var _lz: AudioStreamPlayer3D
+var _lt := -99.0
+func liz(e: Enemy, k: String, chance: float) -> void:
+	if randf() > chance or now() < _lt or now() - _bl < 4.0: return
+	var c := get_viewport().get_camera_3d(); if c == null or c.global_position.distance_to(e.global_position) > 34.0: return
+	k = "liz_" + k; var l: Array = Rus.T[k]; var i := _pick(k, l.size()); var pt: float = LIZ.get(e.type, 1.0); var s: AudioStream = load("res://assets/voice/rus_%s_%d.ogg" % [k, i])
+	if _lz == null: _lz = AudioStreamPlayer3D.new(); _lz.bus = "Voice"; _lz.unit_size = 14.0; _lz.max_distance = 60.0; _lz.attenuation_filter_cutoff_hz = 13000.0; _lz.volume_db = 2.0; add_child(_lz)
+	_lt = now() + s.get_length() / pt + randf_range(1.6, 4.0); _lz.stream = s; _lz.pitch_scale = pt * randf_range(0.97, 1.03); _lz.global_position = e.head_pos(); _lz.play(); Game.ui.hud.word(e.head_pos() + Vector3(0, 0.6, 0), String(l[i]), Color("b6f07a"))
+	if Game.dev: print("ЯЩЕР ", k, " ", l[i])
+
 ## Проба голоса в окне героев.
 func sample(cls: String) -> void:
 	var f := fem(cls); var i := _pick("f_start" if f else "start", (Rus.F if f else Rus.T).start.size()); _me.stream = load("res://assets/voice/%s_start_%d.ogg" % ["rusf" if f else "rus", i]); _me.volume_db = 1.0; _me.pitch_scale = PITCH.get(cls, 1.0); _me.play()

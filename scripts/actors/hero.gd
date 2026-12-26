@@ -181,12 +181,22 @@ func _disc() -> Node3D:
 	var n := Node3D.new(); var m := MeshInstance3D.new(); var t := TorusMesh.new(); t.inner_radius = 0.2; t.outer_radius = 0.34; t.rings = 16; t.ring_segments = 6; m.mesh = t; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(3.4, 1.9, 0.5); m.material_override = mt; n.add_child(m); n.add_child(w.orb(Color("ffb02e"), 0.9)); return n
 func see_swing(_a: Array) -> void: _swing = 1.0; Sfx.at("w_sword", eye()); Vfx.slash(eye() - Vector3(0, 0.4, 0), yaw, 2.6, gun_col(gun), 1.0 if randf() < 0.5 else -1.0, 0.25, 0.24)
 
+var swarm: Swarm             ## пчёлы вокруг героя
+func _bees(k: int) -> void:
+	if swarm == null or not is_instance_valid(swarm):
+		if k <= 0: return
+		swarm = Swarm.make(self)
+	swarm.size(k)
+## Героя свалили: ближний ящер хвалится.
+func _gloat() -> void:
+	for e in w.elist: if e.lizard() and not e.dead and not e.asleep and e.global_position.distance_to(global_position) < 16.0: w.later(1.8, func() -> void: if is_instance_valid(e) and not e.dead: Voice.liz(e, "win", 1.0)); return
 func on_hero(k: String, a: Array) -> void:
 	if Game.dev and k in ["down", "up", "dead"]: print("ГЕРОЙ %s: %s t=%d" % [hname, k, int(w.time)])
 	match k:
-		"down": speak("down"); down = true; w.later(1.6, func() -> void: if w.boss and not w.boss.dead: Voice.boss(w.boss, -1, "_kill")); Vfx.burst("smoke", eye(), Color("5a6a7a"), 1.0); Game.ui.toast("%s пал. Поднимите его!" % hname) if peer != Net.me() else null
+		"down": speak("down"); down = true; _gloat(); w.later(1.6, func() -> void: if w.boss and not w.boss.dead: Voice.boss(w.boss, -1, "_kill")); Vfx.burst("smoke", eye(), Color("5a6a7a"), 1.0); Game.ui.toast("%s пал. Поднимите его!" % hname) if peer != Net.me() else null
 		"dead": Voice.grunt(self, "die"); dead = true; down = false
 		"up": down = false; dead = false; speak("up"); Vfx.ring(global_position, 3.0, Color("7dff9a"), 0.6); Vfx.burst("rise", global_position, Color("7dff9a"), 1.4); Sfx.at("revive", global_position, 2.0)
 		"uncarry": set_carry("")
+		"swarm": _bees(int(a[0]))
 		"veil": veil_on(float(a[0]) if a.size() > 0 else 1.5)
 func come_back() -> void: down = false; dead = false

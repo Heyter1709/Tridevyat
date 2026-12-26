@@ -115,6 +115,11 @@ func _check() -> void:
 		if w != "palka" and not Data.WEAPON_UNLOCK.has(w) and not Data.CLASSES.values().any(func(q: Dictionary) -> bool: return q.weapon == w): bad.append("не купить " + w)
 	for s: String in Data.SPELLS: ic.call("sp_" + s); if not Data.SPELL_UNLOCK.has(s) and not Data.CLASSES.values().any(func(q: Dictionary) -> bool: return q.spell == s): bad.append("не купить " + s)
 	for i: String in Data.ITEMS: ic.call("it_" + i); var t := Data.item_text(i, 1); if t == "" or t.contains("{"): bad.append("оберег %s: %s" % [i, t])
+	for i: String in Data.ITEMS: md.call("it_" + i); for f: String in Data.ITEMS[i].get("f", []): if not Goods.FAM.has(f): bad.append("набор %s у %s" % [f, i])
+	for f: String in Goods.FAM: ic.call(Goods.FAM[f].icon); var cnt := Data.ITEMS.keys().filter(func(k: String) -> bool: return f in Data.ITEMS[k].get("f", [])).size(); print("НАБОР %s: вещей %d" % [Goods.FAM[f].name, cnt])
+	for k: String in Goods.SYN: for q: String in [Goods.SYN[k].a, Goods.SYN[k].b]: if not Data.ITEMS.has(q): bad.append("пара %s: нет %s" % [k, q])
+	for k: String in Goods.DIVA: ic.call("it_" + k); md.call("it_" + k)
+	md.call("p_bee"); print("РЕДКОСТИ ", range(7).map(func(r: int) -> int: return Data.pool_of(r).size()))
 	for e: String in Data.ENEMIES: md.call(Data.ENEMIES[e].model)
 	for b: String in Data.BOSSES:
 		if b != "poloz": md.call(Data.BOSSES[b].get("model", "boss_" + b))
@@ -229,6 +234,11 @@ func _cmd(c: String) -> void:
 		elif x == "gift": Game.me.gifts = 2; Panels.gift(Game.ui)
 		elif x == "shop":
 			for th in Game.world.things: if th.kind == "shop": Game.ui.open_shop(th)
+		elif x.begins_with("give:"): for q: String in x.substr(5).split("+"): Game.me.add_item(q)
+		elif x.begins_with("dv:"): Game.me.act = "dv_" + x.substr(3); Game.me.act_cd = 0.0
+		elif x == "diva": Game.world.me.diva()
+		elif x == "mena":
+			for th in Game.world.things: if th.kind == "mena": Game.ui.open_mena(th)
 		elif x == "items": Game.ui.pick_items(0, 3, 1, "Награда за дело")
 		elif x == "weapon": Game.ui.offer_weapon(Data.roll_weapon(5.0, 5, Game.me.rng))
 		elif x == "spell": Game.ui.offer_spell()
@@ -325,10 +335,21 @@ func _cmd(c: String) -> void:
 				else: wn += 1
 			print("  вещей из коробов %d, оружия %d, грошей осталось %d" % [(cs.items.values().reduce(func(p: int, q: int) -> int: return p + q, 0) as int) - i0, wn, cs.gold - g0])
 		elif x == "calm": Game.world.director.on = false
+		elif x.begins_with("lay:"): # выложить вещи дугой перед собой: lay:hive+dv_rog
+			var lm := Game.world.me; var ll := x.substr(4).split("+"); var i := 0
+			for q: String in ll: var an := lm.yaw + (i - (ll.size() - 1) * 0.5) * -0.3; i += 1; Game.world.drop("diva" if q.begins_with("dv_") else "item", lm.global_position + Vector3(-sin(an), 0.3, -cos(an)) * 3.4, {"id": q}, Vector3.ZERO)
 		elif x == "loot": var lw := Game.world; print("ДОБЫЧА вижу %s, у меня вещей %d, грошей %d, коробов открыто %d" % [lw.loots.filter(func(l: Loot) -> bool: return l.big()).map(func(l: Loot) -> String: return l.kind + ":" + l.id), Game.me.items.values().reduce(func(a: int, b: int) -> int: return a + b, 0) if Game.me.items is Dictionary else Game.me.items.size(), Game.me.gold, lw.things.filter(func(q: Thing) -> bool: return q.kind == "chest" and q.used).size()])
 		elif x == "grab":
 			for l in Game.world.loots:
 				if l.big() and l.kind == "item": var pl := Game.world.me; pl.global_position = l.global_position + Vector3(0.6, 0.3, 0); pl._cur = pl.global_position; pl._prev = pl._cur; print("БЕРУ ", l.id); l.use(); break
+		elif x.begins_with("icon:"): # нажать N-ю живую вещь в котле
+			var k := int(x.substr(5)); var l := Game.ui.win.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return not b.disabled and b.tooltip_text != "") if Game.ui.win else []
+			print("ВЕЩЕЙ В КОТЛЕ %d" % l.size()); if k < l.size(): print("КЛАДУ ", (l[k] as Button).tooltip_text.get_slice("\n", 0)); (l[k] as Button).pressed.emit()
+		elif x == "sum": print("СУМА ", Game.me.items, " наборы ", Game.me.sets, " пары ", Game.me.syn, " пчёл ", Game.me.bees())
+		elif x == "swarms": for h: Hero in Game.world.heroes.values(): print("РОЙ у %s: %d" % [h.hname, h.swarm.n if h.swarm else 0])
+		elif x == "card":
+			var l := Game.ui.win.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "") if Game.ui.win else []
+			print("КАРТ %d: %s" % [l.size(), l.map(func(b: Button) -> String: return _texts(b).get_slice(" |", 0))]); if l.size() > 1: (l[1] as Button).pressed.emit()
 		elif x.begins_with("press:"): # нажать кнопку окна по надписи
 			var hit := false
 			for b in Game.ui.find_children("*", "Button", true, false):

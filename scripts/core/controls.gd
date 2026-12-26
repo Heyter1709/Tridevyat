@@ -3,10 +3,10 @@ extends Node
 const ACTIONS := {
 	"move_f": ["Вперёд", "k:87"], "move_b": ["Назад", "k:83"], "move_l": ["Влево", "k:65"], "move_r": ["Вправо", "k:68"], "jump": ["Прыжок", "k:32"], "dash": ["Рывок", "k:4194325"],
 	"fire": ["Огонь", "m:1"], "aim": ["Прицел / защита мечом", "m:2"], "reload": ["Перезарядка", "k:82"], "w1": ["Первое оружие", "k:49"], "w2": ["Второе оружие", "k:50"],
-	"spell1": ["Первый заговор", "k:81"], "spell2": ["Второй заговор", "k:69"], "ability": ["Умение героя", "k:67"], "use": ["Действие / поднять друга", "k:70"], "mount": ["Летучая ступа", "k:88"], "potion": ["Выпить зелье", "k:51"],
+	"spell1": ["Первый заговор", "k:81"], "spell2": ["Второй заговор", "k:69"], "ability": ["Умение героя", "k:67"], "use": ["Действие / поднять друга", "k:70"], "mount": ["Летучая ступа", "k:88"], "potion": ["Выпить зелье", "k:51"], "diva": ["Пустить диковину", "k:90"],
 	"info": ["Сводка похода", "k:4194306"], "map": ["Карта земли", "k:77"], "ping": ["Метка артели", "k:84"], "voice": ["Говорить голосом (держать)", "k:86"], "emote": ["Колесо эмоций (держать)", "k:66"], "chat": ["Чат", "k:4194309"], "gift": ["Выбрать дар", "k:71"],
 }
-const PAD := {"jump": JOY_BUTTON_A, "dash": JOY_BUTTON_B, "reload": JOY_BUTTON_X, "use": JOY_BUTTON_X, "swap": JOY_BUTTON_Y, "spell1": JOY_BUTTON_LEFT_SHOULDER, "spell2": JOY_BUTTON_RIGHT_SHOULDER, "ability": JOY_BUTTON_RIGHT_STICK, "mount": JOY_BUTTON_LEFT_STICK, "potion": JOY_BUTTON_DPAD_UP, "gift": JOY_BUTTON_DPAD_DOWN, "info": JOY_BUTTON_BACK, "ping": JOY_BUTTON_DPAD_LEFT, "emote": JOY_BUTTON_DPAD_RIGHT, "pause": JOY_BUTTON_START}
+const PAD := {"jump": JOY_BUTTON_A, "dash": JOY_BUTTON_B, "reload": JOY_BUTTON_X, "use": JOY_BUTTON_X, "swap": JOY_BUTTON_Y, "spell1": JOY_BUTTON_LEFT_SHOULDER, "spell2": JOY_BUTTON_RIGHT_SHOULDER, "ability": JOY_BUTTON_RIGHT_STICK, "mount": JOY_BUTTON_LEFT_STICK, "potion": JOY_BUTTON_DPAD_UP, "gift": JOY_BUTTON_DPAD_DOWN, "info": JOY_BUTTON_BACK, "ping": JOY_BUTTON_DPAD_LEFT, "emote": JOY_BUTTON_DPAD_RIGHT, "diva": JOY_BUTTON_MISC1, "pause": JOY_BUTTON_START}
 var pad := false   ## последним трогали геймпад
 signal device_changed
 
