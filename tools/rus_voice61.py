@@ -6,6 +6,7 @@ from scipy.signal import butter, sosfilt
 import imageio_ffmpeg
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from rus_lines61 import P
+from boss_sound import write
 SR = 44100; FF = imageio_ffmpeg.get_ffmpeg_exe(); SRC = sys.argv[1]; OUT = sys.argv[2] if len(sys.argv) > 2 else None
 def load(p): return np.frombuffer(subprocess.run([FF, '-v', 'error', '-i', p, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True, check=True).stdout, np.int16).astype(np.float64) / 32768
 def runs(x, gap=0.12):
@@ -53,6 +54,6 @@ for bi, L in enumerate(P):
         if not OUT: continue
         y = sosfilt(hp, T[n][max(int((u - min(0.05, g * .5)) * SR), 0):int((w + min(0.14, g * .6)) * SR)].copy()); m = 350; y[:m] *= np.linspace(0, 1, m); y[-m * 6:] *= np.linspace(1, 0, m * 6)
         act = np.abs(y) > np.abs(y).max() * 0.06; y *= 0.18 / np.sqrt((y[act] ** 2).mean()); y = np.where(np.abs(y) > .7, np.sign(y) * (.7 + .25 * np.tanh((np.abs(y) - .7) / .25)), y)
-        big = ['-af', 'asetrate=%d,aresample=%d,atempo=1.16,bass=g=5:f=130,aecho=0.9:0.6:60|110:0.22|0.12,alimiter=limit=0.95' % (int(SR * .84), SR)] if k.startswith('b_') else [] # вожак ниже и гулче, темп речи прежний
-        subprocess.run([FF, '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', *big, '-c:a', 'libvorbis', '-q:a', '4', os.path.join(OUT, name)], input=(y * 32767).astype(np.int16).tobytes(), check=True)
+        if k.startswith('b_'): write(y, os.path.join(OUT, name), 'asetrate=%d,aresample=%d,atempo=1.16,bass=g=5:f=130,aecho=0.9:0.9:60|110:0.22|0.12' % (int(SR * .84), SR)); continue # вожак ниже и гулче, темп речи прежний
+        subprocess.run([FF, '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '4', os.path.join(OUT, name)], input=(y * 32767).astype(np.int16).tobytes(), check=True)
 sys.exit(1 if bad else 0)

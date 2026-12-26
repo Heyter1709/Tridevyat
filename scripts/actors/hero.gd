@@ -190,11 +190,15 @@ func _bees(k: int) -> void:
 ## Героя свалили: ближний ящер хвалится.
 func _gloat() -> void:
 	for e in w.elist: if e.lizard() and not e.dead and not e.asleep and e.global_position.distance_to(global_position) < 16.0: w.later(1.8, func() -> void: if is_instance_valid(e) and not e.dead: Voice.liz(e, "win", 1.0)); return
+## Победная речь вожака над упавшим.
+func _boast(t: float) -> void: w.later(t, func() -> void: if w.boss and not w.boss.dead: Voice.boss(w.boss, -1, "_kill"))
 func on_hero(k: String, a: Array) -> void:
 	if Game.dev and k in ["down", "up", "dead"]: print("ГЕРОЙ %s: %s t=%d" % [hname, k, int(w.time)])
 	match k:
-		"down": speak("down"); down = true; _gloat(); w.later(1.6, func() -> void: if w.boss and not w.boss.dead: Voice.boss(w.boss, -1, "_kill")); Vfx.burst("smoke", eye(), Color("5a6a7a"), 1.0); Game.ui.toast("%s пал. Поднимите его!" % hname) if peer != Net.me() else null
-		"dead": Voice.grunt(self, "die"); dead = true; down = false
+		"down": speak("down"); down = true; _gloat(); _boast(1.6); Vfx.burst("smoke", eye(), Color("5a6a7a"), 1.0); Game.ui.toast("%s пал. Поднимите его!" % hname) if peer != Net.me() else null
+		"dead":
+			Voice.grunt(self, "die"); dead = true; down = false
+			if Net.count() < 2: _boast(0.5) # один в поле: упавшего поднять некому, вожак говорит сразу
 		"up": down = false; dead = false; speak("up"); Vfx.ring(global_position, 3.0, Color("7dff9a"), 0.6); Vfx.burst("rise", global_position, Color("7dff9a"), 1.4); Sfx.at("revive", global_position, 2.0)
 		"uncarry": set_carry("")
 		"swarm": _bees(int(a[0]))

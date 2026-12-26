@@ -18,8 +18,9 @@ var _n: Array[MeshInstance3D] = []
 var _mat: ShaderMaterial
 var _off: Array[float] = []
 static func make(wd: World, k: String, p: Vector3, vel: Vector3, rad: float, life: float, d: float, c: Color, o: Dictionary = {}) -> Hazard:
-	var h := Hazard.new(); h.w = wd; h.kind = k; h.v = vel; h.r = rad; h.dur = life; h.dmg = d; h.col = c
+	var h := Hazard.new(); h.w = wd; h.kind = k; h.v = vel / Vfx.slow; h.r = rad; h.dur = life * Vfx.slow; h.dmg = d; h.col = c
 	for q: String in o: h.set(q, o[q])
+	h.curl /= Vfx.slow
 	wd.add_child(h); h.global_position = p; return h
 func _swirl(a: Color, b: Color, glow: float, speed: float, twist: float, tile: Vector2, wob: float) -> void:
 	_mat = ShaderMaterial.new(); _mat.shader = load("res://shaders/fx/swirl.gdshader"); _mat.set_shader_parameter("noise_tex", Vfx.noise)

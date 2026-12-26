@@ -552,8 +552,8 @@ func _hold(dt: float) -> void:
 	if b != _bn or b > 0 and _btick > 8.0 and Net.online(): _bn = b; _btick = 0.0; Net.ev("hero", ["swarm", b])
 ## Пустить диковину в ход.
 func diva() -> void:
-	if st.act == "" or not ok() or w.desc.kind in ["hub", "rest"]: Sfx.play("deny", -10.0); return
-	if st.act_cd > 0.0: Sfx.play("deny", -10.0); return
+	if st.act == "" or not ok() or w.desc.kind in (["hub"] if st.act_once() else ["hub", "rest"]): Sfx.play("deny", -10.0); return
+	if st.act_rest() > 0.0: Sfx.play("deny", -10.0); return
 	var fired := true; var c := global_position + Vector3(0, 0.9, 0)
 	match st.act:
 		"dv_tonic": st.tonic = 15.0; st.recompute(); Sfx.play("potion", 0.0, 0.7); Vfx.explosion(c, 3.0, Color("ff7a3a"), false); Game.ui.hud.word(eye() + look() * 2.0, "Эх, крепка!", Color("ff9a5a"))
@@ -566,7 +566,9 @@ func diva() -> void:
 			var l := st.items.keys().filter(func(k: String) -> bool: return int(Data.ITEMS[k].r) < 6 and k != "phoenix"); fired = l.size() > 0
 			if fired: var old: String = l[randi() % l.size()]; var pool := Data.pool_of(int(Data.ITEMS[old].r), st.full() + [old, "phoenix"]); fired = pool.size() > 0; if fired: remake(old, pool[randi() % pool.size()]); Sfx.play("item3")
 			if not fired: Game.ui.toast("Костям нечего менять")
-	if fired: st.act_cd = st.act_max()
+	if not fired: return
+	if st.act_once(): st.act = ""; Vfx.burst("chip", c + look() * 0.8, Color("f4e8cf"), 0.8)
+	else: st.act_cd = st.act_max()
 ## Одна вещь вместо другой: котёл мены и кости судьбы.
 func remake(old: String, id: String) -> void: st.drop_item(old); st.add_item(id); refresh_orbs(); Game.ui.item_card(id); Game.ui.toast("«%s» стала «%s»" % [Data.ITEMS[old].name, Data.ITEMS[id].name])
 func refresh_orbs() -> void:

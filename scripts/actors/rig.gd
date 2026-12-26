@@ -45,7 +45,8 @@ func flinch(v: float) -> void: _jv += v * 9.0; _js = clampf(_js + randf_range(-1
 ## speed — м/с, stride — длина шага, air — в воздухе. Для ударов по ключам wind идёт 0..1 замах и 1..2 удар с возвратом.
 func tick(dt: float, speed: float, stride: float, air: bool, atk: String = "", wind: float = 0.0, hit: float = 0.0, pitch: float = 0.0) -> void:
 	t += dt; k = 1.0 - exp(-dt * 15.0); amp = lerpf(amp, clampf(speed / 4.0, 0.0, 1.15) if not air else 0.15, 1.0 - exp(-dt * 9.0)); ph += speed / maxf(stride, 0.2) * PI * dt
-	_jv += (-jolt * 210.0 - _jv * 17.0) * dt; jolt = clampf(jolt + _jv * dt, -1.0, 1.0); _js *= exp(-dt * 5.0); tg.clear(); _stiff = 0.0; tg["@rot"] = Vector3.ZERO; tg["@pos"] = Vector3.ZERO; tg["@sq"] = Vector3.ZERO
+	var h := minf(dt, 0.04) # дальних двигают раз в несколько кадров: на длинном шаге пружина раскачалась бы до бесконечности
+	_jv = clampf(_jv + (-jolt * 210.0 - _jv * 17.0) * h, -40.0, 40.0); jolt = clampf(jolt + _jv * h, -1.0, 1.0); _js *= exp(-dt * 5.0); tg.clear(); _stiff = 0.0; tg["@rot"] = Vector3.ZERO; tg["@pos"] = Vector3.ZERO; tg["@sq"] = Vector3.ZERO
 	var clip := CLIPS.has(atk)
 	match style:
 		"biped": _biped("" if clip else atk, wind, hit, pitch, air)

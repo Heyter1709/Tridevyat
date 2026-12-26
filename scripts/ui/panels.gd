@@ -148,7 +148,7 @@ static func _buy(ui: Ui, t: Thing, q: Dictionary) -> void:
 		"item": pay.call(); t.give(q.id); shop(ui, t)
 		"diva":
 			pay.call(); var me := Game.world.me; if st.act != "": Game.world.drop("diva", me.global_position + Vector3(0, 1, 0), {"id": st.act}, me.look() * 3.0 + Vector3(0, 3, 0))
-			st.act = q.id; st.act_cd = 0.0; shop(ui, t)
+			st.act = q.id; shop(ui, t)
 		"weapon": weapon(ui, q.wp, func() -> void: pay.call(); shop(ui, t))
 		"spell": spell(ui, q.id, func() -> void: pay.call(); shop(ui, t))
 		"potion": pay.call(); st.potions += 1; shop(ui, t)

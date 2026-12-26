@@ -159,6 +159,7 @@ func sync_to(_id: int) -> void: pass
 
 ## Бегущая по земле волна: через неё надо перепрыгнуть.
 func wave(pos: Vector3, reach: float, speed: float, dmg: float, col: Color, o: Dictionary = {}) -> void:
+	speed /= Vfx.slow
 	Vfx.ring(pos, reach / 0.96, col, reach / speed, 4, 2.6); waves.append({"p": pos, "t": 0.0, "v": speed, "m": reach, "d": dmg, "o": o, "hit": false})
 var waves: Array = []
 func _waves(dt: float) -> void:
@@ -169,7 +170,7 @@ func _waves(dt: float) -> void:
 			if absf(d - rr) < 0.55 and c.y - level.height(c.x, c.z) < 0.55: q.hit = true; me.hurt(q.d, q.p, (q.o as Dictionary).merged({"push": 5.0}))
 	waves = waves.filter(func(q: Dictionary) -> bool: return q.t * q.v < q.m)
 
-func later(t: float, f: Callable) -> void: _later.append([t, f, f.get_object_id()])  # хозяин действия мог погибнуть раньше срока
+func later(t: float, f: Callable) -> void: _later.append([t * Vfx.slow, f, f.get_object_id(), Vfx.slow])  # хозяин действия мог погибнуть раньше срока; отложенное идёт по тем же часам
 
 # ---------- Кадр ----------
 func _process(dt: float) -> void:
@@ -183,7 +184,7 @@ func _process(dt: float) -> void:
 		_later[i][0] -= dt
 		if _later[i][0] <= 0.0:
 			var q: Array = _later[i]; _later.remove_at(i)
-			if is_instance_id_valid(q[2]): (q[1] as Callable).call()
+			if is_instance_id_valid(q[2]): Vfx.slow = q[3]; (q[1] as Callable).call(); Vfx.slow = 1.0
 		else: i += 1
 	_hf += 1; if _hf % 4 == 0: _rehash()
 	for e in elist.duplicate(): if not e.gone: e.step(dt)
@@ -457,7 +458,7 @@ func orb(col: Color, size: float, model: String = "") -> Node3D:
 
 ## Вражеский снаряд: летит у каждого, попадание каждый проверяет на себе.
 func foe_shot(pos: Vector3, vel: Vector3, dmg: float, col: Color, size: float, o: Dictionary = {}) -> Shot:
-	var s := Shot.new(); s.side = 2; s.pos = pos; s.vel = vel; s.dmg = dmg; s.col = col; s.r = size * 0.32 if not o.has("calm") else 0.0; s.life = o.get("life", 5.0); s.grav = o.get("grav", 0.0); s.blast = o.get("blast", 0.0); s.homing = o.get("homing", 0.0); s.target = o.get("target"); s.trail = o.get("trail", ""); s.o = o; s.node = orb(col, size, o.get("model", "")); shoot(s); return s
+	var s := Shot.new(); s.side = 2; s.pos = pos; s.vel = vel; s.dmg = dmg; s.col = col; s.r = size * 0.32 if not o.has("calm") else 0.0; s.life = o.get("life", 5.0); s.grav = o.get("grav", 0.0); s.blast = o.get("blast", 0.0); s.homing = o.get("homing", 0.0); s.target = o.get("target"); s.trail = o.get("trail", ""); s.o = o; s.node = orb(col, size, o.get("model", "")); var sl := Vfx.slow; s.vel /= sl; s.life *= sl; s.grav /= sl * sl; s.homing /= sl; shoot(s); return s # путь тот же, только медленнее
 
 func _shots(dt: float) -> void:
 	for s in shots:

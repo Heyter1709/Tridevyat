@@ -45,7 +45,7 @@ func say(h: Hero, k: String, force: bool = false) -> bool:
 	var i := _pick(("f_" if f else "") + k, words.size()); var path := "res://assets/voice/%s_%s_%d.ogg" % ["rusf" if f else "rus", k, i]; var pt: float = PITCH.get(h.cls, 1.0)
 	if ResourceLoader.exists(path):
 		var s: AudioStream = load(path); _busy = now() + s.get_length() / pt + 0.35
-		if mine: _me.stream = s; _me.volume_db = 1.0; _me.pitch_scale = pt; _me.play()
+		if mine: _me.stream = s; _me.volume_db = 5.0 if Sfx.cur.begins_with("ph_") else 1.0; _me.pitch_scale = pt; _me.play()
 		else: var p := _p[_i]; _i = (_i + 1) % _p.size(); p.stream = s; p.pitch_scale = pt; p.global_position = h.eye(); p.volume_db = 4.0; p.play()
 	said.emit(h.hname, String(words[i]), Data.CLASSES[h.cls].b); return true
 ## Замечание к событию, которое видят все: говорит тот, кто его начал. Зовут на каждом компьютере, по сети ничего не шлёт.
@@ -63,18 +63,14 @@ func grunt(h: Hero, k: String, vol: float = 0.0) -> void:
 	else: var p := _p[_i]; _i = (_i + 1) % _p.size(); p.stream = s; p.pitch_scale = 1.0; p.global_position = h.eye(); p.volume_db = vol + 2.0; p.play()
 var _bl := -99.0
 var _bi := {}
-const BOSS_RUS := {"zhar": ["b_zhar", 1.04], "morskoy": ["b_morskoy", 0.74], "idolishe": ["b_idol", 0.68], "yasher": ["b_yasher", 1.0]}
 ## Речь вожака: слышна по всему полю боя, с подписью. sub: особые слова (вторая ступень, гибель, павший герой).
 func boss(b: Enemy, i: int = -1, sub: String = "") -> void:
-	var rus: Array = (BOSS_RUS.get(b.type, []) as Array).duplicate()
-	if sub != "" and (rus.is_empty() or not Rus.T.has(String(rus[0]) + sub)): # у этого вожака особых слов нет
-		if sub != "2": return
-		sub = ""
-	if sub != "": rus[0] = String(rus[0]) + sub
-	var l: Array = Rus.T.get(rus[0], []) if not rus.is_empty() else Lines.BOSS.get(b.type, []); if l.is_empty() or (now() - _bl < (6.0 if sub == "" else 3.5) and sub in ["", "2"]): return
+	var key: String = "b_" + b.type + sub # голос у каждого вожака свой, см. tools/rus_lines62.py
+	var l: Array = Rus.T.get(key, []); if l.is_empty() or (now() - _bl < (6.0 if sub == "" else 3.5) and sub in ["", "2"]): return
 	var bk: String = b.type + sub; if i < 0: i = (int(_bi.get(bk, -1)) + 1) % l.size()
-	i = i % l.size(); _bl = now(); _bi[bk] = i; var path := "res://assets/voice/boss_%s_%d.wav" % [b.type, i] if rus.is_empty() else "res://assets/voice/rus_%s_%d.ogg" % [rus[0], i]
-	if ResourceLoader.exists(path): _bp.stream = load(path); _bp.pitch_scale = 1.0 if rus.is_empty() else float(rus[1]); _bp.global_position = b.center(); _bp.play(); _busy = now() + 2.5
+	i = i % l.size(); _bl = now(); _bi[bk] = i; var path := "res://assets/voice/rus_%s_%d.ogg" % [key, i]
+	if ResourceLoader.exists(path): _bp.stream = load(path); _bp.global_position = b.center(); _bp.play(); _busy = now() + _bp.stream.get_length()
+	if OS.has_environment("TRI_SAY"): print("ФРАЗА %s: %s" % [key, l[i]])
 	said.emit(String(b.def.name), String(l[i]), (b.def.blood as Color).lightened(0.35))
 ## Рядовой ящер кричит по-русски: заметил (see), бьёт (atk), гибнет (die), победил (win), скучает (idle), ранен (hurt). Говорит один за раз, слова всплывают над ним.
 const LIZ := {"yashka": 1.14, "yakop": 1.0, "yaplev": 1.07, "yapan": 0.8}

@@ -30,7 +30,7 @@ var sets := {}                ## ступень каждого набора: 0..
 var syn: Array = []           ## собранные именные пары
 var fresh: Array = []         ## что собралось только что: [заголовок, строка, цвет, значок], показывает HUD
 var act := ""                 ## диковина в руках
-var act_cd := 0.0
+var act_cd := 0.0            ## отдых общий на все диковины: подобрать другую или ту же заново не поможет
 var tonic := 0.0              ## ещё столько секунд горит настойка
 var hang := 0                 ## сколько раз пришло похмелье
 var nest := 0.0               ## ещё столько секунд гуляет гневный улей
@@ -102,6 +102,8 @@ func el(k: String) -> float: return 1.0 + s("elem") + s("el_" + k)
 func bees() -> int:
 	var q := int(s("bees") + tv("hive", 0)); if t("hive"): q += mini(brood, int(tv("hive", 1)) + (4 if items.has("queen") else 0))
 	return mini(q + (12 if nest > 0.0 else 0), Goods.BEE_MAX)
+func act_once() -> bool: return act != "" and float(Goods.DIVA[act].cd) <= 0.0
+func act_rest() -> float: return 0.0 if act_once() else act_cd
 func act_max() -> float: return float(Goods.DIVA[act].cd) / maxf(1.0 + s("cdr") * 0.5, 0.5) if act != "" else 1.0
 func s(k: String) -> float: return m.get(k, 0.0)
 func t(k: String) -> bool: return trig.has(k)

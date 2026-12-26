@@ -74,6 +74,7 @@ func music(n: String) -> void:
 	if n == cur: return
 	_age = 0.0; if n == "": land = ""
 	cur = n; mus.reverse(); var s := stream("mus_" + n) if n != "" else null
+	AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0, not n.begins_with("ph_")) # песню вожака фразы не глушат
 	drum.stop(); _heat = 0.0
 	if s:
 		mus[0].stream = s; mus[0].volume_db = -50.0; mus[0].play()

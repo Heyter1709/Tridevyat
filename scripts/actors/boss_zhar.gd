@@ -40,9 +40,9 @@ func play(k: String, a: Array) -> void:
 	var tp: Vector3 = a[0]; var who := int(a[1]); var d := dmg(); var g := RandomNumberGenerator.new(); g.seed = int(a[2])
 	match k:
 		"plumes": # перья веером: каждый залп со сдвигом, со второй ступени возвращаются
-			var n := 2 + phase; busy(0.9 + n * 0.42); _flap = 1.0 + n * 0.4
-			for r in n: seq(0.35 + r * 0.42, func() -> void:
-				var f := center(); var b := (lead(who, 0.25) + Vector3(0, 0.8, 0) - f).normalized(); Sfx.at("swing", f, 4.0, 1.2); for i in 7: w.foe_shot(f, b.rotated(Vector3.UP, (i - 3) * 0.17 + (0.085 if r % 2 else 0.0)) * 23.0, d * 0.5, C, 0.8, {"life": 2.4, "burn": 1.0, "trail": "fire"}))
+			var n := 2 + phase; busy(0.9 + n * 0.56); _flap = 1.0 + n * 0.4
+			for r in n: seq(0.35 + r * 0.56, func() -> void:
+				var f := center(); var b := (lead(who, 0.1) + Vector3(0, 0.8, 0) - f).normalized(); Sfx.at("swing", f, 4.0, 1.2); for i in 7: w.foe_shot(f, b.rotated(Vector3.UP, (i - 3) * 0.21 + (0.105 if r % 2 else 0.0)) * 18.5, d * 0.5, C, 0.8, {"life": 2.4, "burn": 1.0, "trail": "fire"}))
 		"dive": # пикирует и оставляет огненный след
 			var n := 1 + phase; busy(0.7 + n * 1.35); _dive = 0.6 + n * 1.35
 			for i in n: seq(i * 1.35, func() -> void:

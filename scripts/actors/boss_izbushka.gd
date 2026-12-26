@@ -58,7 +58,7 @@ func play(k: String, a: Array) -> void:
 		"eggs": # несёт яйца: через три секунды каждое рвётся, успейте уйти
 			busy(2.4); _squash = 1.0; var g := RandomNumberGenerator.new(); g.seed = int(a[2]); Sfx.at("rooster", center(), 5.0, 0.8)
 			for i in 4 + 2 * phase: seq(0.3 + i * 0.2, func() -> void:
-				var p := at_ground((hero_at(int(a[1])) if i % 3 == 0 else tp) + Vector3(g.randf_range(-7, 7), 0, g.randf_range(-7, 7))); var m := MeshInstance3D.new(); m.mesh = Models.mesh_of("p_rock_c"); m.material_override = w.level.prop_mat; w.add_child(m); m.global_position = global_position + Vector3(0, 3.0, 0); m.scale = Vector3(1.3, 1.9, 1.3); var t := m.create_tween(); t.tween_property(m, "global_position", p, 0.45); t.tween_interval(2.15); t.tween_callback(m.queue_free)
+				var p := at_ground((hero_at(int(a[1])) if i % 3 == 0 else tp) + Vector3(g.randf_range(-7, 7), 0, g.randf_range(-7, 7))); var m := MeshInstance3D.new(); m.mesh = Models.mesh_of("p_rock_c"); m.material_override = w.level.prop_mat; w.add_child(m); m.global_position = global_position + Vector3(0, 3.0, 0); m.scale = Vector3(1.3, 1.9, 1.3); var t := m.create_tween().set_speed_scale(1.0 / slow()); t.tween_property(m, "global_position", p, 0.45); t.tween_interval(2.15); t.tween_callback(m.queue_free)
 				seq(1.4, func() -> void: Vfx.warn(p, 4.2, 1.2)); seq(2.6, func() -> void: Vfx.explosion(p, 4.2, Color("ffb347")); Sfx.at("boom", p, 1.0, 1.1); w.foe_blast(p, 4.2, d, {"burn": 1.0, "push": 9.0}); w.add_zone("foe_fire", p, 2.2, 3.5, 0, d * 0.22, 0)))
 		"yaga": # хозяйка пролетает в ступе и метёт полосами огня
 			busy(3.6); var c := at_ground(tp); var b0 := float(a[2]) * 0.01; Sfx.at("wail", center(), 7.0, 0.7); Game.ui.hud.word(center() + Vector3(0, 3.5, 0), "Фу-фу-фу!", Color("ffb347"))

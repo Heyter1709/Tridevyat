@@ -105,7 +105,7 @@ func prompt() -> String:
 func lines() -> Array:
 	match kind:
 		"diva":
-			var o: Array = [["Диковина · отдыхает %d с" % int(Goods.DIVA[id].cd), col()], [Goods.DIVA[id].text, Color("f4e8cf")], ["в ход: %s" % Controls.label("diva"), Color("8fe08a")]]
+			var o: Array = [["Диковина · " + Goods.rest_text(id), col()], [Goods.DIVA[id].text, Color("f4e8cf")], ["в ход: %s" % Controls.label("diva"), Color("8fe08a")]]
 			if w.me.st.act != "": o.append(["вместо «%s»" % Goods.DIVA[w.me.st.act].name, Color("ffb08a")])
 			return o
 		"item":
@@ -146,7 +146,7 @@ func got() -> void:
 			st.add_item(id); me.refresh_orbs(); ui.item_card(id); Sfx.play("item%d" % mini(rar(), 3)); Vfx.burst("magic", p, col(), 0.8)
 		"diva":
 			if st.act != "": w.drop("diva", p, {"id": st.act}, me.look() * 2.5 + Vector3(0, 3.0, 0))
-			st.act = id; st.act_cd = 0.0; ui.toast("%s: %s" % [Goods.DIVA[id].name, Controls.label("diva")]); Sfx.play("item3"); Vfx.burst("magic", p, col(), 1.0)
+			st.act = id; ui.toast("%s: %s" % [Goods.DIVA[id].name, Controls.label("diva")]); Sfx.play("item3"); Vfx.burst("magic", p, col(), 1.0)
 		"weapon":
 			var old := {}
 			if st.weapons.size() > 1: old = st.weapons[st.cur]; st.set_weapon(st.cur, wp)

@@ -23,14 +23,15 @@ def add(M,j,*x):
     fl(x); M.add(j,*L)
 # ---------------- занятия
 @reg('p_repka',3)
-def _(M):
-    add(M,'root',lathe([(0,-.6),(.5,-.55),(1.25,-.2),(1.62,.35),(1.6,.85),(1.25,1.3),(.7,1.52),(.3,1.6),(0,1.6)],'repka',seg=34,noise_amt=.05,noise_scale=1.6),*[tube(curve([(*c2(a,1.55),.55),(*c2(a,1.3),1.22),(*c2(a,.5),1.6)],8),.02,'honeyx' if False else 'leaf_y',5) for a in [k*TAU/9 for k in range(9)]],
+def _(M): # body вытягивают, земляной вал (root) остаётся
+    M.joint('body',(0,0,0))
+    add(M,'body',lathe([(0,-.6),(.5,-.55),(1.25,-.2),(1.62,.35),(1.6,.85),(1.25,1.3),(.7,1.52),(.3,1.6),(0,1.6)],'repka',seg=34,noise_amt=.05,noise_scale=1.6),*[tube(curve([(*c2(a,1.55),.55),(*c2(a,1.3),1.22),(*c2(a,.5),1.6)],8),.02,'honeyx' if False else 'leaf_y',5) for a in [k*TAU/9 for k in range(9)]],
         *[horn([(*c2(a,.12),1.5),(*c2(a,.35),2.2),(*c2(a+.2,.95),2.75),(*c2(a+.3,1.5),2.55)],.1,.02,'leaf',10,7) for a in [k*TAU/7 for k in range(7)]])
     for k in range(7):
         a=k*TAU/7
         for t,s in ((.55,.5),(.75,.62),(.95,.46)):
             c=curve([(*c2(a,.12),1.5),(*c2(a,.35),2.2),(*c2(a+.2,.95),2.75),(*c2(a+.3,1.5),2.55)],20)[int(t*19)]
-            for q in (-1,1): add(M,'root',prism([(0,0),(s*.32,s*.35),(s*.2,s*.85),(0,s),(-s*.2,s*.85),(-s*.32,s*.35)],.04,'leaf' if q>0 else 'leaf_y',tuple(c),(62,0,math.degrees(a)-90+q*48),.012))
+            for q in (-1,1): add(M,'body',prism([(0,0),(s*.32,s*.35),(s*.2,s*.85),(0,s),(-s*.2,s*.85),(-s*.32,s*.35)],.04,'leaf' if q>0 else 'leaf_y',tuple(c),(62,0,math.degrees(a)-90+q*48),.012))
     for i in range(22): a=i*2.4; r=1.5+.5*(i%4)/3; add(M,'root',ball(.2+.12*(i%3),'bark',(*c2(a,r),-.02),scale=(1.2,1,.6),sub=2,noise_amt=.05,noise_scale=4))
 @reg('p_plyas',4)
 def _(M): # большой бубен на козлах

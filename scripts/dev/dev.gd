@@ -92,6 +92,7 @@ func _process(dt: float) -> void:
 		if t > 9.0 and a.has("--perf") and Game.world: _measure()
 	if shots.size() > 0 and t >= shots[0][1]: var s: Array = shots.pop_front(); _shot(s[0])
 	while tl.size() > 0 and t >= tl[0][0]: _cmd(tl.pop_front()[1])
+	if a.has("--nan") and _nan_t < 4 and Game.world and Engine.get_process_frames() % 3 == 0: _nan(Game.world)
 	if a.has("--cmd") and t > float(arg("--cmdt", "2.0")): var c := arg("--cmd"); a.erase("--cmd"); _cmd(c)
 	_twin_go(dt); _zoo_go(dt); _pet_go(dt)
 	if quit_t > 0.0 and t > quit_t: _report(); quit_t = 0.0; get_tree().quit()
@@ -237,6 +238,8 @@ func _cmd(c: String) -> void:
 		elif x.begins_with("give:"): for q: String in x.substr(5).split("+"): Game.me.add_item(q)
 		elif x.begins_with("dv:"): Game.me.act = "dv_" + x.substr(3); Game.me.act_cd = 0.0
 		elif x == "diva": Game.world.me.diva()
+		elif x == "divacheck": await _divacheck()
+		elif x.begins_with("bossay"): await _bossay()
 		elif x == "mena":
 			for th in Game.world.things: if th.kind == "mena": Game.ui.open_mena(th)
 		elif x == "items": Game.ui.pick_items(0, 3, 1, "Награда за дело")
@@ -578,7 +581,9 @@ func _deed(k: String) -> void:
 		match k:
 			"race": if (d.ex as Array).size() > int(d.n): pl.global_position = d.ex[int(d.n)]
 			"tir": for e: Enemy in w.elist.duplicate(): if e.type == "target" and not e.dead: e.damage(9999.0, 1, {}, Vector3.ZERO); break
-			"repka": D.used(1, "repka#%d" % int(d.id), pl.global_position)
+			"repka":
+				var rp: Vector3 = w.level.at(d.p); pl.global_position = rp + Vector3(0, 0.2, 5.5); pl.yaw = 0.0; pl.pitch = -0.12; D.used(1, "repka#%d" % int(d.id), rp)
+				if i == 2: _shot(OS.get_environment("TRI_SHOTS").path_join("deed_repka0.png"))
 			"ryba": if (D._st.get(int(d.id), {}) as Dictionary).get("bite", false): D.used(1, "ryba#%d" % int(d.id), pl.global_position)
 			"domovoy":
 				if i % 5 == 4: for q in 6: if q not in d.ex: D.used(1, "domovoy#%d#%d" % [int(d.id), q], pl.global_position); break
@@ -586,6 +591,7 @@ func _deed(k: String) -> void:
 			"kurgan": if D._prince and i > 8: D._prince.damage(99999.0, 1, {}, Vector3.ZERO)
 			"star": if is_instance_valid(D._star) and i > 10: D._star.damage(99999.0, 1, {}, Vector3.ZERO)
 			"choir": if int(d.st) == 2 and not D.showing(int(d.id)): D.used(1, "stone#%d#%d" % [int(d.id), int(d.ex[D._pos])], pl.global_position)
+	if k == "repka": await get_tree().create_timer(2.5).timeout; _shot(OS.get_environment("TRI_SHOTS").path_join("deed_repka2.png"))
 	await get_tree().create_timer(1.5).timeout; print("ДЕЛО %s: итог %d, добычи прибыло %d" % [k, int(d.st), w.loots.size() - l0])
 ## Честность дуба: сто тысяч игр по тем же правилам, что в окне. Диск не трогает.
 func _oaksim() -> void:
@@ -605,3 +611,33 @@ func _oaksim() -> void:
 			var q := Duplo.pull(v); var r := Duplo.rank(int(q.c)); Duplo.guess(r < 4 or r == 4 and z % 2 == 0)
 		sum += int(Save.p.embers) - 200; ups[int(int(Save.p.embers) > 200)] += 1
 	print("ДУБ дупло 60: в среднем вынесено %.1f, в плюсе %d из 3000" % [sum / 3000.0, ups[1]]); Save.p.oak = was; Save.p.embers = e0; Save.hold = false
+## Диковины настоящими находками: отдых не должен обрываться от смены вещи, кости уходят с одного броска.
+func _divacheck() -> void:
+	var me := Game.world.me; var st := Game.me; var say := func(t: String) -> void: print("ДИКОВИНА %s: в руках %s, отдых %.1f, вещей %d" % [t, st.act if st.act != "" else "пусто", st.act_cd, st.items.size()])
+	for q: String in ["whetstone", "goosefat", "horseshoe"]: st.add_item(q)
+	var grab := func(id: String) -> void:
+		var l := Game.world.drop("diva", me.global_position + Vector3(0.6, 0.4, 0), {"id": id}, Vector3.ZERO); await get_tree().create_timer(0.8).timeout
+		l.take(); await get_tree().process_frame
+	await grab.call("dv_tonic"); say.call("взял настойку"); me.diva(); say.call("выпил"); var was := st.act_cd
+	await grab.call("dv_rog"); say.call("сменил на рог"); me.diva(); var ok1 := st.act_cd > 0.0 and st.act_cd <= was; say.call("дунул, пока руки отдыхают")
+	await grab.call("dv_tonic"); say.call("вернул настойку"); var ok2 := st.act_cd > was - 6.0 and st.act_cd < was
+	await grab.call("dv_dice"); say.call("взял кости"); var set0 := str(st.items); me.diva(); say.call("бросил"); var ok3 := st.act == "" and str(st.items) != set0
+	var set1 := str(st.items); me.diva(); say.call("бросил ещё раз"); var ok4 := str(st.items) == set1; await grab.call("dv_rog"); say.call("взял рог"); var ok5 := st.act_cd > 0.0
+	print("ДИКОВИНЫ ИТОГ отдых держится %s %s, кости разовые %s, второй бросок пуст %s, кости отдых не сняли %s" % [ok1, ok2, ok3, ok4, ok5])
+## Все речи всех вожаков: есть ли запись, звучит ли, и не просела ли песня.
+func _bossay() -> void:
+	var b := Game.world.boss
+	if b == null: print("РЕЧЬ нет вожака"); return
+	var n := 0; var bad := []; var bus := AudioServer.get_bus_index("Music"); var t0: String = b.type
+	for t: String in Data.BOSSES:
+		b.type = t
+		for sub: String in ["", "2", "_end", "_kill"]: for i in (Rus.T.get("b_" + t + sub, []) as Array).size(): Voice._bl = -99.0; Voice._bp.stream = null; Voice.boss(b, i, sub); n += 1; if Voice._bp.stream == null or not Voice._bp.playing: bad.append(t + sub + str(i))
+	b.type = t0; print("РЕЧЬ проверено %d, без звука %s, песня %s, глушение %s" % [n, bad, Sfx.cur, AudioServer.is_bus_effect_enabled(bus, 0)])
+## Ловушка на нечисловые положения (--nan): называет первую испорченную вещь и её хозяина.
+var _nan_t := 0
+func _nan(n: Node) -> bool:
+	if n is Node3D and not (n as Node3D).transform.is_finite():
+		var o := n; while o and o.get_script() == null: o = o.get_parent()
+		print("НЕЧИСЛО %s у %s, %s, хозяин %s %s, время %.1f, шаг %.3f" % [n.name, n.get_parent().name, (n as Node3D).transform, o.get_script().resource_path.get_file() if o else "-", str(o.get("type")) + " " + str(o.get("kind")) + " " + str(o.get("vel")) + " " + str(o.get("knock")) if o else "", Game.world.time, get_process_delta_time()]); _nan_t += 1; return true
+	for c in n.get_children(): if _nan(c): return true
+	return false

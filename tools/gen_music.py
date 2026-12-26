@@ -30,11 +30,7 @@ def lead(m,d,g=5.): # злой пилообразный голос
     return cache(('ld',m,round(d,2)),f)
 def pluck(m,d=.3): # балалайка сквозь перегруз
     return cache(('pk',m),lambda:nz(filt(drive(ks(hz(m),d+.25,.8,.993,3),4.),250,6000)))
-def vox(n,semi=-5,a=0.,b=1.6): # обрывок речи вожака: ниже, хриплее, как с кассеты
-    def f():
-        w=wave.open(os.path.join(VO,'boss_%s.wav'%n)); x=np.frombuffer(w.readframes(w.getnframes()),'<i2').astype(float)/32768; r=w.getframerate(); x=x[::w.getnchannels()] if w.getnchannels()>1 else x
-        i=np.nonzero(np.abs(x)>.06*np.abs(x).max())[0][0]; x=x[i:]; r=r*2**(semi/12); y=np.interp(np.arange(int(len(x)/r*SR))*r/SR,np.arange(len(x)),x); y=y[int(a*SR):int(b*SR)]; t=np.arange(len(y))/SR; return nz(drive(filt(y,240,3300),3.))*np.minimum(t/.004,1)*np.minimum((t[-1]-t)/.04,1)
-    return cache(('vx',n,semi,a,b),f)
+def vox(n,semi=-5,a=0.,b=1.6): return np.zeros(int((b-a)*SR)) # обрывков речи вожаков в песнях больше нет (6.2)
 def hey(m=45,d=.3): return cache(('hey',m,round(d,2)),lambda:nz(drive(sum(i_choir(m+k,d,'a')[:int((d+.25)*SR)] for k in (0,.13,-.17,12)),3.)*env(d+.25,.012,7)))
 def riser(d): t=T(d)/d; return nz(sweep(noise(d),500,12000,14,300)*t**2.2+.35*sine(d,220,880,-.3)*t**3)
 def boom(): return cache('boom',lambda:nz(verb(drive(thump(1.6,130,31,2.4,.8),3.),1.8,.5,40,4000)))

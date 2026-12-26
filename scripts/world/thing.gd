@@ -101,6 +101,17 @@ func _light(c: Color, e: float, r: float) -> void:
 func _pads() -> void:
 	for i in 8:
 		var q := Vector2(global_position.x, global_position.z) + Vector2.from_angle(i * TAU / 8.0) * 5.2; var m := MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 1.45; c.bottom_radius = 1.6; c.height = 0.12; c.radial_segments = 20; c.rings = 1; m.mesh = c; var mt := StandardMaterial3D.new(); var cl: Color = Deeds.STONE_COL[i % 4]; mt.albedo_color = cl.darkened(0.55); mt.roughness = 0.85; mt.emission_enabled = true; mt.emission = cl; mt.emission_energy_multiplier = 0.12; m.material_override = mt; w.add_child(m); m.global_position = w.level.at(q, 0.03)
+## Репка сидит в земле, растёт из неё, пока тянут, а вытянутая подпрыгивает и ложится на бок. Земляной вал остаётся на месте.
+var _rp: Node3D
+var _fall := -1.0
+func _pull(dt: float) -> void:
+	if _rp == null: _rp = mesh.find_child("body", true, false); _rp.position.y = -1.35
+	if st_deed() < 3:
+		_rp.position.y = lerpf(_rp.position.y, -1.35 + 1.25 * float(w.deeds.list[deed].n) / 100.0, 1.0 - exp(-dt * 6.0)); _rp.rotation.z = sin(_t * 22.0) * 0.05 * _shake; return
+	if _fall >= 1.0: return
+	if _fall < 0.0: _fall = 0.0; Vfx.burst("dust", global_position, Color("8a6a48"), 2.6); Sfx.at("root", global_position, 3.0, 0.8)
+	_fall = minf(_fall + dt / 0.75, 1.0); var u := _fall; _rp.rotation.z = -1.25 * smoothstep(0.15, 1.0, u); _rp.position = Vector3(-1.2 * u, lerpf(-0.1, 1.28, smoothstep(0.0, 1.0, u)) + 1.5 * sin(u * PI), 0.0)
+	if _fall >= 1.0: Vfx.burst("dust", global_position, Color("8a7a68"), 3.0); Sfx.at("slam", global_position, 2.0, 0.8); Game.shake_at(global_position, 0.5, 22.0)
 ## Поплавок: 1 клюёт, 2 вытащили, 0 тишина.
 var _bite := 0
 func nibble(v: int) -> void:
@@ -136,7 +147,7 @@ func _process(dt: float) -> void:
 		"mena", "torg": if usable() and beat.call(2.5): Vfx.burst("puff", global_position + Vector3(0, 1.4 if kind == "mena" else 2.0, 0), Color("b26bff") if kind == "mena" else Color("9dff8a"), 0.6)
 		"coal": if mesh and not used and beat.call(3.0): Vfx.burst("puff", global_position + Vector3(0, 0.6, 0), Color("ff7a26"), 0.6)
 		"ryba": if _extra: _extra.position.y = lerpf(_extra.position.y, (-0.35 if _bite == 1 else 0.0) + 0.04 * sin(_t * 2.2), 1.0 - exp(-dt * 12.0))
-		"repka": if mesh: var pr := float(w.deeds.list[deed].n) / 100.0; mesh.position.y = lerpf(mesh.position.y, pr * 1.3, 1.0 - exp(-dt * 6.0)); mesh.rotation.z = sin(_t * 22.0) * 0.05 * _shake
+		"repka": if mesh: _pull(dt)
 		"banya": if st_deed() == 2: _steam(dt, beat.call(5.0))
 func _free(dt: float) -> void:
 	if not used: _rig.tick(dt, 0, 1, false, "down"); return

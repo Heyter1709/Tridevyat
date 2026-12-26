@@ -52,7 +52,7 @@ func play(k: String, a: Array) -> void:
 		"land": var p := at_ground(global_position); rock(p, Color("45e0a4"), 1.6); Sfx.at("slam", p, 3.0); Game.shake_at(p, 0.6, 24.0); w.foe_blast(p, 3.6, d * 0.8, {"tall": 2.0})
 		"spit":
 			busy(1.9); _jaw = 1.6; Sfx.at("roar", global_position, 0.0, 1.3)
-			for q in 1 + phase: seq(0.6 + q * 0.42, func() -> void: var f := global_position + _hd * 1.6; var t := hero_at(int(a[1])) + Vector3(0, 0.9, 0); var b := (t - f).normalized(); Sfx.at("ice_foe", f, 0.0, 0.8); for i in 7: w.foe_shot(f, b.rotated(Vector3.UP, (i - 3) * 0.12) * 21.0, d * 0.6, Color("45ffb0"), 0.6, {"life": 3.0}))
+			for q in 1 + phase: seq(0.6 + q * 0.55, func() -> void: var f := global_position + _hd * 1.6; var t := hero_at(int(a[1])) + Vector3(0, 0.9, 0); var b := (t - f).normalized(); Sfx.at("ice_foe", f, 0.0, 0.8); for i in 7: w.foe_shot(f, b.rotated(Vector3.UP, (i - 3) * 0.17) * 17.0, d * 0.6, Color("45ffb0"), 0.6, {"life": 3.0}))
 		"spikes":
 			busy(1.8); _jaw = 0.8; var f0 := at_ground(global_position); var dir := tp - f0; dir.y = 0; dir = dir.normalized()
 			for r in (1 if phase == 1 else 3): for i in 13: var p := at_ground(f0 + dir.rotated(Vector3.UP, (r - (0 if phase == 1 else 1)) * 0.42) * (3.0 + i * 2.1)); seq(0.1 + i * 0.07, func() -> void: Vfx.warn(p, 1.6, 0.75, Color("45e0a4"))); seq(0.85 + i * 0.07, func() -> void: _spike(p, d * 0.75))

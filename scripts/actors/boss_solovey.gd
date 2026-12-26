@@ -39,10 +39,10 @@ func play(k: String, a: Array) -> void:
 				cone(c, an, 0.42, 30.0, 1.05, d * 0.95, C, {"push": 24.0, "once": 52})
 				seq(1.0, func() -> void: _puff = 0.0; _blow = 0.45; Sfx.at("whistle", mouth(), 8.0, 0.75); Game.shake_at(c, 0.6, 40.0); for r in 4: w.later(r * 0.07, func() -> void: Vfx.burst("puff", at_ground(c + Vector3(-sin(an), 0, -cos(an)) * (4.0 + r * 6.0)) + Vector3(0, 1.4, 0), C, 3.2))))
 		"knives":
-			busy(1.5 + phase * 0.42)
-			for r in 1 + phase: seq(0.45 + r * 0.42, func() -> void:
+			busy(1.5 + phase * 0.6)
+			for r in 1 + phase: seq(0.45 + r * 0.6, func() -> void:
 				_thr = 0.4; Sfx.at("swing", center(), 3.0, 1.3); var f := center() + fwd() * 1.4 + Vector3(0, 0.3, 0); var t := hero_at(int(a[1])) + Vector3(0, 0.9, 0); var b := (t - f).normalized(); var m := 5 + 2 * phase
-				for i in m: w.foe_shot(f, b.rotated(Vector3.UP, (i - (m - 1) * 0.5) * 0.15 + (0.075 if r % 2 else 0.0)) * 21.0, d * 0.5, Color("ffd94a"), 0.75, {"life": 2.6}))
+				for i in m: w.foe_shot(f, b.rotated(Vector3.UP, (i - (m - 1) * 0.5) * 0.2 + (0.1 if r % 2 else 0.0)) * 17.5, d * 0.5, Color("ffd94a"), 0.75, {"life": 2.6}))
 		"slap":
 			busy(1.6); var p := at_ground(global_position + fwd() * 1.6); Vfx.warn(p, 5.2, 0.75); _wing = 1.0; Sfx.at("wind", center(), 2.0, 0.8)
 			seq(0.75, func() -> void: Vfx.ring(p, 6.0, C, 0.4, 0, 2.2); Vfx.burst("dust", p, Color("b8a878"), 2.4); Sfx.at("swing", p, 5.0, 0.6); w.foe_blast(p, 5.2, d, {"tall": 2.2, "push": 16.0}); if phase > 1: w.wave(p, 22.0, 13.0, d * 0.55, C))

@@ -55,12 +55,49 @@ func _process(dt: float) -> void:
 	if p.carry != "":
 		for k: String in ["fire", "fire_p", "s1", "s2", "abil", "dash"]: inp[k] = false
 		if w.in_radius(pos, 6.0).size() > 6 and randf() < dt * 1.5: inp.fire_p = true
+	if OS.get_environment("TRI_DODGE") != "" and w.boss: _dodge(w, p, dt)
 	last = pos; if p.st.hp < p.st.max_hp() * 0.4 and p.st.potions > 0: p.drink()
 	if p.st.weapons.size() > 1 and p.rel > 0.0 and randf() < dt * 0.6: p.switch_to(1 - p.st.cur)
 	if w.boss and melee and p.st.weapons.size() > 1 and Data.WEAPONS[p.st.weapons[1 - p.st.cur].id].mode != "melee" and randf() < dt: p.switch_to(1 - p.st.cur)
 	if p._pit > 5.0 and p.use_t == null: inp.use = true
 	if p.use_h: inp.use = true; inp.mv = Vector2.ZERO
 	elif p.use_t and _wants(w, p, p.use_t): inp.use = true; inp.use_p = int(t * 5.0) % 3 == 0; inp.mv = Vector2.ZERO
+## Проверка честности ударов: игрок, который смотрит на землю и уходит от всего, что видит, с задержкой человека (TRI_DODGE = секунды до реакции).
+var _hits := 0
+var _by := {}
+var _seen0 := ""
+var _seen1 := ""
+var _tk := 0.0
+var _ddir := Vector2.ZERO
+func _dodge(w: World, p: Player, dt: float) -> void:
+	var react := float(OS.get_environment("TRI_DODGE")); var pos := Vector2(p.global_position.x, p.global_position.z); var sp := 6.9; var bad := []
+	var bs := w.boss as Boss; if bs and bs.last != _seen0: _seen1 = _seen0; _seen0 = bs.last
+	if p.st.taken > _tk + 0.5: _hits += 1; _tk = p.st.taken; var ky := "%s<%s" % [_seen0, _seen1]; _by[ky] = int(_by.get(ky, 0)) + 1
+	if int(w.time) != int(w.time - dt) and int(w.time) % 10 == 0: print("УВОРОТ t=%d попаданий %d урона %d %s" % [int(w.time), _hits, int(p.st.taken), str(_by).replace("\"", "")])
+	for o in Vfx.rings:
+		var n: Node3D = o.n; if not n.visible: continue
+		var md := int((o.m as ShaderMaterial).get_shader_parameter("mode")); if md not in [1, 3, 5] or o.t < react: continue
+		var c := Vector2(n.position.x, n.position.z); var rem: float = o.d - o.t
+		if md == 1: bad.append([0, c, n.scale.x * 0.5 + 0.45, rem])
+		elif md == 5: bad.append([2, c, float((o.m as ShaderMaterial).get_shader_parameter("hole")) * n.scale.x * 0.5 - 0.3, rem])
+		else: var f := -n.global_basis.z; bad.append([1, c, n.scale.x * 0.5 + 0.45, rem, Vector2(f.x, f.z).normalized(), n.scale.z * 0.5 + 0.4])
+	var ds := func(q: Vector2, b: Array) -> float: # глубина внутри опасного места
+		if b[0] == 0: return maxf(float(b[2]) - q.distance_to(b[1]), 0.0)
+		if b[0] == 2: return maxf(q.distance_to(b[1]) - float(b[2]), 0.0)
+		var v: Vector2 = q - b[1]; var al: float = absf(v.dot(b[4])); return maxf(float(b[2]) - absf(v.cross(b[4])), 0.0) if al < float(b[5]) else 0.0
+	var best := 1e9; var bd := Vector2.ZERO; var boss := Vector2(w.boss.global_position.x, w.boss.global_position.z)
+	for i in 17:
+		var d := Vector2.ZERO if i == 16 else Vector2.from_angle(i * TAU / 16.0); var cost := 0.0
+		for b: Array in bad:
+			var q := pos + d * sp * clampf(float(b[3]), 0.05, 0.9); var z: float = ds.call(q, b); if z > 0.0: cost += (2.0 + z) / maxf(float(b[3]), 0.15)
+		for s: Shot in w.shots:
+			if s.side != 2 or s.o.has("ghost") or s.age < react: continue
+			for k in 5: var tm := 0.12 + k * 0.14; var q := pos + d * sp * tm; var sv := s.pos + s.vel * tm; if Vector2(sv.x, sv.z).distance_to(q) < s.r + s.blast * 0.6 + 0.8 and absf(sv.y - p.global_position.y - 0.9) < 1.6: cost += 2.5 / (0.3 + tm); break
+		for hz in get_tree().get_nodes_in_group("hazard"): var h := hz as Hazard; if h.kind == "twister": var q := pos + d * sp * 0.6; var hp := h.global_position + h.v * 0.6; if Vector2(hp.x, hp.z).distance_to(q) < h.r + 1.6: cost += 3.0
+		var q2 := pos + d * 3.5; cost += maxf(4.5 - q2.distance_to(boss), 0.0) * 0.25 + maxf(q2.distance_to(boss) - 15.0, 0.0) * 0.05 + maxf(q2.length() - (w.level.R - 9.0), 0.0) * 0.6 - 0.12 * d.dot(_ddir)
+		if cost < best: best = cost; bd = d
+	_ddir = bd; var l := Basis(Vector3.UP, -p.yaw) * Vector3(bd.x, 0, bd.y); p.inp.mv = Vector2(l.x, l.z); p.inp.use = false
+	p.inp.dash = false; for b: Array in bad: if float(b[3]) < 0.32 and float(ds.call(pos + bd * sp * float(b[3]), b)) > 0.0 and bd != Vector2.ZERO: p.inp.dash = true
 func _wants(w: World, p: Player, x: Node3D) -> bool:
 	if x is Loot:
 		var l := x as Loot

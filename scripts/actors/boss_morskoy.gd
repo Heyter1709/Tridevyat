@@ -56,8 +56,8 @@ func play(k: String, a: Array) -> void:
 			busy(2.2); var p := at_ground(tp); Vfx.warn(p, 5.6, 1.4); seq(0.35, func() -> void: _from = global_position; _to = p; _at = 0.0; _dur = 1.05; if Net.is_host(): _act = "leap")
 			seq(1.4, func() -> void: rock(p, C, 2.2); Vfx.burst("splash", p, Color("dff6ff"), 4.0); Sfx.at("slam", p, 7.0, 0.7); Game.shake_at(p, 0.9, 40.0); w.foe_blast(p, 5.6, d * 1.2, {"tall": 2.6, "push": 12.0}); w.wave(p, 26.0, 12.0, d * 0.6, C))
 		"tides":
-			var n := 1 + phase; busy(1.6 + n * 1.2); _up = 1.0 + n * 1.2; Sfx.at("roar", center(), 4.0, 0.9)
-			for i in n: seq(0.4 + i * 1.25, func() -> void: var q := hero_at(who) - global_position; q.y = 0; var f := q.normalized().rotated(Vector3.UP, 0.0 if i % 2 == 0 else (PI * 0.5 if g.randf() < 0.5 else -PI * 0.5)); Hazard.make(w, "tide", at_ground(hero_at(who) - f * 24.0), f * (12.0 + phase), 1.0, 5.5, d * 0.85, Color("4fb0d8"), {"gap": g.randf_range(-9, 9), "gw": 5.5}))
+			var n := 1 + phase; busy(1.6 + n * 1.7); _up = 1.0 + n * 1.7; Sfx.at("roar", center(), 4.0, 0.9)
+			for i in n: seq(0.4 + i * 1.7, func() -> void: var q := hero_at(who) - global_position; q.y = 0; var f := q.normalized().rotated(Vector3.UP, 0.0 if i % 2 == 0 else (PI * 0.5 if g.randf() < 0.5 else -PI * 0.5)); Hazard.make(w, "tide", at_ground(hero_at(who) - f * 24.0), f * (12.0 + phase), 1.0, 5.5, d * 0.85, Color("4fb0d8"), {"gap": g.randf_range(-6, 6), "gw": 8.0}))
 		"dance": # пляс Морского царя: прыгайте в такт
 			var n := 4 + phase; var bt := 0.72 if phase < 3 else 0.6; hold(1.1 + n * bt); _dance = 0.6 + n * bt; var c := at_ground(global_position); Sfx.at("song", c, 6.0, 1.2); Game.ui.hud.word(center() + Vector3(0, 4, 0), "Царь пляшет: прыгайте в такт!", C)
 			for i in n: seq(0.6 + i * bt, func() -> void: Sfx.at("slam", c, 3.0, 0.9 + 0.08 * (i % 3)); Game.shake_at(c, 0.35, 50.0); w.wave(c, 34.0, 15.0, d * 0.6, C); if i % 3 == 2: Vfx.burst("splash", c, Color("dff6ff"), 3.0))

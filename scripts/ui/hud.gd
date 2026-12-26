@@ -223,7 +223,7 @@ func _skills(me: Player, st: RunState, s: Vector2) -> void:
 	var list := []
 	for i in 2: list.append(["sp_" + String(st.spells[i].id), st.scd[i], st.spell_cd(i), "spell%d" % (i + 1), Data.SPELLS[st.spells[i].id].color, int(st.spells[i].lvl)] if i < st.spells.size() else ["", 0.0, 1.0, "spell2", Color.GRAY, 0])
 	list.append([Drevo.ability(st.cls, st.abil)[3], me.acd, st.ability_cd(), "ability", Color("ffd98a"), 0]); var x := s.x * 0.5 - 124.0
-	if st.act != "": list.append(["it_" + st.act, st.act_cd, st.act_max(), "diva", Goods.DIVA_COL, 0])
+	if st.act != "": list.append(["it_" + st.act, st.act_rest(), maxf(st.act_max(), st.act_cd), "diva", Goods.DIVA_COL, 0])
 	for i in list.size():
 		var q: Array = list[i]; var z := 72.0; var r := Rect2(x + i * 88, s.y - 108, z, z); cv.draw_style_box(_slot(), r); var cdv: float = q[1]; var rd := cdv <= 0.0
 		if q[0] == "": tx(r.get_center() + Vector2(0, 8), "—", 24, Deco.DIM, B, 1); continue

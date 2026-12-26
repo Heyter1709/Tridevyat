@@ -109,7 +109,10 @@ func _basis_y(d: Vector3) -> Basis:
 	d = d.normalized(); var x := d.cross(Vector3.FORWARD if absf(d.z) < 0.9 else Vector3.RIGHT).normalized(); return Basis(x, d, x.cross(d))
 
 ## mode 0 — волна, 1 — предупреждение об ударе, 2 — зона. Возвращает номер, чтобы погасить раньше срока.
+## Во сколько раз медленнее идёт время у того, кто сейчас действует: у вожаков больше единицы, у всех остальных 1.
+var slow := 1.0
 func ring(pos: Vector3, r: float, col: Color, time: float, mode: int = 0, power: float = 1.6) -> Dictionary:
+	if mode in [1, 2, 3, 5]: time *= slow # предупреждения; волну (4) уже замедлил World.wave
 	var o := rings[_ri]; _ri = (_ri + 1) % rings.size(); var n: MeshInstance3D = o.n; var m: ShaderMaterial = o.m; o.t = 0.0; o.d = maxf(time, 0.05); o.id = randi(); o.erase("follow")
 	n.transform = Transform3D(Basis().scaled(Vector3(r * 2, 7.0, r * 2)), pos); n.visible = true; m.set_shader_parameter("color", col); m.set_shader_parameter("mode", mode); m.set_shader_parameter("power", power); m.set_shader_parameter("t", 0.0); return o
 func warn(pos: Vector3, r: float, time: float, col: Color = Color("ff3b26")) -> Dictionary: return ring(pos, r, col, time, 1, 1.7)
