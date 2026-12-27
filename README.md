@@ -3,10 +3,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Heyter1709/Tridevyat/releases/latest"><img src="https://img.shields.io/github/v/release/Heyter1709/Tridevyat?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=e8862a&style=flat-square" alt="Последняя версия"></a>
-  <img src="https://img.shields.io/badge/Windows-10%20%D0%B8%2011-2f7daa?style=flat-square" alt="Windows 10 и 11">
-  <img src="https://img.shields.io/badge/%D0%B8%D0%B3%D1%80%D0%BE%D0%BA%D0%BE%D0%B2-1%E2%80%934-3f9f5c?style=flat-square" alt="1–4 игрока">
-  <img src="https://img.shields.io/badge/%D1%86%D0%B5%D0%BD%D0%B0-%D0%B1%D0%B5%D1%81%D0%BF%D0%BB%D0%B0%D1%82%D0%BD%D0%BE-b5392c?style=flat-square" alt="Бесплатно">
+  <a href="https://github.com/Heyter1709/Tridevyat/releases/latest"><img src="img/version.png" alt="Последняя версия" height="26"></a>
+  <img src="img/b_windows.png" alt="Windows 10 и 11" height="26">
+  <img src="img/b_players.png" alt="1–4 игрока" height="26">
+  <img src="img/b_free.png" alt="Бесплатно" height="26">
 </p>
 
 <p align="center">
